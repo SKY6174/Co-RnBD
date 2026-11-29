@@ -163,7 +163,8 @@ def submit(track='master_eng'):
 
 def flow(browser):
     for role in ACTORS:
-        context = browser.new_context(viewport={'width': 1440, 'height': 1000}, service_workers='block')
+        # The production CSP permits the hosted Supabase URL, while this disposable fixture uses localhost.
+        context = browser.new_context(viewport={'width': 1440, 'height': 1000}, service_workers='block', bypass_csp=True)
         def local_only(route):
             url = route.request.url
             if url.startswith((BASE + '/', API + '/')) or (route.request.method == 'GET' and urlparse(url).hostname in ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com']):
