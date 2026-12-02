@@ -209,3 +209,14 @@
   #staff-filter-fields:not(:empty) { flex-basis: 100%; }
   .staff-table-tip { display: block; margin: 0 0 .5rem; color: var(--staff-muted); font-size: .75rem; }
 }
+
+/* 마이페이지 위원회 업무 */
+.committee-workspace { --staff-muted: #526760; --staff-line: #d5e3dc; }
+.committee-workspace .document-section-head { flex-wrap: wrap; gap: .75rem; }
+.committee-workspace h2 { margin: 0; }
+.committee-tabs { margin: 1rem 0 .5rem; }
+.committee-tabs button { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .45rem 1rem; border: 1px solid transparent; border-radius: .65rem; background: transparent; color: #344f43; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
+.committee-tabs button:hover { background: #eef6f0; }
+.committee-tabs button[aria-selected="true"] { color: #fff; background: #155841; font-weight: 800; }
+.committee-tabs button:focus-visible, #committee-panel:focus-visible { outline: 3px solid #23846a; outline-offset: 2px; }
+#committee-panel .staff-metrics { margin-top: .5rem; }

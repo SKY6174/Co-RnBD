@@ -1,7 +1,7 @@
 import { conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
-const ROLES = { chair: '위원장', organizing_chair: '조직위원장', program_chair: '학술위원장', secretariat: '사무국' };
+const ROLES = { chair: '위원장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
 const CATEGORIES = { student: '학생·졸업생', faculty: '교원·연구자', industry: '기업·기관', other: '기타', presenter: '논문·사례 발표자' };
 const REG_STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소' };
 const PAYMENT = { unpaid: '납부 확인 전', paid: '납부 확인', waived: '면제', refunded: '환불' };
@@ -328,7 +328,7 @@ async function start() {
     edition = await currentEdition(client);
     const access = requireData(await client.rpc('staff_my_access', { p_year: edition.year }))?.[0];
     if (!access) {
-      message.textContent = '현재 회차의 열람 권한이 없습니다. 위원장에게 운영진 권한을 요청해 주세요.';
+      message.textContent = '현재 회차의 명단 열람 권한이 없습니다. 위원회 위원은 마이페이지의 위원회 업무에서 집계를 확인할 수 있습니다.';
       return;
     }
     $('#staff-edition-label').textContent = `CO-R&BD ${edition.year}`;
