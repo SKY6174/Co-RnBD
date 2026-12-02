@@ -246,20 +246,20 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 [auth.email.template.confirmation]
-subject = "[Co-R&BD 2026] 회원가입 이메일 인증"
+subject = "[TVET Co-R&BD Conference 2026] 회원가입 이메일 인증"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.invite]
-subject = "[Co-R&BD 2026] 투고·심사 계정 초대"
+subject = "[TVET Co-R&BD Conference 2026] 투고·심사 계정 초대"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.recovery]
-subject = "[Co-R&BD 2026] 비밀번호 재설정 안내"
+subject = "[TVET Co-R&BD Conference 2026] 비밀번호 재설정 안내"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.notification.password_changed]
 enabled = true
-subject = "[Co-R&BD 2026] 비밀번호 변경 완료 안내"
+subject = "[TVET Co-R&BD Conference 2026] 비밀번호 변경 완료 안내"
 content_path = "./supabase/templates/password-changed.html"
 
 [auth.sms]

@@ -82,7 +82,7 @@ export function renderMail(e: MailEvent) {
   if (e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted') return renderPaperSubmitted(e);
   const assigned = e.kind === 'reviewer_assignment';
   const heading = assigned ? '논문 심사 배정 요청' : DECISIONS[e.decision!];
-  const subject = `${e.test ? '[테스트] ' : ''}[Co-R&BD ${e.editionYear}] ${heading}`.replace(/[\r\n]/g, ' ');
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`.replace(/[\r\n]/g, ' ');
   const instruction = assigned
     ? '논문 심사가 배정되었습니다. 포털에 로그인한 뒤 ‘심사 배정’에서 원고를 확인해 주세요. 저자·소속·과제의 이해관계를 확인하고, 이해관계가 있으면 사유와 함께 배정을 거절해 주세요.'
     : e.decision === 'revision'
@@ -120,7 +120,7 @@ export function providerEndpoint(): string | null {
 function renderReviewSubmitted(e: MailEvent) {
   const portal = 'https://co-rnbd.org/chair.html';
   const heading = '심사의견 제출 알림';
-  const subject = `${e.test ? '[테스트] ' : ''}[Co-R&BD ${e.editionYear}] ${heading}`;
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`;
   const lines = [e.test ? '이 메일은 심사의견 제출 알림 연결 확인용 테스트입니다. 실제 원고나 심사 제출을 의미하지 않으며 조치하지 않으셔도 됩니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, '담당 원고의 심사의견이 제출되었습니다.',
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`,
@@ -136,7 +136,7 @@ function renderPaperSubmitted(e: MailEvent) {
   const portal = 'https://co-rnbd.org/chair.html';
   const revision = e.kind === 'paper_resubmitted';
   const heading = revision ? '수정본 재제출 알림' : '신규 논문 투고 알림';
-  const subject = `${e.test ? '[테스트] ' : ''}[Co-R&BD ${e.editionYear}] ${heading}`;
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`;
   const lines = [e.test ? '이 메일은 투고 알림 연결 확인용 테스트입니다. 실제 논문 투고·수정본 재제출이 아니며 조치하지 않으셔도 됩니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, revision ? '담당 원고의 수정본이 재제출되었습니다.' : '담당 분야에 새 논문이 투고되었습니다.',
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`,
@@ -151,7 +151,7 @@ function renderPaperSubmitted(e: MailEvent) {
 function renderAuthorReceipt(e: MailEvent) {
   const revision = e.kind === 'author_resubmission_receipt';
   const heading = revision ? '수정본 재제출 접수 확인' : '신규 투고 접수 확인';
-  const subject = `${e.test ? '[테스트] ' : ''}[Co-R&BD ${e.editionYear}] ${heading}`;
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`;
   const receivedAt = new Date(new Date(e.manuscriptAt!).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ') + ' KST';
   const lines = [e.test ? '이 메일은 투고자 접수 확인 연결 테스트입니다. 실제 논문 투고·수정본 재제출이 아니며 조치하지 않으셔도 됩니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, revision ? '수정본 재제출이 접수되었습니다.' : '신규 논문 투고가 접수되었습니다.',
@@ -193,7 +193,7 @@ export function registrationCodes(id: string, name: string) {
 function renderRegistration(e: MailEvent) {
   const kind = e.kind as RegistrationKind;
   const heading = kind === 'registration_received' ? '참가 신청 접수 확인' : kind === 'registration_confirmed' ? '참가 확정 안내' : '참가 신청 취소 안내';
-  const subject = `${e.test ? '[테스트] ' : ''}[Co-R&BD ${e.editionYear}] ${heading}`;
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`;
   const codes = registrationCodes(e.registrationId!, e.recipientName);
   const summary = `참가 구분: ${CATEGORIES[e.category!]}\n참가 날짜: ${e.attendanceDays!.map(dayLabel).join(' · ')}\n등록번호: ${codes.number}`;
   const body = kind === 'registration_received'
@@ -232,7 +232,7 @@ function parseAnnouncementEvent(e: Record<string, unknown>): MailEvent | null {
 
 function renderAnnouncement(e: MailEvent) {
   const ad = e.promotional === true;
-  const subject = `${e.test ? '[테스트] ' : ''}${ad ? '(광고) ' : ''}[TVET Co-R&BD ${e.editionYear}] ${e.subject}`.replace(/[\r\n]/g, ' ');
+  const subject = `${e.test ? '[테스트] ' : ''}${ad ? '(광고) ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${e.subject}`.replace(/[\r\n]/g, ' ');
   const paragraphs = e.body!.replace(/\r\n?/g, '\n').split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
   const unsubscribe = e.unsubscribeToken ? UNSUBSCRIBE + e.unsubscribeToken : '';
   const footer = ad ? [
@@ -269,7 +269,7 @@ function parseConsentNotice(e: Record<string, unknown>): MailEvent | null {
 function renderConsentNotice(e: MailEvent) {
   const granted = e.action === 'granted';
   const result = granted ? '광고성 정보 수신 동의' : '광고성 정보 수신 동의 철회';
-  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD] ${result} 처리 결과`;
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference] ${result} 처리 결과`;
   const via = { mypage: '마이페이지', registration: '참가 신청', unsubscribe_link: '메일의 수신거부 링크' }[e.source!];
   const lines = [`${e.recipientName}님,`, `요청하신 ${result}가 처리되었습니다.`,
     `전송자: ${SENDER}\n처리 일시: ${kstDateTime(e.processedAt!)}\n처리 결과: ${result}\n요청 경로: ${via}`,
