@@ -91,12 +91,16 @@ function renderRegistrations() {
     ...days.map((value) => stat(`${value.slice(5)} 참가 예정`, registrations.filter((row) => row.status === 'confirmed' && row.attendance_days?.includes(value)).length)),
   ].join('');
   $('#monitor-registration-count').textContent = `${visible.length}건 표시 / 전체 ${registrations.length}건`;
-  $('#monitor-registration-list').innerHTML = visible.length ? visible.map((row) => `<article class="operations-item">
-    <h3>${escapeHtml(row.person.full_name || '이름 미입력')} <span class="operations-meta">${escapeHtml(REGISTRATION_STATES[row.status] || row.status)}</span></h3>
-    <p>${escapeHtml(row.person.affiliation || '소속 미입력')} · ${escapeHtml(row.person.email || '이메일 미입력')}</p>
-    <p>${escapeHtml(CATEGORIES[row.category] || row.category)} · ${escapeHtml((row.attendance_days || []).join(', '))}</p>
-    <p class="operations-meta">신청 ${escapeHtml(dateTime(row.created_at))}${row.checked_in_at ? ` · 체크인 ${escapeHtml(dateTime(row.checked_in_at))}` : ''}</p>
-  </article>`).join('') : '<p class="operations-empty">조건에 맞는 참가 신청이 없습니다.</p>';
+  $('#monitor-registration-list').innerHTML = visible.length ? visible.map((row) => `<tr>
+    <th scope="row">${escapeHtml(row.person.full_name || '이름 미입력')}</th>
+    <td>${escapeHtml(row.person.affiliation || '미입력')}</td>
+    <td>${escapeHtml(row.person.email || '미입력')}</td>
+    <td>${escapeHtml(CATEGORIES[row.category] || row.category)}</td>
+    <td>${(row.attendance_days || []).map((value) => escapeHtml(value.slice(5))).join('<br />') || '-'}</td>
+    <td><span class="staff-status" data-state="${escapeHtml(row.status)}">${escapeHtml(REGISTRATION_STATES[row.status] || row.status)}</span></td>
+    <td class="monitor-nowrap">${escapeHtml(dateTime(row.created_at))}</td>
+    <td class="monitor-nowrap">${row.checked_in_at ? escapeHtml(dateTime(row.checked_in_at)) : '-'}</td>
+  </tr>`).join('') : '<tr><td colspan="8">조건에 맞는 참가 신청이 없습니다.</td></tr>';
 }
 
 function renderPapers() {
