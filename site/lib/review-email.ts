@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { renderEmailHtml } from './email-layout';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -70,7 +71,8 @@ export function parseMailEvent(value: unknown): MailEvent | null {
   return e as MailEvent;
 }
 
-const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const AUTO_NOTE = '이 주소는 자동 발송용입니다. 문의는 ' + OFFICE_REPLY_TO + '로 보내 주세요.';
+const receiptNumber = (e: MailEvent) => `${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`;
 
 // Keep version 1 rendering stable across retries; a future format uses a new version.
 export function renderMail(e: MailEvent) {
@@ -96,10 +98,14 @@ export function renderMail(e: MailEvent) {
     !assigned && e.note ? `판정 사유\n${e.note}` : '',
     e.exceptionReason ? `심사위원장 예외 판정 사유\n${e.exceptionReason}` : '',
     `투고·심사 포털: ${PORTAL}`, 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${esc(heading)}</h1>`
-    + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + `<p><a href="${PORTAL}">투고·심사 포털 열기</a></p></main></body></html>` };
+  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+    preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
+    alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, instruction],
+    facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)],
+      ...(!assigned && e.note ? [['판정 사유', e.note] as [string, string]] : []),
+      ...(e.exceptionReason ? [['예외 판정 사유', e.exceptionReason] as [string, string]] : [])],
+    cta: { label: '투고·심사 포털 열기', href: PORTAL },
+    notice: { title: '포털에서 확인해 주세요', body: 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] }) };
 }
 
 export function providerEndpoint(): string | null {
@@ -126,9 +132,13 @@ function renderReviewSubmitted(e: MailEvent) {
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`,
     '원고 심사 관리에 로그인하여 최신 진행 상태와 제출된 심사의견을 확인해 주세요. 판정 전에는 현재 제출본의 심사 완료 요건을 확인해 주세요.',
     `원고 심사 관리: ${portal}`, '심사의견 본문과 심사위원 정보는 권한이 있는 계정으로 포털에서 확인해 주세요. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${heading}</h1>` + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + `<p><a href="${portal}">원고 심사 관리 열기</a></p></main></body></html>` };
+  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+    preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
+    alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, '담당 원고의 심사의견이 제출되었습니다.'],
+    facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)]],
+    after: ['원고 심사 관리에 로그인하여 최신 진행 상태와 제출된 심사의견을 확인해 주세요. 판정 전에는 현재 제출본의 심사 완료 요건을 확인해 주세요.'],
+    cta: { label: '원고 심사 관리 열기', href: portal },
+    notice: { title: '포털에서 확인해 주세요', body: '심사의견 본문과 심사위원 정보는 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] }) };
 }
 
 // v3 leaves prior v1/v2 retry payloads unchanged.
@@ -142,9 +152,13 @@ function renderPaperSubmitted(e: MailEvent) {
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`,
     '원고 심사 관리에 로그인하여 현재 제출본과 진행 상태를 확인해 주세요.',
     `원고 심사 관리: ${portal}`, '원고 PDF와 저자 정보는 권한이 있는 계정으로 포털에서 확인해 주세요. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${heading}</h1>` + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + `<p><a href="${portal}">원고 심사 관리 열기</a></p></main></body></html>` };
+  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+    preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
+    alert: e.test ? lines[0] : undefined,
+    paragraphs: [`${e.recipientName}님,`, revision ? '담당 원고의 수정본이 재제출되었습니다.' : '담당 분야에 새 논문이 투고되었습니다.'],
+    facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)]], after: ['원고 심사 관리에 로그인하여 현재 제출본과 진행 상태를 확인해 주세요.'],
+    cta: { label: '원고 심사 관리 열기', href: portal },
+    notice: { title: '포털에서 확인해 주세요', body: '원고 PDF와 저자 정보는 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] }) };
 }
 
 // v4 confirms the stored submission snapshot; prior mail versions remain unchanged.
@@ -158,9 +172,14 @@ function renderAuthorReceipt(e: MailEvent) {
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`, `접수 시각: ${receivedAt}`,
     '이 메일은 위 접수 시각에 저장된 제출본의 접수 확인입니다. 내 원고에서 현재 제출본, 심사 진행과 판정을 확인해 주세요.',
     `내 원고: ${PORTAL}`, '접수 확인은 투고 계정의 인증된 이메일로 보냅니다. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${heading}</h1>` + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + `<p><a href="${PORTAL}">내 원고 확인하기</a></p></main></body></html>` };
+  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+    preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
+    alert: e.test ? lines[0] : undefined,
+    paragraphs: [`${e.recipientName}님,`, revision ? '수정본 재제출이 접수되었습니다.' : '신규 논문 투고가 접수되었습니다.'],
+    facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)], ['접수 시각', receivedAt]],
+    after: ['이 메일은 위 접수 시각에 저장된 제출본의 접수 확인입니다. 내 원고에서 현재 제출본, 심사 진행과 판정을 확인해 주세요.'],
+    cta: { label: '내 원고 확인하기', href: PORTAL },
+    notice: { title: '접수 확인 안내', body: '접수 확인은 투고 계정의 인증된 이메일로 보냅니다.' }, footer: [AUTO_NOTE] }) };
 }
 
 // v5 registration notices: no paper fields; the registration must still be in the mailed state at send time.
@@ -208,9 +227,14 @@ function renderRegistration(e: MailEvent) {
   const lines = [e.test ? '이 메일은 참가 신청 알림 연결 확인용 테스트입니다. 실제 참가 신청·확정·취소가 아니며 조치하지 않으셔도 됩니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, ...body,
     `참가 신청 페이지: ${REGISTRATION_PAGE}`, '이 메일은 참가 신청 계정의 인증된 이메일로 보냅니다. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${heading}</h1>` + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + `<p><a href="${REGISTRATION_PAGE}">참가 신청 페이지 열기</a></p></main></body></html>` };
+  const facts: Array<[string, string]> = [['참가 구분', CATEGORIES[e.category!]], ['참가 날짜', e.attendanceDays!.map(dayLabel).join(' · ')], ['등록번호', codes.number]];
+  if (kind !== 'registration_cancelled') facts.push(['입금자명', codes.depositor]);
+  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+    preheader: body[0], tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
+    alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, body[0]], facts,
+    after: kind === 'registration_cancelled' ? body.slice(2) : body.slice(3),
+    cta: { label: '참가 신청 페이지 열기', href: REGISTRATION_PAGE },
+    notice: { title: '이 메일에 대해', body: '참가 신청 계정의 인증된 이메일로 보냅니다.' }, footer: [AUTO_NOTE] }) };
 }
 
 // v6 chair-approved operational announcement: the chair's subject and body, sent to one verified account.
@@ -242,9 +266,11 @@ function renderAnnouncement(e: MailEvent) {
   ] : [`이 메일은 ${e.conferenceTitle} 운영 안내입니다. 이 메일에 회신하면 사무국으로 전달됩니다.`];
   const lines = [e.test ? '이 메일은 발송 전 확인용 테스트입니다. 대상자에게는 아직 발송되지 않았습니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, ...paragraphs, ...footer].filter(Boolean);
-  const html = '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${esc(e.subject!)}</h1>` + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + (unsubscribe ? `<p><a href="${esc(unsubscribe)}">수신거부</a></p>` : '') + '</main></body></html>';
+  const html = renderEmailHtml({
+    preheader: paragraphs[0], tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: (ad ? '(광고) ' : '') + e.conferenceTitle, heading: e.subject!,
+    alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, ...paragraphs],
+    notice: ad ? { title: '광고성 정보 안내', body: [footer[0], footer[1], unsubscribe ? '수신을 원하지 않으면 아래 수신거부 링크로 무료로 수신거부할 수 있습니다.' : footer[2]].join('\n') } : undefined,
+    footer: ad ? [] : footer, footerLink: unsubscribe ? { label: '수신거부하기', href: unsubscribe } : undefined });
   const headers = unsubscribe ? { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined;
   return { subject, text: lines.join('\n\n'), html, ...(headers ? { headers } : {}) };
 }
@@ -276,9 +302,11 @@ function renderConsentNotice(e: MailEvent) {
     granted ? '학회·행사 홍보 메일을 받게 됩니다. 원하지 않으면 마이페이지나 홍보 메일의 수신거부 링크로 언제든 철회할 수 있습니다.'
       : '앞으로 홍보 메일을 보내지 않습니다. 참가 신청·투고·심사 등 서비스 이용에 필요한 안내 메일은 계속 발송됩니다.',
     `마이페이지: ${MYPAGE}`, `문의: ${OFFICE_REPLY_TO}`];
-  return { subject, text: lines.join('\n\n'), html: '<!doctype html><html lang="ko"><head><meta charset="UTF-8"></head><body><main style="font-family:Arial,sans-serif;max-width:640px;margin:auto;line-height:1.7;color:#14382e">'
-    + `<h1 style="font-size:22px">${esc(result)} 처리 결과</h1>` + lines.map(line => `<p style="white-space:pre-wrap">${esc(line)}</p>`).join('')
-    + `<p><a href="${MYPAGE}">마이페이지 열기</a></p></main></body></html>` };
+  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+    preheader: lines[1], heading: `${result} 처리 결과`, paragraphs: [lines[0], lines[1]],
+    facts: [['전송자', SENDER], ['처리 일시', kstDateTime(e.processedAt!)], ['처리 결과', result], ['요청 경로', via]],
+    cta: { label: '마이페이지 열기', href: MYPAGE }, notice: { title: granted ? '수신 동의 철회 방법' : '안내 메일은 계속 발송됩니다', body: lines[3] },
+    footer: [`문의: ${OFFICE_REPLY_TO}`] }) };
 }
 
 const kstDate = (value: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long' }).format(new Date(value));
