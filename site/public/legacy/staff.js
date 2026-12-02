@@ -11,6 +11,8 @@ const STAGES = { waiting: '심사 전', reviewing: '심사 중', deciding: '판�
 const TRACKS = { master_eng: '전문기술석사 (공학)', master_sci: '전문기술석사 (자연과학)', industry_joint: '산학공동기술개발과제', convergence_etc: '기타 산학융합과제' };
 const LEGACY_TRACKS = { applied: 'master_eng', industry: 'industry_joint', convergence: 'convergence_etc', education: 'convergence_etc' };
 const COMMITTEE = { reviewer: '심사위원', associate_editor: '분야위원장' };
+const ORG_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
+const ACCOUNT_STATES = { active: '연결됨', unverified: '인증 대기', pending: '가입 대기', no_email: '이메일 미등록' };
 const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '시연' };
 const FINAL_TYPES = { ...PRESENTATIONS, pending: '미확정' };
 const BATCH_SIZE = 500;
@@ -142,6 +144,34 @@ const LISTS = {
       ['보고서', (r) => r.report_submitted_at ? `제출 ${dateTime(r.report_submitted_at)}` : '미제출'],
       ['공개', (r) => r.is_published ? '공개' : '비공개'],
     ],
+  },
+  committee: {
+    title: '위원회',
+    description: '위원장·위원·사무국의 계정 연결과 열람 권한 상태를 확인합니다.',
+    rpc: 'staff_list_committee',
+    search: '이름, 소속, 이메일',
+    filters: [
+      ['role', '역할', ORG_ROLES, (row) => row.staff_role],
+      ['account', '계정 상태', ACCOUNT_STATES, (row) => row.account_state],
+    ],
+    columns: [
+      ['이름', (r) => r.full_name, (r) => detail(r.affiliation, r.email)],
+      ['역할', (r) => label(ORG_ROLES, r.staff_role)],
+      ['계정 상태', (r) => label(ACCOUNT_STATES, r.account_state), null, (r) => r.account_state],
+      ['열람 기한', (r) => dateTime(r.expires_at)],
+      ['최근 열람', (r) => dateTime(r.last_access_at)],
+    ],
+    summary(rows) {
+      const state = (key) => count(rows, (r) => r.account_state === key);
+      return metrics([
+        ['위원회 인원', rows.length, '명', '공동위원장 · 조직 · 학술 · 사무국'],
+        ['연결됨', state('active'), '명', '로그인해 현황 열람 가능'],
+        ['가입 대기', state('pending') + state('unverified'), '명', `인증 대기 ${state('unverified')}명 포함`],
+        ['이메일 미등록', state('no_email'), '명', '운영 관리에서 등록'],
+      ]) + breakdowns(breakdown('역할별 연결', '연결됨 / 전체',
+        Object.entries(ORG_ROLES).map(([key, text]) => [`${text} (${count(rows, (r) => r.staff_role === key)}명 중)`,
+          count(rows, (r) => r.staff_role === key && r.account_state === 'active')]), rows.length, '명'));
+    },
   },
 };
 

@@ -195,10 +195,10 @@
 .staff-table tr:last-child > td, .staff-table tbody tr:last-child > th { border-bottom: 0; }
 .staff-cell-detail { display: block; min-width: 0; margin-top: .18rem; color: var(--staff-muted); font-size: .75rem; font-weight: 400; overflow-wrap: anywhere; }
 .staff-status { display: inline-block; padding: .2rem .55rem; border-radius: 2rem; background: #edf1ef; color: #354d42; font-size: .75rem; font-weight: 800; white-space: nowrap; }
-.staff-status:is([data-state="confirmed"], [data-state="accepted"], [data-state="paid"], [data-state="decided"]) { background: #e0f2e6; color: #18563c; }
-.staff-status:is([data-state="applied"], [data-state="waiting"], [data-state="unpaid"], [data-state="revision"]) { background: #f9edd8; color: #734511; }
+.staff-status:is([data-state="confirmed"], [data-state="active"], [data-state="accepted"], [data-state="paid"], [data-state="decided"]) { background: #e0f2e6; color: #18563c; }
+.staff-status:is([data-state="applied"], [data-state="pending"], [data-state="unverified"], [data-state="waiting"], [data-state="unpaid"], [data-state="revision"]) { background: #f9edd8; color: #734511; }
 .staff-status:is([data-state="reviewing"], [data-state="deciding"], [data-state="under_review"], [data-state="submitted"]) { background: #e8edfb; color: #334883; }
-.staff-status:is([data-state="cancelled"], [data-state="withdrawn"], [data-state="rejected"]) { background: #f9e8e5; color: #87362d; }
+.staff-status:is([data-state="cancelled"], [data-state="no_email"], [data-state="withdrawn"], [data-state="rejected"]) { background: #f9e8e5; color: #87362d; }
 .staff-pagination { display: flex; justify-content: end; align-items: center; gap: .7rem; margin-top: .7rem; color: var(--staff-muted); font-size: .8rem; }
 .staff-privacy { margin-top: 1rem; }
 @media (max-width: 38rem) {
