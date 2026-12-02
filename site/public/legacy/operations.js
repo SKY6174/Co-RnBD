@@ -505,14 +505,24 @@ $('#session-chair-list').addEventListener('click', async (event) => {
   } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
-const STAFF_ROLES = { organizing_chair: '조직위원장', program_chair: '학술위원장', secretariat: '사무국' };
+const STAFF_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
 const STAFF_LISTS = { registrations: '등록자', submissions: '논문 제출자', reviewers: '심사위원', session_chairs: '좌장' };
 
 async function loadStaff() {
-  const [staffResult, logResult] = await Promise.all([
+  const [staffResult, logResult, rosterResult] = await Promise.all([
     client.rpc('chair_list_staff', { p_year: edition.year }),
     client.rpc('chair_staff_access_log', { p_year: edition.year, p_limit: 50 }),
+    client.rpc('chair_list_committee', { p_year: edition.year }),
   ]);
+  const roster = requireData(rosterResult) || [];
+  $('#committee-roster').innerHTML = roster.length ? roster.map((row) => `<article class="operations-item">
+    <h3>${escapeHtml(STAFF_ROLES[row.staff_role] || row.staff_role)} · ${escapeHtml(row.full_name)}${row.affiliation ? ` (${escapeHtml(row.affiliation)})` : ''}</h3>
+    <p>${row.active ? `연결됨 · ${escapeHtml(row.linked_email)} · ${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.expires_at)))}까지`
+      : row.linked_email ? `권한 없음 (회수·만료) · 이전 연결 ${escapeHtml(row.linked_email)}`
+      : row.invited_email ? `가입 대기 · ${escapeHtml(row.invited_email)}로 가입·인증하면 자동 연결` : '이메일 미등록 · 권한 없음'}</p>
+    <form class="operations-actions" data-link-committee="${row.id}"><label>계정 이메일 <input type="email" name="email" required autocomplete="off" /></label>
+      <button type="submit" class="operations-button secondary">${row.active ? '다시 연결' : row.invited_email ? '이메일 변경' : '연결·등록'}</button></form></article>`).join('')
+    : '<p class="operations-empty">등록된 위원회 명단이 없습니다.</p>';
   const staff = requireData(staffResult) || [];
   const log = requireData(logResult) || [];
   $('#staff-list').innerHTML = staff.length ? staff.map((row) => `<article class="operations-item">
@@ -536,6 +546,20 @@ $('#staff-grant-form').addEventListener('submit', async (event) => {
     await loadStaff();
     notice('운영진 조회 권한을 부여했습니다.');
   } catch (error) { notice(error.message, true); }
+});
+
+$('#committee-roster').addEventListener('submit', async (event) => {
+  const form = event.target.closest('[data-link-committee]');
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const result = requireData(await client.rpc('chair_link_committee', { p_roster_id: form.dataset.linkCommittee, p_email: form.elements.email.value.trim() }));
+    await loadStaff();
+    notice(result === 'linked' ? '위원 계정을 연결하고 권한을 부여했습니다.'
+      : '이메일을 등록했습니다. 해당 이메일로 가입·인증을 마치면 자동으로 연결됩니다. 메일은 발송되지 않습니다.');
+  } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
 $('#staff-list').addEventListener('click', async (event) => {
