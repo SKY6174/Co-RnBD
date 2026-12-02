@@ -12,6 +12,9 @@ const TRACKS = { master_eng: '전문기술석사 (공학)', master_sci: '전문�
 const LEGACY_TRACKS = { applied: 'master_eng', industry: 'industry_joint', convergence: 'convergence_etc', education: 'convergence_etc' };
 const COMMITTEE = { reviewer: '심사위원', associate_editor: '분야위원장' };
 const ORG_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
+const PROVIDERS = { email: '이메일', naver: '네이버', google: 'Google' };
+const MEMBER_ROLES = ['chair', 'secretariat'];
+const providerText = (row) => (row.providers || []).map((key) => PROVIDERS[key] || key).join(' · ') || '—';
 const ACCOUNT_STATES = { active: '연결됨', unverified: '인증 대기', pending: '가입 대기', no_email: '이메일 미등록' };
 const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '시연' };
 const FINAL_TYPES = { ...PRESENTATIONS, pending: '미확정' };
@@ -144,6 +147,35 @@ const LISTS = {
       ['보고서', (r) => r.report_submitted_at ? `제출 ${dateTime(r.report_submitted_at)}` : '미제출'],
       ['공개', (r) => r.is_published ? '공개' : '비공개'],
     ],
+  },
+  members: {
+    title: '회원 가입',
+    description: '사이트 회원의 가입 방식(이메일·네이버·Google)과 인증·로그인 여부를 확인합니다. 위원장과 사무국만 볼 수 있습니다.',
+    rpc: 'staff_list_members',
+    search: '이름, 소속, 이메일',
+    filters: [
+      ['provider', '가입 방식', PROVIDERS, (row) => row.providers || []],
+      ['verified', '이메일 인증', { yes: '인증 완료', no: '인증 전' }, (row) => row.verified ? 'yes' : 'no'],
+    ],
+    columns: [
+      ['회원', (r) => r.full_name || '이름 미입력', (r) => detail(r.affiliation, r.email)],
+      ['가입 방식', providerText],
+      ['이메일 인증', (r) => r.verified ? '인증 완료' : '인증 전', null, (r) => r.verified ? 'active' : 'pending'],
+      ['가입일', (r) => dateTime(r.signed_up_at)],
+      ['최근 로그인', (r) => dateTime(r.last_sign_in_at)],
+    ],
+    summary(rows) {
+      const by = (key) => count(rows, (r) => (r.providers || []).includes(key));
+      return metrics([
+        ['전체 회원', rows.length, '명', `인증 전 ${NUMBER.format(count(rows, (r) => !r.verified))}명 포함`],
+        ['이메일', by('email'), '명', '이메일·비밀번호 가입'],
+        ['네이버', by('naver'), '명', '네이버 로그인'],
+        ['Google', by('google'), '명', 'Google 로그인'],
+      ]) + breakdowns(breakdown('가입 방식', '여러 방식을 연결한 회원은 각 방식에 한 번씩 집계합니다.',
+        Object.entries(PROVIDERS).map(([key, text]) => [text, by(key)]), rows.length, '명'),
+      breakdown('이용 현황', '전체 회원 기준',
+        [['이메일 인증 완료', count(rows, (r) => r.verified)], ['로그인한 적 있음', count(rows, (r) => r.last_sign_in_at)]], rows.length, '명'));
+    },
   },
   committee: {
     title: '위원회',
@@ -302,8 +334,10 @@ async function load(list, refresh = false) {
   }
 }
 
+let memberAccess = false;
 function openSelectedList() {
   const list = location.hash.slice(1);
+  if (list === 'members' && !memberAccess) return load(current && current !== 'members' ? current : 'registrations');
   if (Object.hasOwn(LISTS, list)) return load(list);
   if (!list || !current) return load('registrations');
 }
@@ -366,6 +400,8 @@ async function start() {
     $('#staff-access-period').textContent = access.expires_at ? `열람 기한 · ${dateTime(access.expires_at)} KST` : '현재 회차 열람 권한';
     $('#staff-access-card').hidden = false;
     $('#staff-operations').hidden = access.staff_role !== 'chair';
+    memberAccess = MEMBER_ROLES.includes(access.staff_role);
+    $('#staff-members-link').hidden = !memberAccess;
     if (access.staff_role === 'chair') {
       const { data } = await client.from('staff_roles').select('is_super_admin').eq('user_id', user.id).maybeSingle();
       $('#staff-admin-monitor').hidden = !data?.is_super_admin;

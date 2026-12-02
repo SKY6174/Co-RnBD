@@ -506,7 +506,7 @@ $('#session-chair-list').addEventListener('click', async (event) => {
 });
 
 const STAFF_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
-const STAFF_LISTS = { registrations: '등록자', submissions: '논문 제출자', reviewers: '심사위원', session_chairs: '좌장', committee: '위원회' };
+const STAFF_LISTS = { registrations: '등록자', submissions: '논문 제출자', reviewers: '심사위원', session_chairs: '좌장', committee: '위원회', members: '회원 가입' };
 
 async function loadStaff() {
   const [staffResult, logResult, rosterResult] = await Promise.all([
