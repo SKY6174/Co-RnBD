@@ -174,7 +174,7 @@ async function start() {
       .eq('user_id', auth.data.user.id).maybeSingle());
     if (role?.role !== 'chair' || !role.is_super_admin) throw new Error('슈퍼 관리자 계정만 현황을 볼 수 있습니다.');
     edition = await currentEdition(client);
-    $('#monitor-edition-label').textContent = `CO-R&BD ${edition.year} / SUPER ADMIN`;
+    $('#monitor-edition-label').textContent = `TVET CO-R&BD ${edition.year} / SUPER ADMIN`;
     $('#monitor-intro').textContent = `${edition.title}의 참가신청과 논문투고를 모니터링합니다.`;
     document.title = `참가·투고 현황 | ${edition.title}`;
     $('#monitor-workspace').hidden = false;

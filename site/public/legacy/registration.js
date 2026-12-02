@@ -106,7 +106,7 @@ async function load() {
   const days = attendanceDays();
   $('#attendance-days').innerHTML = days.map(({ value, label }) =>
     `<label class="inline-check"><input type="checkbox" name="attendance-day" value="${value}" /> ${escapeHtml(label)}</label>`).join('');
-  $('#registration-edition-label').textContent = `CO-R&BD ${edition.year} / ATTENDANCE`;
+  $('#registration-edition-label').textContent = `TVET CO-R&BD ${edition.year} / ATTENDANCE`;
   const deadlineText = settings.registration_deadline
     ? `${kstLongDateTimeFormatter.format(new Date(settings.registration_deadline))} KST`
     : '확정 전';

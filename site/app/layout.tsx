@@ -9,14 +9,14 @@ import "../legal.css";
 
 export const metadata: Metadata = {
   title: "TVET Co-R&BD Conference",
-  applicationName: "Co-R&BD",
+  applicationName: "TVET Co-R&BD",
   icons: {
     icon: "/favicon.png",
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
-    title: "Co-R&BD",
+    title: "TVET Co-R&BD",
     statusBarStyle: "default",
   },
 };

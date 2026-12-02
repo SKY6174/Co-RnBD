@@ -33,7 +33,7 @@ async function start() {
       throw new Error('Conference program is not public');
     }
     document.title = `프로그램·연사 | ${edition.title}`;
-    document.querySelector('#program-edition-label').textContent = `CO-R&BD ${edition.year} / PROGRAM`;
+    document.querySelector('#program-edition-label').textContent = `TVET CO-R&BD ${edition.year} / PROGRAM`;
     renderConferenceContext(edition);
     const show2026Plan = edition.year === 2026 && edition.status === 'current';
     document.querySelector('#program-plan-summary').hidden = !show2026Plan;
