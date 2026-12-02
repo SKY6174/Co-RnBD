@@ -924,7 +924,7 @@ async function start() {
     edition = check(editionResult);
     renderConferenceContext(edition);
     document.title = `논문 투고·심사 | ${edition.title}`;
-    $('#submission-edition-label').textContent = `CO-R&BD ${edition.year} / PAPER PORTAL`;
+    $('#submission-edition-label').textContent = `TVET CO-R&BD ${edition.year} / PAPER PORTAL`;
     $('#submission-footer-edition').textContent = edition.title;
     $('#submission-cfp-link').href = edition.year === 2026 ? './cfp.html' : './edition.html';
     $('#submission-cfp-link').textContent = edition.year === 2026 ? '모집공고 보기' : '학회 안내 보기';

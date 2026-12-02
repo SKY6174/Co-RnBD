@@ -113,7 +113,7 @@ async function start() {
     user = auth.data?.user;
     if (!user) throw new Error('먼저 투고·심사 화면에서 로그인해 주세요.');
     edition = currentEditionData;
-    $('#session-chair-edition').textContent = `CO-R&BD ${edition.year} / SESSION CHAIR`;
+    $('#session-chair-edition').textContent = `TVET CO-R&BD ${edition.year} / SESSION CHAIR`;
     document.title = `세션 좌장 업무 | ${edition.title}`;
     await loadAssignments();
   } catch (error) { notice(error.message, true); }

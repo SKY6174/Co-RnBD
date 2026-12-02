@@ -521,7 +521,8 @@ async function loadStaff() {
       : row.linked_email ? `권한 없음 (회수·만료) · 이전 연결 ${escapeHtml(row.linked_email)}`
       : row.invited_email ? `가입 대기 · ${escapeHtml(row.invited_email)}로 가입·인증하면 자동 연결` : '이메일 미등록 · 권한 없음'}</p>
     <form class="operations-actions" data-link-committee="${row.id}"><label>계정 이메일 <input type="email" name="email" required autocomplete="off" /></label>
-      <button type="submit" class="operations-button secondary">${row.active ? '다시 연결' : row.invited_email ? '이메일 변경' : '연결·등록'}</button></form></article>`).join('')
+      <button type="submit" class="operations-button secondary">${row.active ? '다시 연결' : row.invited_email ? '이메일 변경' : '연결·등록'}</button>
+      ${row.staff_role === 'secretariat' && row.invited_email && !row.linked_email ? `<button type="button" class="operations-button" data-create-account="${row.id}">계정 바로 만들기</button>` : ''}</form></article>`).join('')
     : '<p class="operations-empty">등록된 위원회 명단이 없습니다.</p>';
   const staff = requireData(staffResult) || [];
   const log = requireData(logResult) || [];
@@ -546,6 +547,17 @@ $('#staff-grant-form').addEventListener('submit', async (event) => {
     await loadStaff();
     notice('운영진 조회 권한을 부여했습니다.');
   } catch (error) { notice(error.message, true); }
+});
+
+$('#committee-roster').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-create-account]');
+  if (!button || !window.confirm('이 사무국 위원의 계정을 바로 만들까요? 메일은 발송되지 않으며, 본인이 로그인 화면의 비밀번호 재설정으로 비밀번호를 정한 뒤 이용합니다.')) return;
+  button.disabled = true;
+  try {
+    requireData(await client.rpc('chair_create_committee_account', { p_roster_id: button.dataset.createAccount }));
+    await loadStaff();
+    notice('계정을 만들고 사무국 권한을 연결했습니다. 본인에게 로그인 화면의 비밀번호 재설정으로 비밀번호를 정하도록 안내해 주세요.');
+  } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
 $('#committee-roster').addEventListener('submit', async (event) => {
@@ -731,7 +743,7 @@ async function start() {
     if (role?.role !== 'chair') throw new Error('위원장 계정만 이 화면을 이용할 수 있습니다.');
     $('#operations-monitor-link').hidden = false;
     edition = currentEditionData;
-    $('#operations-edition-label').textContent = `CO-R&BD ${edition.year} / CHAIR DESK`;
+    $('#operations-edition-label').textContent = `TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     $('#operations-intro').textContent = `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
     document.title = `학회 운영 관리 | ${edition.title}`;
     if (edition.start_date && edition.end_date) {

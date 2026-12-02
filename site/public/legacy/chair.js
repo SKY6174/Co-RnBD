@@ -253,9 +253,9 @@ async function start() {
     const isEditor=committee.some(c=>c.active&&c.committee_role==='associate_editor'&&c.email===user.email?.toLowerCase());
     if(!isChief&&!isEditor){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정에는 위원장 권한이 없습니다. 투고·심사 화면에서 계정을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('심사위원장 또는 담당 분야 AE 계정만 이용할 수 있습니다.',true);return;}
     client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){papers=[];members=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
-    document.title=`원고 심사 관리 | ${edition.title}`;$('#chair-edition').textContent=`CO-R&BD ${edition.year} / CHAIR DESK`;
+    document.title=`원고 심사 관리 | ${edition.title}`;$('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     document.querySelectorAll('[data-chief-only]').forEach(el=>el.hidden=!isChief);
-    $('#chair-edition').textContent=`CO-R&BD ${edition.year} / ${isChief?'CHIEF EDITOR':'ASSOCIATE EDITOR'}`;
+    $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${isChief?'CHIEF EDITOR':'ASSOCIATE EDITOR'}`;
     $('#committee-track').innerHTML=ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
     $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
     await load();$('#chair-workspace').hidden=false;notice('현재 회차의 접수 원고를 불러왔습니다. 원고를 선택해 담당 분야의 심사 진행·판정을 확인하세요.');

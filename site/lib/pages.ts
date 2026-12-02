@@ -72,9 +72,9 @@ const PAGE_METADATA: Record<PageId, Metadata> = {
     title: "참가 신청 | TVET Co-R&BD Conference",
     description: "TVET Co-R&BD Conference 일반 참가 신청",
   },
-  mypage: { title: "마이페이지 | Co-R&BD", robots: { index: false, follow: false } },
-  "document-admin": { title: "증빙 발급 관리 | Co-R&BD", robots: { index: false, follow: false } },
-  document: { title: "증빙 확인 | Co-R&BD", robots: { index: false, follow: false } },
+  mypage: { title: "마이페이지 | TVET Co-R&BD", robots: { index: false, follow: false } },
+  "document-admin": { title: "증빙 발급 관리 | TVET Co-R&BD", robots: { index: false, follow: false } },
+  document: { title: "증빙 확인 | TVET Co-R&BD", robots: { index: false, follow: false } },
   verify: { title: "발급문서 진위 확인 | TVET Co-R&BD Conference", description: "TVET Co-R&BD Conference가 발급한 참가확인증 등 문서의 진위와 유효 상태를 문서확인번호로 확인합니다.", robots: { index: false, follow: false } },
   chair: {
     title: "원고 심사 관리 | TVET Co-R&BD Conference",
