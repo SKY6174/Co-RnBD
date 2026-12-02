@@ -522,7 +522,7 @@ async function loadStaff() {
       : row.invited_email ? `가입 대기 · ${escapeHtml(row.invited_email)}로 가입·인증하면 자동 연결` : '이메일 미등록 · 권한 없음'}</p>
     <form class="operations-actions" data-link-committee="${row.id}"><label>계정 이메일 <input type="email" name="email" required autocomplete="off" /></label>
       <button type="submit" class="operations-button secondary">${row.active ? '다시 연결' : row.invited_email ? '이메일 변경' : '연결·등록'}</button>
-      ${row.staff_role === 'secretariat' && row.invited_email && !row.linked_email ? `<button type="button" class="operations-button" data-create-account="${row.id}">계정 바로 만들기</button>` : ''}</form></article>`).join('')
+      </form></article>`).join('')
     : '<p class="operations-empty">등록된 위원회 명단이 없습니다.</p>';
   const staff = requireData(staffResult) || [];
   const log = requireData(logResult) || [];
@@ -547,17 +547,6 @@ $('#staff-grant-form').addEventListener('submit', async (event) => {
     await loadStaff();
     notice('운영진 조회 권한을 부여했습니다.');
   } catch (error) { notice(error.message, true); }
-});
-
-$('#committee-roster').addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-create-account]');
-  if (!button || !window.confirm('이 사무국 위원의 계정을 바로 만들까요? 메일은 발송되지 않으며, 본인이 로그인 화면의 비밀번호 재설정으로 비밀번호를 정한 뒤 이용합니다.')) return;
-  button.disabled = true;
-  try {
-    requireData(await client.rpc('chair_create_committee_account', { p_roster_id: button.dataset.createAccount }));
-    await loadStaff();
-    notice('계정을 만들고 사무국 권한을 연결했습니다. 본인에게 로그인 화면의 비밀번호 재설정으로 비밀번호를 정하도록 안내해 주세요.');
-  } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
 $('#committee-roster').addEventListener('submit', async (event) => {
