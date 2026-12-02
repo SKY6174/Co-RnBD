@@ -518,9 +518,10 @@ async function loadStaff() {
   $('#committee-roster').innerHTML = roster.length ? roster.map((row) => `<article class="operations-item">
     <h3>${escapeHtml(STAFF_ROLES[row.staff_role] || row.staff_role)} · ${escapeHtml(row.full_name)}${row.affiliation ? ` (${escapeHtml(row.affiliation)})` : ''}</h3>
     <p>${row.active ? `연결됨 · ${escapeHtml(row.linked_email)} · ${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.expires_at)))}까지`
-      : row.linked_email ? `권한 없음 (회수·만료) · 이전 연결 ${escapeHtml(row.linked_email)}` : '계정 미연결 · 권한 없음'}</p>
+      : row.linked_email ? `권한 없음 (회수·만료) · 이전 연결 ${escapeHtml(row.linked_email)}`
+      : row.invited_email ? `가입 대기 · ${escapeHtml(row.invited_email)}로 가입·인증하면 자동 연결` : '이메일 미등록 · 권한 없음'}</p>
     <form class="operations-actions" data-link-committee="${row.id}"><label>계정 이메일 <input type="email" name="email" required autocomplete="off" /></label>
-      <button type="submit" class="operations-button secondary">${row.active ? '다시 연결' : '연결'}</button></form></article>`).join('')
+      <button type="submit" class="operations-button secondary">${row.active ? '다시 연결' : row.invited_email ? '이메일 변경' : '연결·등록'}</button></form></article>`).join('')
     : '<p class="operations-empty">등록된 위원회 명단이 없습니다.</p>';
   const staff = requireData(staffResult) || [];
   const log = requireData(logResult) || [];
@@ -554,9 +555,10 @@ $('#committee-roster').addEventListener('submit', async (event) => {
   const button = form.querySelector('button');
   button.disabled = true;
   try {
-    requireData(await client.rpc('chair_link_committee', { p_roster_id: form.dataset.linkCommittee, p_email: form.elements.email.value.trim() }));
+    const result = requireData(await client.rpc('chair_link_committee', { p_roster_id: form.dataset.linkCommittee, p_email: form.elements.email.value.trim() }));
     await loadStaff();
-    notice('위원 계정을 연결하고 권한을 부여했습니다.');
+    notice(result === 'linked' ? '위원 계정을 연결하고 권한을 부여했습니다.'
+      : '이메일을 등록했습니다. 해당 이메일로 가입·인증을 마치면 자동으로 연결됩니다. 메일은 발송되지 않습니다.');
   } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
