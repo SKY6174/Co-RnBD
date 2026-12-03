@@ -9,7 +9,7 @@ type LegacyPageProps = { pageId: PageId };
 // Pages whose data-page-view sections become one-at-a-time views on narrow screens.
 const VIEW_PAGES: ReadonlySet<PageId> = new Set<PageId>([
   "cfp", "privacy", "terms", "registration", "mypage", "submission",
-  "operations", "chair", "monitor", "document-admin", "checkin-admin",
+  "operations", "chair", "monitor", "document-admin", "checkin-admin", "staff",
 ]);
 
 export function LegacyPage({ pageId }: LegacyPageProps) {

@@ -722,3 +722,26 @@
   .scan-log li:not(.operations-empty) span { grid-column: auto; font-size: 10.5px; }
   .scan-log li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Phones: shorter 운영 현황 and 현장 체크인 안내. */
+@media (max-width: 580px) {
+  .staff-hero { gap: .75rem; padding: 18px 18px 20px; border-radius: 18px; }
+  .staff-hero h1 { font-size: 28px; }
+  .staff-hero p:last-child { margin-top: .4rem; font-size: 13px; }
+  .staff-menu { display: flex; flex-wrap: nowrap; gap: 6px; margin: 14px -16px 14px 0; padding: 4px 16px 4px 4px; overflow-x: auto; scrollbar-width: none; border-radius: 999px 0 0 999px; }
+  .staff-menu::-webkit-scrollbar { display: none; }
+  .staff-menu a { flex: 0 0 auto; min-height: 38px; padding: 0 12px; border-radius: 999px; font-size: .82rem; white-space: nowrap; }
+  .staff-section-head { gap: 8px; }
+  .staff-metrics { gap: 8px; margin: .6rem 0; }
+  .staff-metric { padding: 10px 12px; }
+  .staff-metric-note { font-size: 11px; }
+
+  .checkin-guide { padding: 18px 16px; }
+  .checkin-steps { gap: 8px; margin: 10px 0 14px; }
+  .checkin-steps li { gap: 2px; padding: 11px 12px 11px 46px; border-radius: 12px; }
+  .checkin-steps li::before { left: 12px; top: 11px; width: 24px; height: 24px; font-size: 13px; }
+  .checkin-steps strong { font-size: 14.5px; }
+  .checkin-steps span { font-size: 13px; line-height: 1.55; }
+  .checkin-guide .operations-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .checkin-guide .operations-actions .operations-button { padding-inline: 8px; font-size: 13px; }
+}
