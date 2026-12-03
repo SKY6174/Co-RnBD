@@ -1,0 +1,29 @@
+<a class="skip-link" href="#main">본문으로 바로가기</a>
+<!--site-header-->
+<main id="main" class="operations-main staff-main ops-desk"><div class="shell">
+  <div class="operations-intro ops-hero"><p id="scan-edition-label" class="section-index">TVET CO-R&amp;BD / QR SCAN</p><h1>현장 QR 스캔</h1><p>참가자의 개인 QR을 스캐너로 찍으면 체크인과 위치별 참석 통계에 바로 반영됩니다. 위원장과 사무국만 사용할 수 있습니다.</p></div>
+  <p id="scan-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</p>
+  <div class="operations-actions" id="scan-guest" hidden><a class="operations-button" id="scan-login" href="./submission.html?returnTo=checkin-scan">운영진 로그인</a><a class="operations-button secondary" href="./mypage.html">마이페이지에서 내 QR 보기</a></div>
+  <div id="scan-workspace" class="scan-workspace" hidden>
+    <section class="operations-card scan-station" aria-labelledby="scan-form-title">
+      <span class="operations-kicker">SCAN STATION</span><h2 id="scan-form-title">스캔하기</h2>
+      <form id="scan-form" class="scan-form" autocomplete="off">
+        <label>스캔 위치 <select id="scan-point" required><option value="">위치를 선택하세요</option></select></label>
+        <label>참가자 QR <input id="scan-input" type="text" lang="en" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="스캐너로 QR을 찍으세요" aria-describedby="scan-help" /></label>
+        <button id="scan-submit" class="operations-button" type="submit">기록</button>
+      </form>
+      <p id="scan-help" class="operations-meta">USB·블루투스 QR 스캐너는 입력칸에 커서가 있을 때 자동으로 기록됩니다(한/영 상태와 관계없이 인식). 휴대폰 기본 카메라로 참가자 QR을 찍어도 이 화면이 열려 마지막으로 고른 위치에 기록됩니다. 스캔 위치는 <a href="./checkin-admin.html">현장 QR 관리</a>에서 추가합니다.</p>
+    </section>
+    <section id="scan-result" class="operations-card scan-result" aria-live="assertive" aria-atomic="true" aria-labelledby="scan-result-title">
+      <span id="scan-result-kicker" class="operations-kicker">READY</span>
+      <h2 id="scan-result-title">스캔을 기다리는 중입니다.</h2>
+      <p id="scan-result-name" class="scan-result-name"></p>
+      <p id="scan-result-detail" class="operations-meta"></p>
+    </section>
+    <section class="operations-card" aria-labelledby="scan-log-title">
+      <div class="scan-log-head"><div><span class="operations-kicker">THIS DEVICE</span><h2 id="scan-log-title">최근 스캔</h2></div><dl id="scan-tally" class="qr-counts"></dl></div>
+      <ol id="scan-log" class="scan-log"><li class="operations-empty">이 화면에서 아직 스캔하지 않았습니다.</li></ol>
+      <p class="staff-privacy">이 화면의 이름·소속은 현장 본인 확인에만 사용하세요. 최근 스캔 목록은 이 기기 화면에만 표시되고 새로고침하면 사라집니다.</p>
+    </section>
+  </div>
+</div></main>

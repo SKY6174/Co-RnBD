@@ -21,6 +21,7 @@ const LEGACY_SLUGS = [
   "verify",
   "checkin",
   "checkin-admin",
+  "checkin-scan",
   "registration-desk",
 ] as const;
 

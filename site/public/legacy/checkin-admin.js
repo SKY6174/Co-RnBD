@@ -5,8 +5,8 @@ const ADMIN_ROLES = ['chair', 'secretariat'];
 const KINDS = { entrance: '입구', session: '세션', place: '장소' };
 const ERRORS = {
   'Check-in admin access required': '위원장과 사무국만 현장 QR을 관리할 수 있습니다.',
-  'Check-in point has scans': '이미 스캔된 QR은 삭제할 수 없습니다. 사용 중지로 바꿔 주세요.',
-  'Only the current edition can be changed': '현재 회차의 QR만 변경할 수 있습니다.',
+  'Check-in point has scans': '이미 스캔 기록이 있는 위치는 삭제할 수 없습니다. 사용 중지로 바꿔 주세요.',
+  'Only the current edition can be changed': '현재 회차의 스캔 위치만 변경할 수 있습니다.',
 };
 const DATE_TIME = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Seoul' });
 const INPUT_PARTS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -30,7 +30,6 @@ function toInput(value) {
   return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`;
 }
 const fromInput = (value) => value ? new Date(`${value}:00+09:00`).toISOString() : null;
-const qrUrl = (code, download = false) => `/api/checkin-qr?c=${encodeURIComponent(code)}${download ? '&download=1' : ''}`;
 
 function stat(label, value) {
   return `<div class="monitor-stat"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></div>`;
@@ -52,24 +51,20 @@ function state(row) {
 function render() {
   $('#qr-list').innerHTML = points.length ? points.map((row) => {
     const [stateKey, stateText] = state(row);
-    return `<article class="qr-item" data-point="${row.id}">
-      <img class="qr-image" src="${qrUrl(row.code)}" alt="${escapeHtml(row.label)} 체크인 QR 코드" width="160" height="160" loading="lazy" />
+    return `<article class="qr-item qr-station" data-point="${row.id}">
       <div class="qr-body">
-        <p class="qr-print-title">TVET Co-R&amp;BD Conference ${escapeHtml(edition.year)} 현장 체크인</p>
         <h3>${escapeHtml(row.label)} <span class="staff-status" data-state="${stateKey}">${escapeHtml(stateText)}</span></h3>
         <p class="operations-meta">${escapeHtml(KINDS[row.kind] || row.kind)} · ${escapeHtml(windowText(row))}</p>
-        <p class="qr-print-help">휴대폰 카메라로 스캔하고, 참가 신청한 계정으로 로그인하세요. 한 번만 스캔하면 됩니다.</p>
-        <dl class="qr-counts"><div><dt>스캔 인원</dt><dd>${row.scanned}</dd></div><div><dt>이 QR로 체크인</dt><dd>${row.checked_in}</dd></div><div><dt>최근 스캔</dt><dd>${escapeHtml(dateTime(row.last_scan_at) || '—')}</dd></div></dl>
+        <dl class="qr-counts"><div><dt>스캔 인원</dt><dd>${row.scanned}</dd></div><div><dt>이 위치에서 체크인</dt><dd>${row.checked_in}</dd></div><div><dt>최근 스캔</dt><dd>${escapeHtml(dateTime(row.last_scan_at) || '—')}</dd></div></dl>
         <div class="operations-actions qr-actions">
-          <button type="button" class="operations-button secondary" data-action="print">인쇄</button>
-          <a class="operations-button secondary" href="${qrUrl(row.code, true)}">SVG 저장</a>
+          ${stateKey === 'confirmed' ? `<a class="operations-button" href="./checkin-scan.html?p=${row.id}">이 위치로 스캔</a>` : ''}
           <button type="button" class="operations-button secondary" data-action="edit">수정</button>
           <button type="button" class="operations-button secondary" data-action="toggle">${row.active ? '사용 중지' : '다시 사용'}</button>
           ${row.scanned ? '' : '<button type="button" class="operations-button secondary" data-action="delete">삭제</button>'}
         </div>
       </div>
     </article>`;
-  }).join('') : '<p class="operations-empty">아직 만든 QR이 없습니다. 먼저 입구 QR을 추가해 주세요.</p>';
+  }).join('') : '<p class="operations-empty">아직 만든 스캔 위치가 없습니다. 먼저 입구 위치를 추가해 주세요.</p>';
 }
 
 async function refresh() {
@@ -84,9 +79,9 @@ async function refresh() {
     $('#qr-summary').innerHTML = [
       stat('참가 확정', total.confirmed),
       stat('체크인', total.checked_in),
-      stat('QR 체크인', total.qr_checked_in),
+      stat('QR 스캔 체크인', total.qr_checked_in),
       stat('데스크 체크인', Math.max(total.checked_in - total.qr_checked_in, 0)),
-      stat('QR 수', points.length),
+      stat('스캔 위치', points.length),
     ].join('');
     render();
     $('#qr-updated').textContent = `갱신 ${dateTime(new Date())} KST`;
@@ -99,8 +94,8 @@ function resetForm() {
   $('#qr-form').reset();
   $('#qr-id').value = '';
   $('#qr-active').checked = true;
-  $('#qr-form-title').textContent = 'QR 추가';
-  $('#qr-submit').textContent = 'QR 추가';
+  $('#qr-form-title').textContent = '스캔 위치 추가';
+  $('#qr-submit').textContent = '위치 추가';
   $('#qr-cancel').hidden = true;
 }
 
@@ -127,7 +122,7 @@ $('#qr-form').addEventListener('submit', async (event) => {
     });
     resetForm();
     await refresh();
-    notice(editing ? 'QR 정보를 수정했습니다. 인쇄한 QR은 그대로 쓸 수 있습니다.' : 'QR을 추가했습니다. 인쇄해서 게시해 주세요.');
+    notice(editing ? '스캔 위치를 수정했습니다.' : '스캔 위치를 추가했습니다. QR 스캔 화면에서 이 위치를 고를 수 있습니다.');
   } catch (error) { notice(errorText(error), true); }
   finally { button.disabled = false; }
 });
@@ -142,14 +137,6 @@ $('#qr-list').addEventListener('click', async (event) => {
   const row = points.find((point) => point.id === item.dataset.point);
   if (!row) return;
   const { action } = button.dataset;
-  if (action === 'print') {
-    item.classList.add('qr-printing');
-    document.body.classList.add('qr-print-one');
-    window.print();
-    item.classList.remove('qr-printing');
-    document.body.classList.remove('qr-print-one');
-    return;
-  }
   if (action === 'edit') {
     $('#qr-id').value = row.id;
     $('#qr-kind').value = row.kind;
@@ -157,19 +144,19 @@ $('#qr-list').addEventListener('click', async (event) => {
     $('#qr-from').value = toInput(row.valid_from);
     $('#qr-until').value = toInput(row.valid_until);
     $('#qr-active').checked = row.active;
-    $('#qr-form-title').textContent = 'QR 수정';
+    $('#qr-form-title').textContent = '스캔 위치 수정';
     $('#qr-submit').textContent = '수정 저장';
     $('#qr-cancel').hidden = false;
     $('#qr-label').focus();
     return;
   }
-  if (action === 'delete' && !window.confirm(`'${row.label}' QR을 삭제할까요? 이미 인쇄한 QR은 쓸 수 없게 됩니다.`)) return;
+  if (action === 'delete' && !window.confirm(`'${row.label}' 스캔 위치를 삭제할까요?`)) return;
   button.disabled = true;
   try {
     if (action === 'toggle') await save(row, { active: !row.active });
     else requireData(await client.rpc('checkin_point_delete', { p_year: edition.year, p_id: row.id }));
     await refresh();
-    notice(action === 'delete' ? 'QR을 삭제했습니다.' : row.active ? 'QR 사용을 중지했습니다.' : 'QR을 다시 사용합니다.');
+    notice(action === 'delete' ? '스캔 위치를 삭제했습니다.' : row.active ? '이 위치의 스캔을 중지했습니다.' : '이 위치를 다시 사용합니다.');
   } catch (error) { notice(errorText(error), true); button.disabled = false; }
 });
 
