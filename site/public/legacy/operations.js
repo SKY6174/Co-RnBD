@@ -1,6 +1,8 @@
 import { conferenceClient, currentEdition, editionDateRange, escapeHtml, kstTime, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
+// Narrow screens show the program panel's lists and forms as separate views (components/page-views.tsx).
+const NARROW = window.matchMedia('(max-width: 1000px)');
 const CATEGORIES = { student: '학생·졸업생', faculty: '교원·연구자', industry: '기업·기관', other: '기타', presenter: '논문·사례 발표자' };
 const STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
 let client;
@@ -319,6 +321,7 @@ $('#speaker-form').addEventListener('submit', async (event) => {
     else requireData(await client.from('program_speakers').insert({ ...values, edition_year: edition.year }));
     clearSpeaker();
     await loadProgram();
+    if (NARROW.matches) location.hash = 'speaker-list';
     notice('연사 정보를 저장했습니다.');
   } catch (error) { notice(error.message, true); }
   finally { button.disabled = false; }
@@ -354,6 +357,7 @@ $('#session-form').addEventListener('submit', async (event) => {
     clearSession();
     await loadProgram();
     await refreshSessionChairs();
+    if (NARROW.matches) location.hash = 'session-list';
     notice('세션을 저장했습니다. 공개 설정은 프로그램 페이지에 바로 반영됩니다.');
   } catch (error) { notice(error.message, true); }
   finally { button.disabled = false; }
@@ -417,6 +421,7 @@ $('#speaker-list').addEventListener('click', async (event) => {
     $('#speaker-affiliation').value = row.affiliation;
     $('#speaker-bio').value = row.bio;
     $('#speaker-published').checked = row.is_published;
+    if (NARROW.matches) location.hash = 'speaker-form';
     $('#speaker-form').scrollIntoView({ behavior: 'smooth' });
   }
   if (remove && window.confirm('연사를 삭제하면 세션과의 연결도 제거됩니다. 삭제할까요?')) {
@@ -443,6 +448,7 @@ $('#session-list').addEventListener('click', async (event) => {
     $('#session-published').checked = row.is_published;
     const linked = new Set(links.filter((link) => link.session_id === row.id).map((link) => link.speaker_id));
     document.querySelectorAll('#session-speakers input').forEach((input) => { input.checked = linked.has(input.value); });
+    if (NARROW.matches) location.hash = 'session-form';
     $('#session-form').scrollIntoView({ behavior: 'smooth' });
   }
   if (remove && window.confirm('세션을 삭제할까요? 공개 프로그램에서도 사라집니다.')) {
