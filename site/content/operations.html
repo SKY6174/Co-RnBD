@@ -1,31 +1,51 @@
 <a class="skip-link" href="#main">본문으로 바로가기</a>
   <!--site-header-->
-  <main id="main" class="operations-main"><div class="shell">
-    <div class="operations-intro"><p id="operations-edition-label" class="section-index">TVET CO-R&amp;BD / CHAIR DESK</p><h1>학회 운영 관리</h1><p id="operations-intro">위원장 전용 화면입니다. 학회 정보를 불러오는 중입니다.</p></div>
+  <main id="main" class="operations-main ops-desk"><div class="shell">
+    <div class="operations-intro ops-hero">
+      <div class="ops-hero-copy"><p id="operations-edition-label" class="section-index">TVET CO-R&amp;BD / CHAIR DESK</p><h1>학회 운영 관리</h1><p id="operations-intro">위원장 전용 화면입니다. 학회 정보를 불러오는 중입니다.</p></div>
+      <nav class="ops-hero-links" aria-label="관련 운영 화면">
+        <a href="./chair.html"><span>원고 배정·판정</span><small>심사위원 배정과 판정</small></a>
+        <a href="./staff.html"><span>운영 현황</span><small>집계와 상세 명단</small></a>
+        <a href="./registration-desk.html"><span>등록 확인</span><small>참가 확정·입금 확인</small></a>
+        <a href="./checkin-admin.html"><span>현장 QR</span><small>세션별 체크인</small></a>
+      </nav>
+    </div>
     <div id="operations-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</div>
     <div id="operations-workspace" hidden>
       <nav class="staff-menu operations-menu" aria-label="학회 운영 관리 메뉴">
-        <a href="#paper-management" data-ops-tab="papers">논문투고·심사</a>
-        <a href="#registration-management" data-ops-tab="registration">참가 신청</a>
-        <a href="#program-management" data-ops-tab="program">프로그램·좌장</a>
-        <a href="#announcement-management" data-ops-tab="announcements">공지 메일</a>
-        <a href="#staff-management" data-ops-tab="committee">위원회·권한</a>
-        <a href="#edition-management" data-ops-tab="editions">연도·아카이브</a>
+        <a href="#paper-management" data-ops-tab="papers"><span class="ops-tab-index" aria-hidden="true">01</span>논문투고·심사</a>
+        <a href="#registration-management" data-ops-tab="registration"><span class="ops-tab-index" aria-hidden="true">02</span>참가 신청</a>
+        <a href="#program-management" data-ops-tab="program"><span class="ops-tab-index" aria-hidden="true">03</span>프로그램·좌장</a>
+        <a href="#announcement-management" data-ops-tab="announcements"><span class="ops-tab-index" aria-hidden="true">04</span>공지 메일</a>
+        <a href="#staff-management" data-ops-tab="committee"><span class="ops-tab-index" aria-hidden="true">05</span>위원회·권한</a>
+        <a href="#edition-management" data-ops-tab="editions"><span class="ops-tab-index" aria-hidden="true">06</span>연도·아카이브</a>
       </nav>
       <div class="operations-grid" data-ops-panel="papers">
         <section id="paper-management" class="operations-card full" aria-labelledby="paper-management-title">
+          <span class="operations-kicker">SUBMISSION &amp; REVIEW</span>
           <h2 id="paper-management-title">논문투고·심사 관리</h2>
-          <p id="paper-management-status" role="status">투고 운영 상태를 불러오는 중입니다.</p>
-          <p>작성한 원고와 PDF는 운영 데이터베이스에 저장됩니다. 심사위원 배정과 판정은 별도 원고 관리 화면에서 진행합니다.</p>
+          <p id="paper-management-status" class="ops-live-status" role="status">투고 운영 상태를 불러오는 중입니다.</p>
+          <p class="ops-lead">단계별로 열고 닫을 수 있습니다. 작성한 원고와 PDF는 운영 데이터베이스에 저장되며, 심사위원 배정과 판정은 원고 관리 화면에서 진행합니다.</p>
           <form id="paper-settings-form" class="operations-form-grid">
-            <label class="inline-check"><input id="paper-submissions-open" type="checkbox" /> 원고 접수 열기</label>
-            <label>원고 접수 마감 (선택·KST) <input id="paper-submission-deadline" type="datetime-local" /></label>
-            <label>수정본 재제출 마감 (선택·KST) <input id="paper-revision-deadline" type="datetime-local" /></label>
-            <label class="inline-check"><input id="paper-reviews-open" type="checkbox" /> 심사 입력 열기</label>
-            <label>심사 마감 (선택·KST) <input id="paper-review-deadline" type="datetime-local" /></label>
-            <label>재심사 마감 (수정본 심사·선택·KST) <input id="paper-re-review-deadline" type="datetime-local" /></label>
-            <label class="inline-check"><input id="paper-final-open" type="checkbox" /> 최종본 제출 열기</label>
-            <label>최종본 마감 (선택·KST) <input id="paper-final-deadline" type="datetime-local" /></label>
+            <div class="ops-stage-grid wide">
+              <fieldset class="ops-stage">
+                <legend><span class="ops-stage-step">STEP 1</span>원고 접수</legend>
+                <label class="inline-check ops-switch"><input id="paper-submissions-open" type="checkbox" /> 원고 접수 열기</label>
+                <label>원고 접수 마감 (선택·KST) <input id="paper-submission-deadline" type="datetime-local" /></label>
+                <label>수정본 재제출 마감 (선택·KST) <input id="paper-revision-deadline" type="datetime-local" /></label>
+              </fieldset>
+              <fieldset class="ops-stage">
+                <legend><span class="ops-stage-step">STEP 2</span>심사</legend>
+                <label class="inline-check ops-switch"><input id="paper-reviews-open" type="checkbox" /> 심사 입력 열기</label>
+                <label>심사 마감 (선택·KST) <input id="paper-review-deadline" type="datetime-local" /></label>
+                <label>재심사 마감 (수정본 심사·선택·KST) <input id="paper-re-review-deadline" type="datetime-local" /></label>
+              </fieldset>
+              <fieldset class="ops-stage">
+                <legend><span class="ops-stage-step">STEP 3</span>최종본</legend>
+                <label class="inline-check ops-switch"><input id="paper-final-open" type="checkbox" /> 최종본 제출 열기</label>
+                <label>최종본 마감 (선택·KST) <input id="paper-final-deadline" type="datetime-local" /></label>
+              </fieldset>
+            </div>
             <label class="wide">공개 투고 안내문 <textarea id="paper-notice" rows="3" maxlength="500" required></textarea></label>
             <div class="operations-actions wide"><button type="submit" class="operations-button">투고 운영 설정 저장</button><a class="operations-button secondary" href="./chair.html">원고 배정·판정</a><a class="operations-button secondary" href="./submission.html">투고 화면 보기</a></div>
           </form>
@@ -44,11 +64,16 @@
         <section id="staff-management" class="operations-card full" aria-labelledby="staff-management-title">
           <span class="operations-kicker">ORGANIZING COMMITTEE ACCESS</span>
           <h2 id="staff-management-title">위원회·운영진 권한</h2>
-          <p>위원회 구성원은 마이페이지 <strong>위원회 업무</strong>에서 논문·등록 집계를 봅니다. 모든 위원(공동위원장·조직위원장·조직위원·학술위원장·학술위원·사무국)은 운영 현황에서 등록자·논문 제출자·심사위원·좌장 명단도 <strong>조회</strong>할 수 있으며, 열람은 기록됩니다. 상대가 먼저 가입하고 이메일 인증을 마쳐야 합니다. 권한은 만료일에 자동으로 끝나며(기본: 행사 종료 30일 후), 위원장 권한은 주지 않습니다. 운영진은 <a href="./staff.html">운영 현황</a>에서 집계와 상세 명단을 확인합니다.</p>
-          <h3 id="committee-roster-title">위원회 명단 · 계정 연결</h3>
-          <p class="operations-meta">이름만으로는 권한이 생기지 않습니다. 위원의 이메일을 등록하면, 이미 인증된 계정은 바로 연결되고 아직 없는 경우 그 이메일로 가입·인증을 마치는 즉시 자동 연결됩니다. 등록만으로는 메일이 발송되지 않으니 위원께 가입을 따로 안내해 주세요.</p>
+          <ul class="ops-rules">
+            <li>위원회 구성원은 마이페이지 <strong>위원회 업무</strong>에서 논문·등록 집계를 봅니다.</li>
+            <li>모든 위원(공동위원장·조직위원장·조직위원·학술위원장·학술위원·사무국)은 <a href="./staff.html">운영 현황</a>에서 등록자·논문 제출자·심사위원·좌장 명단도 <strong>조회</strong>할 수 있으며, 열람은 기록됩니다.</li>
+            <li>상대가 먼저 가입하고 이메일 인증을 마쳐야 합니다.</li>
+            <li>권한은 만료일에 자동으로 끝나며(기본: 행사 종료 30일 후), 위원장 권한은 주지 않습니다.</li>
+          </ul>
+          <h3 id="committee-roster-title" class="ops-subhead">위원회 명단 · 계정 연결</h3>
+          <p class="operations-meta ops-callout">이름만으로는 권한이 생기지 않습니다. 위원의 이메일을 등록하면, 이미 인증된 계정은 바로 연결되고 아직 없는 경우 그 이메일로 가입·인증을 마치는 즉시 자동 연결됩니다. 등록만으로는 메일이 발송되지 않으니 위원께 가입을 따로 안내해 주세요.</p>
           <div id="committee-roster" class="operations-list" aria-live="polite" aria-labelledby="committee-roster-title"></div>
-          <h3>개별 권한 부여</h3>
+          <h3 class="ops-subhead">개별 권한 부여</h3>
           <form id="staff-grant-form" class="operations-form-grid">
             <label>계정 이메일 <input id="staff-email" type="email" required autocomplete="off" /></label>
             <label>역할 <select id="staff-role" required><option value="co_chair">공동위원장</option><option value="organizing_chair">조직위원장</option><option value="organizing_member">조직위원</option><option value="program_chair">학술위원장</option><option value="program_member">학술위원</option><option value="secretariat">사무국</option></select></label>
@@ -56,21 +81,21 @@
             <div class="operations-actions wide"><button type="submit" class="operations-button">권한 부여</button></div>
           </form>
           <div id="staff-list" class="operations-list" aria-live="polite"></div>
-          <details><summary>최근 명단 열람 기록</summary><div id="staff-log" class="operations-list"></div></details>
+          <details class="ops-details"><summary>최근 명단 열람 기록</summary><div id="staff-log" class="operations-list"></div></details>
         </section>
       </div>
       <div class="operations-grid" data-ops-panel="registration" hidden>
         <section id="registration-management" class="operations-card full" aria-labelledby="registration-management-title">
           <span class="operations-kicker">ATTENDANCE CONTROL</span>
-          <h2 id="registration-management-title">참가 신청</h2><p><a class="operations-button secondary" href="./document-admin.html">등록비·증빙 발급 관리 →</a></p>
+          <div class="ops-card-head"><h2 id="registration-management-title">참가 신청</h2><a class="operations-button secondary" href="./document-admin.html">등록비·증빙 발급 관리 →</a></div>
           <form id="registration-settings-form" class="operations-form-grid">
-            <label class="inline-check"><input id="registration-open" type="checkbox" /> 일반 참가 신청 열기</label>
-            <p id="registration-deadline-note">신청 마감 정보를 불러오는 중입니다.</p>
+            <label class="inline-check ops-switch"><input id="registration-open" type="checkbox" /> 일반 참가 신청 열기</label>
+            <p id="registration-deadline-note" class="ops-live-status">신청 마감 정보를 불러오는 중입니다.</p>
             <label>신청 마감 (KST) <input id="registration-deadline" type="datetime-local" /></label>
             <div class="operations-actions wide"><button type="submit" class="operations-button">접수 설정 저장</button></div>
           </form>
           <div id="registration-list" class="operations-list" aria-live="polite"></div>
-          <h3 id="presenter-status-title">채택 원고 발표자 등록 현황</h3>
+          <h3 id="presenter-status-title" class="ops-subhead">채택 원고 발표자 등록 현황</h3>
           <p id="presenter-status-summary" role="status">채택 원고 정보를 불러오는 중입니다.</p>
           <div id="presenter-status-list" class="operations-list" aria-labelledby="presenter-status-title"></div>
         </section>
@@ -79,7 +104,12 @@
         <section id="announcement-management" class="operations-card full" aria-labelledby="announcement-management-title">
           <span class="operations-kicker">OPERATIONAL NOTICES</span>
           <h2 id="announcement-management-title">운영 공지 메일</h2>
-          <p>현재 회차의 정해진 대상에게 행사 운영 안내를 메일로 보냅니다. 이메일 인증을 마친 계정에 한 통씩 가며, 수신 거부(반송·스팸 신고) 주소는 빠집니다. 회신은 사무국(office@co-rnbd.org)으로 갑니다. <strong>홍보·광고성 내용은 ‘홍보 수신 동의자 (광고)’ 대상에게만 보내세요.</strong></p>
+          <ul class="ops-rules">
+            <li>현재 회차의 정해진 대상에게 행사 운영 안내를 메일로 보냅니다.</li>
+            <li>이메일 인증을 마친 계정에 한 통씩 가며, 수신 거부(반송·스팸 신고) 주소는 빠집니다.</li>
+            <li>회신은 사무국(office@co-rnbd.org)으로 갑니다.</li>
+            <li class="ops-rule-warn"><strong>홍보·광고성 내용은 ‘홍보 수신 동의자 (광고)’ 대상에게만 보내세요.</strong></li>
+          </ul>
           <form id="announcement-form" class="operations-form-grid" novalidate>
             <label>대상 <select id="announcement-segment" required>
               <option value="registrants_confirmed">참가 확정자</option>
@@ -90,8 +120,8 @@
               <option value="reviewers_active">심사위원 (활성 배정)</option>
               <option value="marketing_consented">홍보 수신 동의자 (광고)</option>
             </select></label>
-            <p id="announcement-count" class="operations-meta" role="status" aria-live="polite">대상을 고르면 수신자 수를 표시합니다.</p>
-            <p id="announcement-ad-note" class="operations-meta wide" hidden><strong>광고성 메일</strong>로 보냅니다. 제목 앞에 (광고)가 붙고, 본문 끝에 동의 일자·전송자·수신거부 링크가 자동으로 들어갑니다. 21:00–08:00(KST)에는 보낼 수 없으며, 발송이 21시 전에 끝나도록 확정 시간이 제한됩니다.</p>
+            <p id="announcement-count" class="operations-meta ops-count-chip" role="status" aria-live="polite">대상을 고르면 수신자 수를 표시합니다.</p>
+            <p id="announcement-ad-note" class="operations-meta wide ops-callout warn" hidden><strong>광고성 메일</strong>로 보냅니다. 제목 앞에 (광고)가 붙고, 본문 끝에 동의 일자·전송자·수신거부 링크가 자동으로 들어갑니다. 21:00–08:00(KST)에는 보낼 수 없으며, 발송이 21시 전에 끝나도록 확정 시간이 제한됩니다.</p>
             <label class="wide">제목 (120자 이하) <input id="announcement-subject" maxlength="120" required autocomplete="off" /></label>
             <label class="wide">본문 (빈 줄로 문단 구분, 5000자 이하) <textarea id="announcement-body" maxlength="5000" rows="8" required></textarea></label>
             <p id="announcement-state" class="operations-meta wide" role="status" aria-live="polite">새 공지를 작성하세요.</p>
@@ -102,7 +132,7 @@
               <button type="button" id="announcement-new" class="operations-button secondary">새 공지</button>
             </div>
           </form>
-          <h3 id="announcement-list-title">최근 공지</h3>
+          <h3 id="announcement-list-title" class="ops-subhead">최근 공지</h3>
           <div id="announcement-list" class="operations-list" aria-labelledby="announcement-list-title" aria-live="polite"></div>
         </section>
       </div>
@@ -116,7 +146,7 @@
             <label>이름 <input id="speaker-name" required maxlength="120" /></label>
             <label>소속 <input id="speaker-affiliation" maxlength="200" /></label>
             <label>소개 <textarea id="speaker-bio" maxlength="1200"></textarea></label>
-            <label class="inline-check"><input id="speaker-published" type="checkbox" /> 공개</label>
+            <label class="inline-check ops-switch"><input id="speaker-published" type="checkbox" /> 공개</label>
             <div class="operations-actions"><button type="submit" class="operations-button">연사 저장</button><button type="button" id="speaker-clear" class="operations-button secondary">새 연사</button></div>
           </form>
           <div id="speaker-list" class="operations-list"></div>
@@ -137,7 +167,7 @@
             <label>좌장 (선택) <input id="session-moderator" maxlength="120" /></label>
             <label>설명 (선택) <textarea id="session-description" maxlength="1500"></textarea></label>
             <fieldset><legend>연사 (선택, 여러 명 가능)</legend><div id="session-speakers" class="operations-checkbox-list"></div></fieldset>
-            <label class="inline-check"><input id="session-published" type="checkbox" /> 프로그램에 공개</label>
+            <label class="inline-check ops-switch"><input id="session-published" type="checkbox" /> 프로그램에 공개</label>
             <div class="operations-actions"><button type="submit" class="operations-button">세션 저장</button><button type="button" id="session-clear" class="operations-button secondary">새 세션</button></div>
           </form>
           <div id="session-list" class="operations-list"></div>
