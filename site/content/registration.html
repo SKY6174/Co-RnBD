@@ -1,7 +1,7 @@
 <a class="skip-link" href="#main">본문으로 바로가기</a>
   <!--site-header-->
-  <main id="main" class="operations-main"><div class="shell">
-    <div class="operations-intro"><p id="registration-edition-label" class="section-index">TVET CO-R&amp;BD / ATTENDANCE</p><h1>일반 참가 신청</h1><div id="registration-intro">학회 신청 정보를 불러오는 중입니다.</div></div>
+  <main id="main" class="operations-main ops-desk"><div class="shell">
+    <div class="operations-intro ops-hero"><p id="registration-edition-label" class="section-index">TVET CO-R&amp;BD / ATTENDANCE</p><h1>일반 참가 신청</h1><div id="registration-intro">학회 신청 정보를 불러오는 중입니다.</div></div>
     <section class="conference-context" data-conference-context aria-label="학술대회 정보" hidden></section>
     <div id="registration-message" class="operations-note" role="status" aria-live="polite">신청 상태를 확인하는 중입니다.</div>
     <div class="operations-grid">
@@ -27,9 +27,10 @@
         <form id="registration-form" hidden>
           <label>참가 구분 <select id="registration-category" required><option value="">선택하세요</option><option value="student">학생·졸업생</option><option value="faculty">교원·연구자</option><option value="industry">기업·기관</option><option value="other">기타</option><option value="presenter" hidden disabled>논문·사례 발표자</option></select></label>
           <fieldset><legend>참가 날짜</legend><div id="attendance-days"></div></fieldset>
-          <div class="operations-hint-block registration-hint">
+          <div class="operations-hint-block registration-hint registration-fee">
             <div class="registration-hint-heading"><span>FEE NOTICE</span><strong>등록비 일반(비발표자) 100,000원 · 발표자 200,000원</strong></div>
-            <p><strong>등록비 납부 방법은 12월 중 안내 예정입니다.</strong> 안내 전에는 납부하지 마세요. <strong>2027년 1월 13일(수) 18:00 KST까지</strong> 신청을 취소하면 전액 환불하며, 이후 취소나 불참은 환불하지 않습니다(1월 19일까지 사무국에 알리면 같은 소속 대리 참석 가능). 이 신청 화면에서는 결제가 진행되지 않으며, 납부 확인 후 마이페이지에서 영수증을 발급받을 수 있습니다. 자세한 기준은 <a href="./terms.html#registration">이용약관</a>을 확인해 주세요.</p>
+            <p><strong>등록비는 계좌이체로만 납부할 수 있습니다.</strong> 입금 계좌는 12월 10일경 안내 예정이며, 안내 전에는 납부하지 마세요. 입금자명 기준은 <a href="#registration-payment-title">등록비 납부 안내</a>를 확인해 주세요.</p>
+            <p><strong>2027년 1월 13일(수) 18:00 KST까지</strong> 신청을 취소하면 전액 환불하며, 이후 취소나 불참은 환불하지 않습니다(1월 19일까지 사무국에 알리면 같은 소속 대리 참석 가능). 이 신청 화면에서는 결제가 진행되지 않으며, 납부 확인 후 마이페이지에서 영수증을 발급받을 수 있습니다. 자세한 기준은 <a href="./terms.html#registration">이용약관</a>을 확인해 주세요.</p>
           </div>
           <div class="operations-hint-block registration-hint" id="registration-privacy-notice">
             <div class="registration-hint-heading"><span>PRIVACY NOTICE</span><strong>개인정보 수집·이용 안내</strong></div>
@@ -54,6 +55,15 @@
           <div class="step-block"><span>STEP 02</span><strong>참가 일자·구분 선택</strong><p>참석할 날짜와 참가자 구분을 선택해 제출합니다.</p></div>
           <div class="step-block"><span>STEP 03</span><strong>사무국 확인 및 확정</strong><p>사무국 확인 후 상태가 ‘참가 확정’으로 전환됩니다.</p></div>
           <div class="step-block"><span>STEP 04</span><strong>현장 등록 데스크 체크인</strong><p>행사 당일 등록 데스크에서 명단을 확인합니다.</p></div>
+        </div>
+        <div class="operations-hint-block registration-hint" id="registration-payment-guide">
+          <div class="registration-hint-heading"><span>PAYMENT</span><strong id="registration-payment-title">등록비 납부 안내</strong></div>
+          <p><strong>등록비는 계좌이체로만 납부할 수 있습니다.</strong> 입금 계좌는 <strong>12월 10일경 안내 예정</strong>이며, 안내 전에는 납부하지 마세요.</p>
+          <ul class="registration-payment-rules">
+            <li><strong>개인 납부</strong> 입금자명: 이름 + 등록연번(세 자리)<br>예) 홍길동001</li>
+            <li><strong>단체 납부</strong> 입금자명: 대학명 + 인원<br>예) 울산과학대3명</li>
+          </ul>
+          <p>등록연번은 참가 신청 순서대로 001부터 부여되며, 신청 후 이 화면의 ‘내 신청’과 <a href="./mypage.html">마이페이지</a>에서 확인할 수 있습니다.</p>
         </div>
         <div class="operations-hint-block registration-hint">
           <div class="registration-hint-heading"><span>PRESENTER NOTE</span><strong>발표자 등록 안내</strong></div>
