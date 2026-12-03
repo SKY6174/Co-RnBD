@@ -58,11 +58,12 @@ function render() {
   const visible = rows.filter((row) => inTab(row)
     && (day === 'all' || row.attendance_days?.includes(day))
     && (payment === 'all' || row.payment_status === payment)
-    && (!search || [row.full_name, row.affiliation, row.email, row.registration_no]
+    && (!search || [row.full_name, row.affiliation, row.email, row.registration_no,
+      `${String(row.full_name || '').replace(/\s+/g, '')}${row.registration_no}`]
       .some((value) => String(value || '').toLocaleLowerCase().includes(search))));
   $('#desk-count').textContent = `${tabLabel} ${rows.filter(inTab).length}건 중 ${visible.length}건 표시`;
   $('#desk-list').innerHTML = visible.length ? visible.map((row) => `<tr data-row="${row.id}">
-    <th scope="row">${escapeHtml(row.full_name || '이름 미입력')}<span class="staff-cell-detail">${escapeHtml(row.email || '')} · ${escapeHtml(row.registration_no)}</span></th>
+    <th scope="row">${escapeHtml(row.full_name || '이름 미입력')}<span class="staff-cell-detail">${escapeHtml(row.email || '')} · 등록연번 ${escapeHtml(row.registration_no)}</span></th>
     <td>${escapeHtml(row.affiliation || '-')}</td>
     <td>${escapeHtml(CATEGORIES[row.category] || row.category)}</td>
     <td class="monitor-nowrap">${(row.attendance_days || []).map((value) => escapeHtml(dayLabel(value))).join(', ') || '-'}</td>

@@ -45,7 +45,7 @@ const LISTS = {
     title: '등록 현황',
     description: '참가 신청, 등록비 납부, 행사일별 참가 확정 인원을 확인합니다.',
     rpc: 'staff_list_registrations',
-    search: '등록번호, 이름, 소속, 이메일',
+    search: '등록연번, 이름, 소속, 이메일',
     filters: [
       ['status', '등록 상태', REG_STATES, (row) => row.status],
       ['category', '참가 구분', { general: '일반 참가 전체', ...CATEGORIES }, (row) => row.category],
@@ -53,7 +53,7 @@ const LISTS = {
       ['day', '참가일', null, (row) => row.attendance_days || []],
     ],
     columns: [
-      ['등록자', (r) => r.full_name || '이름 미입력', (r) => detail(r.registration_no, r.affiliation, r.department, r.position_title, r.email)],
+      ['등록자', (r) => r.full_name || '이름 미입력', (r) => detail(`등록연번 ${r.registration_no}`, r.affiliation, r.department, r.position_title, r.email)],
       ['등록 상태', (r) => label(REG_STATES, r.status), null, (r) => r.status],
       ['참가 구분·일자', (r) => label(CATEGORIES, r.category), (r) => (r.attendance_days || []).map(day).join(', ')],
       ['납부', (r) => label(PAYMENT, r.payment_status), (r) => detail(won(r.fee_amount), METHODS[r.payment_method], dateTime(r.paid_at)), (r) => r.payment_status],
