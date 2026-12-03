@@ -745,3 +745,19 @@
   .checkin-guide .operations-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .checkin-guide .operations-actions .operations-button { padding-inline: 8px; font-size: 13px; }
 }
+
+/* Phones: shorter 세션 좌장 업무 (and any desk hero with guide boxes). */
+@media (max-width: 580px) {
+  .ops-desk .ops-hero .operations-spec-grid { display: flex; gap: 8px; margin: 14px -18px 0 0; padding: 0 18px 4px 0; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .ops-desk .ops-hero .operations-spec-grid::-webkit-scrollbar { display: none; }
+  .ops-desk .ops-hero .operations-spec-item { flex: 0 0 72%; padding: 11px 13px; scroll-snap-align: start; }
+  .session-chair-presentation { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; padding: 14px; }
+  .session-chair-presentation > * { grid-column: 1 / -1; }
+  .ops-desk .session-chair-presentation > :is(h3, p, label) { margin: 0; }
+  .ops-desk .session-chair-presentation > label { gap: 4px; }
+  .session-chair-presentation > h3 { font-size: 15.5px; }
+  .session-chair-presentation > label:has(select) { grid-column: 1; }
+  .session-chair-presentation > .inline-check { grid-column: 2; min-height: 44px; white-space: nowrap; }
+  .session-chair-presentation textarea, .session-chair-report textarea { min-height: 56px; field-sizing: content; max-height: 180px; }
+  .session-chair-presentation .operations-button { min-height: 40px; }
+}
