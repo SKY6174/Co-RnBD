@@ -29,8 +29,8 @@ alter table app_private.checkin_scans add column scanned_by uuid references auth
 -- The caller's own pass for the current edition. A token is issued only for a confirmed
 -- registration; other states return the status without a token.
 create function public.my_checkin_pass()
-returns table (edition_year integer, registration_id uuid, status text, checked_in_at timestamptz,
-  token text, full_name text)
+returns table (edition_year integer, registration_id uuid, registration_serial integer, status text,
+  checked_in_at timestamptz, token text, full_name text)
 language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := (select auth.uid());
@@ -46,7 +46,7 @@ begin
     insert into app_private.attendee_passes (registration_id) values (reg.id) on conflict do nothing;
     select p.token into t from app_private.attendee_passes p where p.registration_id = reg.id;
   end if;
-  return query select reg.edition_year, reg.id, reg.status, reg.checked_in_at, t,
+  return query select reg.edition_year, reg.id, reg.registration_serial, reg.status, reg.checked_in_at, t,
     (select pr.full_name from public.profiles pr where pr.user_id = uid);
 end; $$;
 revoke all on function public.my_checkin_pass() from public, anon;

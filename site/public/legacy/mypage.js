@@ -21,10 +21,10 @@ async function loadPass(ticket){
   $('#member-pass-dialog-image').src=src;$('#member-pass-dialog-image').alt=label;
   $('#member-pass-download').href=`${src}&format=png&download=1`;
   $('#member-pass-dialog-name').textContent=pass.full_name||'참가자';
-  $('#member-pass-dialog-no').textContent=`${pass.edition_year} · 등록번호 ${registrationNo(pass.registration_id)}`;
+  $('#member-pass-dialog-no').textContent=`${pass.edition_year} · 등록연번 ${registrationNo(pass)}`;
  }
  $('#member-pass-status').textContent=pass.checked_in_at?`체크인 완료 · ${passTime(pass.checked_in_at)} KST`
-  :ready?`참가 확정 · 등록번호 ${registrationNo(pass.registration_id)} · 체크인 전`:'참가 신청 확인 대기 중입니다. 운영진이 참가를 확정하면 이곳에 개인 QR이 표시됩니다.';
+  :ready?`참가 확정 · 등록연번 ${registrationNo(pass)} · 체크인 전`:'참가 신청 확인 대기 중입니다. 운영진이 참가를 확정하면 이곳에 개인 QR이 표시됩니다.';
  $('#member-pass').hidden=false;
 }
 $('#member-pass-zoom').addEventListener('click',()=>$('#member-pass-dialog').showModal());
