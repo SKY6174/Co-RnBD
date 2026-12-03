@@ -667,3 +667,58 @@
 @media (prefers-reduced-motion: reduce) {
   .ops-desk .operations-grid:not([hidden]) { animation: none; }
 }
+
+/* Phones: shorter staff desk screens (registration desk, QR scan, and the shared hero). */
+@media (max-width: 580px) {
+  .ops-desk .ops-hero { gap: 14px; margin-bottom: 14px; padding: 18px 18px 20px; border-radius: 18px; }
+  .ops-desk .ops-hero .section-index { margin-bottom: 6px; font-size: 10.5px; }
+  .ops-desk .ops-hero h1 { margin-bottom: 6px; font-size: 28px; }
+  .ops-desk .ops-hero p:not(.section-index) { font-size: 13px; line-height: 1.6; }
+  .ops-desk .operations-card { padding: 18px 16px; border-radius: 16px; }
+
+  /* Registration desk: one swipeable row of status tabs, compact filters, rows as cards. */
+  .desk-workspace { gap: 12px; }
+  .desk-tabs { display: flex; gap: 8px; margin-right: -16px; padding: 2px 16px 4px 0; overflow-x: auto; scrollbar-width: none; }
+  .desk-tabs::-webkit-scrollbar { display: none; }
+  .desk-tab { flex: 0 0 auto; display: flex; align-items: baseline; gap: 6px; padding: 9px 13px; border-radius: 999px; }
+  .desk-tab strong { font-size: 17px; }
+  .desk-panel-head { margin-bottom: 10px; }
+  .desk-guide { font-size: 12px; }
+  .desk-filters { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+  .desk-filters > label:first-child { grid-column: 1 / -1; }
+  .desk-filters .operations-button { min-height: 40px; padding: 0 12px; }
+  .desk-panel .staff-table-tip { display: none; }
+  .desk-table-wrap { overflow: visible; border: 0; }
+  .desk-table, .desk-table tbody { display: block; }
+  .desk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .desk-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; padding: 12px; border: 1px solid #e1e9e3; border-radius: 12px; background: #fff; }
+  .desk-table tbody tr:nth-child(even) { background: #fff; }
+  .desk-table tbody tr::after { content: ""; flex-basis: 100%; order: -1; }
+  .desk-table tbody :is(th, td) { display: block; min-width: 0; padding: 0; border: 0; background: none; font-size: 12.5px; }
+  .desk-table tbody th { flex: 1 1 140px; order: -2; min-width: 0; font-size: 15px; }
+  .desk-table tbody td + td::before { content: "· "; color: #9aaba2; }
+  .desk-table tbody td:nth-child(5)::before, .desk-table tbody td:nth-child(6)::before, .desk-table tbody td:last-child::before { content: none; }
+  .desk-table tbody td:nth-child(5) > *, .desk-table tbody td:nth-child(6) > * { display: inline; margin-right: 4px; }
+  .desk-table tbody td:nth-child(7) { order: 1; }
+  .desk-table tbody td:nth-child(7) { flex-basis: 100%; color: #5d6f66; font-size: 11.5px; }
+  .desk-table tbody td:nth-child(7):has(> .staff-cell-detail:only-child) { display: none; }
+  .desk-table tbody td:nth-child(7)::before { content: "처리 "; }
+  .desk-table tbody td:nth-child(6) .staff-cell-detail { display: none; }
+  .desk-table tbody th .staff-cell-detail { font-size: 11.5px; }
+  .desk-table tbody td:last-child { flex: 0 1 auto; order: -1; align-self: flex-start; position: static; margin-left: auto; box-shadow: none; }
+  .desk-table .desk-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .desk-table .desk-action { min-height: 40px; }
+  .desk-table td.desk-empty { flex-basis: 100%; padding: 18px 0 !important; }
+  .desk-table td.desk-empty::before { content: none; }
+
+  /* QR scan: tighter station form, smaller result box, one-line log entries. */
+  .scan-workspace { gap: 12px; }
+  .scan-form { gap: 10px; margin: 4px 0 8px; }
+  .scan-station h2, .scan-log-head h2 { font-size: 20px; }
+  #scan-help { font-size: 12px; line-height: 1.55; }
+  .ops-desk .scan-result { min-height: 110px; }
+  .scan-result-name { font-size: 22px; }
+  .scan-log li:not(.operations-empty) { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; padding: 7px 10px; font-size: 13px; }
+  .scan-log li:not(.operations-empty) span { grid-column: auto; font-size: 10.5px; }
+  .scan-log li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
