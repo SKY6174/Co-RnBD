@@ -402,6 +402,7 @@ async function start() {
     memberAccess = MEMBER_ROLES.includes(access.staff_role);
     $('#staff-members-link').hidden = !memberAccess;
     $('#staff-checkin-link').hidden = !memberAccess;
+    $('#staff-desk-link').hidden = !memberAccess;
     if (access.staff_role === 'chair') {
       const { data } = await client.from('staff_roles').select('is_super_admin').eq('user_id', user.id).maybeSingle();
       $('#staff-admin-monitor').hidden = !data?.is_super_admin;
