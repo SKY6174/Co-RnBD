@@ -5,7 +5,7 @@ import type { PageId } from "@/lib/pages";
 // Row 2: the conference sections, the same for everyone. On narrow screens the menu button opens
 // row 2, which then also carries the row 1 links.
 
-type NavKey = "about" | "dates" | "program" | "cfp" | "visit" | "mypage" | "registration" | "submission";
+type NavKey = "about" | "dates" | "program" | "visit" | "mypage" | "registration" | "submission";
 
 type NavItem = { key: NavKey; label: string; href: string; homeAnchor?: boolean; className?: string };
 
@@ -13,7 +13,6 @@ const SECTION_NAV: NavItem[] = [
   { key: "about", label: "학회 소개", href: "#about", homeAnchor: true },
   { key: "dates", label: "주요 일정", href: "#important-dates", homeAnchor: true },
   { key: "program", label: "학술 프로그램", href: "./program.html" },
-  { key: "cfp", label: "논문 모집", href: "./cfp.html" },
   { key: "visit", label: "참가 안내", href: "#visit", homeAnchor: true },
 ];
 
@@ -25,7 +24,6 @@ const ACTION_NAV: NavItem[] = [
 
 const CURRENT_MAIN: Partial<Record<PageId, NavKey>> = {
   program: "program",
-  cfp: "cfp",
   mypage: "mypage",
   registration: "registration",
   submission: "submission",
@@ -33,7 +31,7 @@ const CURRENT_MAIN: Partial<Record<PageId, NavKey>> = {
 
 // program.js shows these links only while the viewed edition is current (and the CFP only for 2026).
 const MAIN_NAV_IDS: Partial<Record<PageId, Partial<Record<NavKey, string>>>> = {
-  program: { cfp: "program-cfp-link", registration: "program-registration-link", submission: "program-submission-link" },
+  program: { registration: "program-registration-link", submission: "program-submission-link" },
 };
 
 // Pages with a sign-in form load the role menu even before a session is stored.

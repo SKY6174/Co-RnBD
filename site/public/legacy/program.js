@@ -24,7 +24,7 @@ async function start() {
   list.innerHTML = '';
   document.querySelector('[data-conference-context]').hidden = true;
   ['program-plan-summary', 'program-outline', 'program-current-actions', 'program-archive-link',
-    'program-cfp-link', 'program-registration-link', 'program-submission-link'].forEach((id) => setShown(id, false));
+    'program-registration-link', 'program-submission-link'].forEach((id) => setShown(id, false));
   try {
     const client = await conferenceClient();
     const yearParam = new URLSearchParams(location.search).get('year');
@@ -47,7 +47,6 @@ async function start() {
     if (linked && document.querySelector('#program-outline').contains(linked)) linked.scrollIntoView({ block: 'start' });
     document.querySelector('#program-current-actions').hidden = edition.status !== 'current';
     document.querySelector('#program-archive-link').hidden = edition.status !== 'archived';
-    setShown('program-cfp-link', edition.year === 2026 && edition.status === 'current');
     setShown('program-registration-link', edition.status === 'current');
     setShown('program-submission-link', edition.status === 'current');
     const sessions = requireData(await client.from('program_sessions')
