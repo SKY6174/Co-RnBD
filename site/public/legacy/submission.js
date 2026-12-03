@@ -50,7 +50,7 @@ const kstMediumDateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   dateStyle: 'medium',
 });
-const RETURN_DESTINATIONS = { chair: './chair.html', mypage: './mypage.html', 'document-admin': './document-admin.html', registration: './registration.html', staff: './staff.html' };
+const RETURN_DESTINATIONS = { chair: './chair.html', mypage: './mypage.html', 'document-admin': './document-admin.html', registration: './registration.html', staff: './staff.html', checkin: './checkin.html' };
 let returnTo = location.hash === '#chair' ? 'chair' : new URLSearchParams(location.search).get('returnTo');
 try {
   returnTo = returnTo || sessionStorage.getItem('co_rnbd_return_to');

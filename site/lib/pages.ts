@@ -22,6 +22,8 @@ export const PAGE_IDS = [
   "terms",
   "cmt-reference",
   "verify",
+  "checkin",
+  "checkin-admin",
 ] as const;
 
 export type PageId = (typeof PAGE_IDS)[number];
@@ -41,6 +43,8 @@ const PAGE_SCRIPTS: Partial<Record<PageId, string>> = {
   monitor: "monitor.js",
   staff: "staff.js",
   verify: "verify.js",
+  checkin: "checkin.js",
+  "checkin-admin": "checkin-admin.js",
 };
 
 const PAGE_METADATA: Record<PageId, Metadata> = {
@@ -76,6 +80,8 @@ const PAGE_METADATA: Record<PageId, Metadata> = {
   "document-admin": { title: "증빙 발급 관리 | TVET Co-R&BD", robots: { index: false, follow: false } },
   document: { title: "증빙 확인 | TVET Co-R&BD", robots: { index: false, follow: false } },
   verify: { title: "발급문서 진위 확인 | TVET Co-R&BD Conference", description: "TVET Co-R&BD Conference가 발급한 참가확인증 등 문서의 진위와 유효 상태를 문서확인번호로 확인합니다.", robots: { index: false, follow: false } },
+  checkin: { title: "현장 체크인 | TVET Co-R&BD", robots: { index: false, follow: false } },
+  "checkin-admin": { title: "현장 QR 관리 | TVET Co-R&BD", robots: { index: false, follow: false } },
   chair: {
     title: "원고 심사 관리 | TVET Co-R&BD Conference",
     robots: { index: false, follow: false },

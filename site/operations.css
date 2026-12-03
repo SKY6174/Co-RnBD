@@ -228,3 +228,38 @@
 .committee-tabs button[aria-selected="true"] { color: #fff; background: #155841; font-weight: 800; }
 .committee-tabs button:focus-visible, #committee-panel:focus-visible { outline: 3px solid #23846a; outline-offset: 2px; }
 #committee-panel .staff-metrics { margin-top: .5rem; }
+
+/* 현장 QR 체크인 */
+.checkin-result { margin-bottom: 18px; }
+.checkin-result.success { border-color: #b9dcc4; background: #f4fbf6; }
+.checkin-result.error { border-color: #e4b6ab; background: #fff8f6; }
+.checkin-result.success h2 { color: #18563c; }
+.checkin-result.error h2 { color: #8e3423; }
+.qr-workspace { display: grid; gap: 20px; }
+.qr-workspace[hidden] { display: none; }
+.qr-workspace .monitor-stats { margin: 0; }
+.qr-list { display: grid; gap: 14px; margin-top: 16px; }
+.qr-item { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 20px; align-items: start; padding: 18px; border: 1px solid #dce4d8; border-radius: 12px; background: #fff; }
+.qr-image { width: 160px; height: 160px; border: 1px solid #e5eee8; border-radius: 8px; background: #fff; }
+.qr-body h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; }
+.qr-print-title, .qr-print-help { display: none; }
+.qr-counts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 0; }
+.qr-counts div { display: grid; gap: 2px; }
+.qr-counts dt { color: var(--staff-muted); font-size: 12px; font-weight: 700; }
+.qr-counts dd { margin: 0; color: var(--deep); font-size: 18px; font-weight: 800; }
+.qr-actions { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  .qr-item { grid-template-columns: 1fr; }
+  .qr-image { width: 200px; height: 200px; }
+}
+@media print {
+  body.qr-print-one * { visibility: hidden; }
+  body.qr-print-one .qr-printing, body.qr-print-one .qr-printing * { visibility: visible; }
+  body.qr-print-one .qr-printing { position: absolute; inset: 0 0 auto 0; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 40px 24px; border: 0; text-align: center; }
+  body.qr-print-one .qr-printing .qr-image { order: 2; width: 120mm; height: 120mm; border: 0; }
+  body.qr-print-one .qr-printing .qr-body { display: contents; }
+  body.qr-print-one .qr-printing .qr-print-title { display: block; order: 0; font-size: 14pt; font-weight: 700; }
+  body.qr-print-one .qr-printing h3 { order: 1; justify-content: center; font-size: 28pt; }
+  body.qr-print-one .qr-printing .qr-print-help { display: block; order: 3; font-size: 14pt; }
+  body.qr-print-one .qr-printing :is(.staff-status, .operations-meta, .qr-counts, .qr-actions) { display: none; }
+}
