@@ -21,6 +21,7 @@ const LEGACY_SLUGS = [
   "verify",
   "checkin",
   "checkin-admin",
+  "registration-desk",
 ] as const;
 
 // Supabase project origin for API, Auth, Storage and Realtime. Falls back to any
