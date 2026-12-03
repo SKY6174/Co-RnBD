@@ -13,7 +13,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
     <>
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
       {pageId === "index" ? <HomeViews /> : null}
-      {pageId === "cfp" || pageId === "privacy" || pageId === "terms" ? <PageViews /> : null}
+      {pageId === "cfp" || pageId === "privacy" || pageId === "terms" || pageId === "registration" ? <PageViews /> : null}
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}
       <Script src="/legacy/role-nav.js" type="module" strategy="afterInteractive" />
