@@ -6,10 +6,11 @@ export const STATES = { applied: '참가 확인 대기', confirmed: '참가 확�
 export const money = (value) => new Intl.NumberFormat('ko-KR').format(value) + '원';
 export const date = (value) => value ? new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul',dateStyle:'medium'}).format(new Date(value)) : '—';
 export const one = (value) => Array.isArray(value) ? value[0] : value;
-// Registration number and the depositor name asked for bank transfers: name + first 4 characters.
-export const registrationNo = (id) => String(id || '').slice(0, 8).toUpperCase();
-export const depositorName = (name, id) => `${String(name || '').replace(/\s+/g, '')}${registrationNo(id).slice(0, 4)}`;
-export const REGISTRATION_COLUMNS = 'id,user_id,edition_year,category,attendance_days,status,checked_in_at,created_at,conference_editions(title,start_date,end_date,venue),registration_billing(amount,status,payment_method,paid_at),registration_documents(id,kind,document_no,state,issued_at,revocation_reason)';
+// Per-edition registration serial (001부터) and the depositor name for individual bank transfers:
+// name + three-digit serial, e.g. 홍길동001.
+export const registrationNo = (row) => row?.registration_serial ? String(row.registration_serial).padStart(3, '0') : '—';
+export const depositorName = (name, row) => `${String(name || '').replace(/\s+/g, '')}${row?.registration_serial ? registrationNo(row) : ''}`;
+export const REGISTRATION_COLUMNS = 'id,registration_serial,user_id,edition_year,category,attendance_days,status,checked_in_at,created_at,conference_editions(title,start_date,end_date,venue),registration_billing(amount,status,payment_method,paid_at),registration_documents(id,kind,document_no,state,issued_at,revocation_reason)';
 // Attendance certificates open after the event: the chair's time, or 00:00 KST the day after end_date.
 export function attendanceOpensAt(row, issuer) {
   if (issuer?.attendance_available_at) return new Date(issuer.attendance_available_at);
