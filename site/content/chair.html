@@ -32,11 +32,11 @@
     <section id="chair-detail" hidden aria-labelledby="chair-paper-title">
       <div class="chair-section-head"><button id="chair-back" type="button" class="chair-back">← 접수 원고 목록</button><button id="chair-detail-refresh" type="button" class="operations-button secondary">최신 심사·알림 불러오기</button></div>
       <header class="chair-detail-heading"><p id="chair-paper-number" class="section-index"></p><h2 id="chair-paper-title" tabindex="-1"></h2><div id="chair-paper-badges" class="chair-badges"></div><p id="chair-next-step" class="chair-next-step"></p></header>
-      <nav class="chair-detail-nav" aria-label="원고 상세 바로가기"><a href="#chair-manuscript-section">원고·PDF</a><a href="#chair-review-section">심사 의견</a><a href="#chair-decision-section">판정·통보</a><a href="#chair-email-section">이메일 기록</a></nav>
+      <nav class="chair-detail-nav" aria-label="원고 상세 바로가기" data-page-subnav><a href="#chair-manuscript-section">원고·PDF</a><a href="#chair-review-section">심사 의견</a><a href="#chair-decision-section">판정·통보</a><a href="#chair-email-section">이메일 기록</a></nav>
       <div class="chair-detail-grid">
         <div class="chair-main-column">
-          <section id="chair-manuscript-section" class="chair-card"><h3>원고·저자 정보</h3><p id="chair-paper-abstract" class="chair-prose"></p><div id="chair-paper-authors"></div><p id="chair-contact" class="operations-meta"></p><h4>원고 PDF · 버전 기록</h4><div id="chair-files" class="chair-files"></div></section>
-          <section id="chair-review-section" class="chair-card"><div class="chair-section-head"><div><span class="operations-kicker">PEER REVIEW</span><h3>심사 배정과 의견</h3></div><span id="chair-review-progress" class="chair-badge"></span></div><div id="chair-reviews"></div>
+          <section id="chair-manuscript-section" class="chair-card" data-page-view="manuscript" data-view-label="원고·PDF"><h3>원고·저자 정보</h3><p id="chair-paper-abstract" class="chair-prose"></p><div id="chair-paper-authors"></div><p id="chair-contact" class="operations-meta"></p><h4>원고 PDF · 버전 기록</h4><div id="chair-files" class="chair-files"></div></section>
+          <section id="chair-review-section" class="chair-card" data-page-view="review" data-view-label="심사 의견"><div class="chair-section-head"><div><span class="operations-kicker">PEER REVIEW</span><h3>심사 배정과 의견</h3></div><span id="chair-review-progress" class="chair-badge"></span></div><div id="chair-reviews"></div>
             <form id="chair-assignment-form" class="chair-form">
               <h4>심사위원 배정</h4><p class="operations-meta">원고별 심사위원 2명 필수. 저자·공동저자는 제외됩니다. 소속·과제 등 추가 이해관계도 확인해 주세요.</p><p id="chair-assignment-status" class="operations-note" aria-live="polite"></p>
               <label>가입 회원 검색<input id="chair-reviewer-search" type="search" placeholder="이름, 이메일, 소속" /></label>
@@ -46,11 +46,11 @@
               <button type="submit" class="operations-button" data-chair-write>심사위원 배정</button>
             </form>
           </section>
-          <section id="chair-email-section" class="chair-card"><span class="operations-kicker">EMAIL NOTIFICATIONS</span><h3>이메일 알림 처리 상태</h3><p class="operations-meta">접수 확인은 투고 계정에, 배정은 심사위원에게, 판정·수정 요청은 투고 계정에, 신규 투고·수정본 재제출·심사의견 제출은 담당 AE와 알림 수신 심사위원장에게 보냅니다. 발송 서비스 접수는 수신함 도착과 다를 수 있습니다. 최신 심사·알림 불러오기로 상태를 확인하세요.</p><div id="chair-email-status"></div></section>
-          <section class="chair-card" data-chief-only><span class="operations-kicker">ACTIVITY</span><h3>처리 이력</h3><p class="operations-meta">배정·심사·판정·제출 기록은 담당자와 시각을 함께 보존합니다. 이력 기능 적용 이전 활동은 포함되지 않을 수 있습니다.</p><ol id="chair-events" class="chair-timeline"></ol></section>
+          <section id="chair-email-section" class="chair-card" data-page-view="email" data-view-label="이메일 기록"><span class="operations-kicker">EMAIL NOTIFICATIONS</span><h3>이메일 알림 처리 상태</h3><p class="operations-meta">접수 확인은 투고 계정에, 배정은 심사위원에게, 판정·수정 요청은 투고 계정에, 신규 투고·수정본 재제출·심사의견 제출은 담당 AE와 알림 수신 심사위원장에게 보냅니다. 발송 서비스 접수는 수신함 도착과 다를 수 있습니다. 최신 심사·알림 불러오기로 상태를 확인하세요.</p><div id="chair-email-status"></div></section>
+          <section class="chair-card" data-chief-only data-page-view="email"><span class="operations-kicker">ACTIVITY</span><h3>처리 이력</h3><p class="operations-meta">배정·심사·판정·제출 기록은 담당자와 시각을 함께 보존합니다. 이력 기능 적용 이전 활동은 포함되지 않을 수 있습니다.</p><ol id="chair-events" class="chair-timeline"></ol></section>
         </div>
         <aside class="chair-side-column">
-          <section id="chair-decision-section" class="chair-card chair-decision-card"><span class="operations-kicker">DECISION</span><h3>편집위원장 판정·저자 통보</h3><p id="chair-decision-current" class="operations-meta"></p>
+          <section id="chair-decision-section" class="chair-card chair-decision-card" data-page-view="decision" data-view-label="판정·통보"><span class="operations-kicker">DECISION</span><h3>편집위원장 판정·저자 통보</h3><p id="chair-decision-current" class="operations-meta"></p>
             <p id="chair-decision-requirement" class="operations-note" aria-live="polite"></p>
             <form id="chair-decision-form" class="chair-form">
               <label>판정<select id="desk-decision" required><option value="">선택하세요</option><option value="revision">수정 후 채택 검토 · 수정본 요청</option><option value="accepted">Accept · 채택</option><option value="rejected">Reject · 반려</option></select></label>
@@ -61,7 +61,7 @@
               <button id="chair-decision-submit" type="submit" class="operations-button" data-chair-write disabled>판정 확정·결과 공개</button>
             </form>
           </section>
-          <section class="chair-card" data-chief-only><span class="operations-kicker">FINAL MANUSCRIPT</span><h3>최종본 확인</h3><p id="chair-final-status"></p><form id="chair-final-form" class="chair-form" hidden><label class="chair-check-label"><input type="checkbox" id="chair-final-confirm" required /> 최신 최종 PDF의 내용과 버전을 확인했습니다.</label><button type="submit" class="operations-button secondary" data-chair-write>최종본 확인 완료</button></form></section>
+          <section class="chair-card" data-chief-only data-page-view="decision"><span class="operations-kicker">FINAL MANUSCRIPT</span><h3>최종본 확인</h3><p id="chair-final-status"></p><form id="chair-final-form" class="chair-form" hidden><label class="chair-check-label"><input type="checkbox" id="chair-final-confirm" required /> 최신 최종 PDF의 내용과 버전을 확인했습니다.</label><button type="submit" class="operations-button secondary" data-chair-write>최종본 확인 완료</button></form></section>
         </aside>
       </div>
     </section>

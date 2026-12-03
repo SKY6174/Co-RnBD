@@ -15,7 +15,7 @@
         <li>처음 스캔된 위치에서 체크인되고(참가확인증 발급 기준), 다른 위치 스캔은 위치별 참석 통계로만 집계합니다. 같은 위치는 1인 1회로 셉니다.</li>
       </ol>
     </details>
-    <section class="operations-card" aria-labelledby="qr-form-title">
+    <section id="qr-form-card" class="operations-card" aria-labelledby="qr-form-title" data-page-view="form" data-view-label="위치 추가·수정" data-view-order="2">
       <span class="operations-kicker">SCAN STATION</span><h2 id="qr-form-title">스캔 위치 추가</h2>
       <p class="operations-meta">날짜별 입구나 세션마다 위치를 따로 만들면 날짜·세션별 참석 인원을 볼 수 있습니다. 사용 시간을 정하면 그 시간에만 스캔이 기록됩니다.</p>
       <form id="qr-form" class="operations-form-grid">
@@ -28,7 +28,7 @@
         <div class="operations-actions wide"><button id="qr-submit" class="operations-button" type="submit">위치 추가</button><button id="qr-cancel" class="operations-button secondary" type="button" hidden>수정 취소</button></div>
       </form>
     </section>
-    <section class="operations-card" aria-labelledby="qr-list-title">
+    <section id="qr-list-card" class="operations-card" aria-labelledby="qr-list-title" data-page-view="list" data-view-label="스캔 위치·통계" data-view-order="0">
       <span class="operations-kicker">STATIONS</span><h2 id="qr-list-title">스캔 위치와 통계</h2>
       <p class="operations-meta">스캔 인원은 이 위치에서 스캔된 참가 확정자 수(1인 1회)이고, 체크인은 이 위치에서 처음 체크인한 인원입니다. 이름은 표시하지 않습니다.</p>
       <div id="qr-list" class="qr-list"></div>

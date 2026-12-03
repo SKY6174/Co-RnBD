@@ -6,6 +6,12 @@ import { pageBody, pageScript, type PageId } from "@/lib/pages";
 
 type LegacyPageProps = { pageId: PageId };
 
+// Pages whose data-page-view sections become one-at-a-time views on narrow screens.
+const VIEW_PAGES: ReadonlySet<PageId> = new Set<PageId>([
+  "cfp", "privacy", "terms", "registration", "mypage", "submission",
+  "operations", "chair", "monitor", "document-admin", "checkin-admin",
+]);
+
 export function LegacyPage({ pageId }: LegacyPageProps) {
   const script = pageScript(pageId);
 
@@ -13,7 +19,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
     <>
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
       {pageId === "index" ? <HomeViews /> : null}
-      {pageId === "cfp" || pageId === "privacy" || pageId === "terms" || pageId === "registration" || pageId === "mypage" || pageId === "submission" ? <PageViews /> : null}
+      {VIEW_PAGES.has(pageId) ? <PageViews /> : null}
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}
       <Script src="/legacy/role-nav.js" type="module" strategy="afterInteractive" />

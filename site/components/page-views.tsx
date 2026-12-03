@@ -2,47 +2,72 @@
 
 import { useEffect } from "react";
 
-// Long pages (CFP, privacy policy, terms, registration, my page, submission) on narrow screens:
-// elements marked data-page-view="key" (with data-view-label on the first one of each key) become
-// views shown one at a time, chosen by a chip bar placed before the first view and by the URL hash.
-// styles.css hides the other views only on narrow screens once <main> has .has-page-views; wide
-// screens keep the full page and the hash only scrolls. A view whose parts are all inside a
-// [hidden] element (signed-out workspace, a role-only card) loses its chip; with fewer than two
-// views left the page is shown whole.
+// Long pages on narrow screens: elements marked data-page-view="key" (with data-view-label on the
+// first one of each key) become views shown one at a time, chosen by a chip bar and by the URL
+// hash. styles.css hides the other views only on narrow screens once <main> has .has-page-views;
+// wide screens keep the full page and the hash only scrolls.
+// - The chip bar is built before the first view, unless the page already has a jump menu marked
+//   nav[data-page-subnav]; its links then serve as the chips and set the order.
+// - Otherwise views follow document order; data-view-order (a number on the labelled part) moves one.
+// - A view whose parts are all inside a [hidden] element (signed-out workspace, a role-only card,
+//   a closed detail screen) loses its chip; with fewer than two views left the page is shown whole
+//   and the reader's last choice is forgotten.
 const NARROW = "(max-width: 1000px)";
+
+type View = { key: string; label: string; rank: number };
 
 export function PageViews() {
   useEffect(() => {
     const main = document.querySelector<HTMLElement>("main");
     const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-page-view]"));
     if (!main || parts.length < 2) return;
-    const order: { key: string; label: string }[] = [];
-    parts.forEach((part) => {
-      const key = part.dataset.pageView!;
-      if (!order.some((item) => item.key === key)) order.push({ key, label: part.dataset.viewLabel || key });
-    });
     const narrow = window.matchMedia(NARROW);
+
+    function viewFor(hash: string): string | null {
+      if (!hash || hash === "#") return null;
+      let target: Element | null = null;
+      try { target = document.querySelector(hash); } catch { return null; }
+      return target?.closest<HTMLElement>("[data-page-view]")?.dataset.pageView ?? null;
+    }
+
+    const existing = document.querySelector<HTMLElement>("nav[data-page-subnav]");
+    const linkKeys = existing ? Array.from(existing.querySelectorAll<HTMLAnchorElement>("a[href^='#']")).map((link) => viewFor(link.hash)) : [];
+    const order: View[] = [];
+    parts.forEach((part, index) => {
+      const key = part.dataset.pageView!;
+      const known = order.find((item) => item.key === key);
+      const rank = existing ? linkKeys.indexOf(key) : Number(part.dataset.viewOrder ?? index);
+      if (!known) order.push({ key, label: part.dataset.viewLabel || key, rank });
+      else if (part.dataset.viewLabel) Object.assign(known, { label: part.dataset.viewLabel, rank: existing ? known.rank : Number(part.dataset.viewOrder ?? known.rank) });
+    });
+    order.sort((a, b) => a.rank - b.rank);
     const anchorFor = (key: string) => `#${parts.find((part) => part.dataset.pageView === key && part.id)?.id ?? ""}`;
     const isAvailable = (key: string) => parts.some((part) => part.dataset.pageView === key && !part.closest("[hidden]"));
 
-    const bar = document.createElement("nav");
-    bar.className = "page-subnav";
-    bar.setAttribute("aria-label", "이 페이지의 화면");
-    bar.innerHTML = `<div class="page-subnav-track">${order.map((item) => `<a href="${anchorFor(item.key)}" data-view="${item.key}">${item.label}</a>`).join("")}</div>`;
-    parts[0].before(bar);
-    const chips = Array.from(bar.querySelectorAll<HTMLAnchorElement>("a"));
+    let bar: HTMLElement;
+    let chips: HTMLAnchorElement[];
+    if (existing) {
+      bar = existing;
+      chips = Array.from(existing.querySelectorAll<HTMLAnchorElement>("a[href^='#']"));
+      chips.forEach((chip, index) => { if (linkKeys[index]) chip.dataset.view = linkKeys[index]!; });
+    } else {
+      bar = document.createElement("nav");
+      bar.className = "page-subnav";
+      bar.setAttribute("aria-label", "이 페이지의 화면");
+      bar.innerHTML = `<div class="page-subnav-track">${order.map((item) => `<a href="${anchorFor(item.key)}" data-view="${item.key}">${item.label}</a>`).join("")}</div>`;
+      parts[0].before(bar);
+      chips = Array.from(bar.querySelectorAll<HTMLAnchorElement>("a"));
+    }
 
-    const pagers = order.map((item) => {
-      const last = parts.filter((part) => part.dataset.pageView === item.key).at(-1)!;
+    const pagers = order.map(() => {
       const pager = document.createElement("nav");
       pager.className = "home-pager page-pager";
       pager.setAttribute("aria-label", "이전·다음 화면");
-      last.append(pager);
       return pager;
     });
 
     let current = order[0].key;
-    let availableKey = "";
+    let availableKey: string | null = null;
     let chosen = false;
 
     // Chips and previous/next links follow the views that are currently available.
@@ -58,22 +83,16 @@ export function PageViews() {
       availableKey = signature;
       const enabled = available.length >= 2;
       main!.classList.toggle("has-page-views", enabled);
-      bar.hidden = !enabled;
-      chips.forEach((chip) => { chip.hidden = !available.some((item) => item.key === chip.dataset.view); });
-      const link = (target: { key: string; label: string }, rel: "prev" | "next") => `<a class="home-pager-${rel}" href="${anchorFor(target.key)}"><small>${rel === "prev" ? "← 이전" : "다음 →"}</small><strong>${target.label}</strong></a>`;
+      if (!existing) bar.hidden = !enabled;
+      if (!enabled) chosen = false;
+      chips.forEach((chip) => { if (chip.dataset.view) chip.hidden = !available.some((item) => item.key === chip.dataset.view); });
+      const link = (target: View, rel: "prev" | "next") => `<a class="home-pager-${rel}" href="${anchorFor(target.key)}"><small>${rel === "prev" ? "← 이전" : "다음 →"}</small><strong>${target.label}</strong></a>`;
       order.forEach((item, index) => {
         const at = available.findIndex((entry) => entry.key === item.key);
         pagers[index].innerHTML = at < 0 ? "" : `<div>${at > 0 ? link(available[at - 1], "prev") : "<span></span>"}${at < available.length - 1 ? link(available[at + 1], "next") : ""}</div>`;
       });
       // Until the reader picks a view, keep the first available one (e.g. the workspace once it loads).
       if (enabled && (!chosen || !available.some((item) => item.key === current))) show(available[0].key, false);
-    }
-
-    function viewFor(hash: string): string | null {
-      if (!hash || hash === "#") return null;
-      let target: Element | null = null;
-      try { target = document.querySelector(hash); } catch { return null; }
-      return target?.closest<HTMLElement>("[data-page-view]")?.dataset.pageView ?? null;
     }
 
     function show(key: string, scroll: boolean) {
@@ -83,7 +102,7 @@ export function PageViews() {
         if (chip.dataset.view === key) {
           chip.setAttribute("aria-current", "true");
           const track = chip.parentElement!;
-          track.scrollTo({ left: chip.offsetLeft - (track.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+          if (track.scrollWidth > track.clientWidth) track.scrollTo({ left: chip.offsetLeft - (track.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
         } else chip.removeAttribute("aria-current");
       });
       if (!scroll || !narrow.matches) return;
@@ -99,6 +118,15 @@ export function PageViews() {
       if (key) { chosen = true; show(key, true); }
     }
 
+    // A link to the hash already in the URL fires no hashchange (e.g. the same chip after opening
+    // another record), so handle that case directly.
+    function onClick(event: MouseEvent) {
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[href^='#']");
+      if (!link || link.hash !== location.hash) return;
+      const key = viewFor(link.hash);
+      if (key) { chosen = true; show(key, true); }
+    }
+
     const initial = viewFor(location.hash);
     chosen = Boolean(initial);
     show(initial ?? order[0].key, Boolean(initial));
@@ -106,13 +134,16 @@ export function PageViews() {
     const observer = new MutationObserver(sync);
     observer.observe(main, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
     window.addEventListener("hashchange", onHashChange);
+    main.addEventListener("click", onClick);
     return () => {
       observer.disconnect();
       window.removeEventListener("hashchange", onHashChange);
+      main.removeEventListener("click", onClick);
       main.classList.remove("has-page-views");
       parts.forEach((part) => part.classList.remove("is-active-view"));
       pagers.forEach((pager) => pager.remove());
-      bar.remove();
+      chips.forEach((chip) => { chip.hidden = false; chip.removeAttribute("aria-current"); });
+      if (!existing) bar.remove();
     };
   }, []);
 
