@@ -187,13 +187,32 @@ h1, h2, h3, p { margin-top: 0; }
 .day-two .parallel-heading time, .day-two .parallel-eyebrow, .day-two .parallel-room > span { color: #176d78; }
 .parallel-eyebrow { color: #4f7747; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
 .parallel-heading h3 { margin: 5px 0; font-size: 20px; letter-spacing: -.05em; }.parallel-heading p { margin: 0; color: #677b69; font-size: 12px; }
-.parallel-agenda { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0 0 130px; padding: 0; list-style: none; }
-.parallel-agenda li { min-width: 0; padding: 12px 14px; border-top: 2px solid #b6cda8; border-radius: 0 0 6px 6px; background: #fff; }
-.parallel-agenda li.break { border-color: #cbd6c8; background: #f7faf4; }
-.parallel-agenda time { display: block; color: #486c4e; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.parallel-agenda strong { display: block; margin-top: 5px; font-size: 13px; }
 .parallel-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 22px 0 0 130px; }
-.parallel-rooms.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.timetable-scroll { margin: 16px -6px 0 124px; }
+.timetable { width: 100%; border-collapse: separate; border-spacing: 6px; table-layout: fixed; }
+.timetable caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.timetable th, .timetable td { padding: 14px 16px; border: 1px solid #d9e6d1; border-radius: 10px; background: #fff; text-align: left; vertical-align: top; }
+.timetable thead th { border-color: transparent; border-top: 3px solid #b6cda8; border-radius: 0 0 8px 8px; }
+.timetable thead th span { display: block; color: #4b8456; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.timetable thead th strong { display: block; margin-top: 8px; font-size: 18px; letter-spacing: -.05em; }
+.timetable thead th small { display: block; margin-top: 3px; color: #4f6352; font-size: 12px; font-weight: 600; }
+.timetable .timetable-corner, .timetable tbody th { width: 92px; border-color: transparent; background: transparent; color: #486c4e; font-size: 11px; font-weight: 800; }
+.timetable .timetable-corner { vertical-align: bottom; letter-spacing: .12em; }
+.timetable tbody th time { display: block; color: #2f724c; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.timetable tbody th span { display: block; margin-top: 2px; color: #769780; font-size: 11px; font-variant-numeric: tabular-nums; }
+.timetable tbody th span::before { content: "– "; }
+.timetable td strong { display: block; font-size: 15px; letter-spacing: -.03em; }
+.timetable td p { margin: 4px 0 0; color: #76857a; font-size: 11px; line-height: 1.5; }
+.timetable td time { display: block; margin-top: 4px; color: #4b8456; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.timetable tr.break td { padding-block: 9px; border-style: dashed; border-color: #cbd6c8; background: #f7faf4; color: #647867; font-size: 12px; font-weight: 700; text-align: center; letter-spacing: .3em; }
+.timetable tr.break th time { font-size: 13px; color: #769780; }
+.timetable thead th.restricted { border-top-color: #e3a98a; }
+.timetable thead th.restricted span { color: #b0603b; }
+.timetable td.restricted { border-color: #efd4c4; background: #fdf6f1; vertical-align: middle; }
+.timetable td.restricted time { color: #b0603b; }
+.day-two .timetable thead th { border-top-color: #a9cfd4; }
+.day-two .timetable thead th span, .day-two .timetable tbody th time, .day-two .timetable td time { color: #176d78; }
+.day-two .timetable td { border-color: #d3e5e7; }
 .parallel-room { min-height: 126px; padding: 17px 20px; border: 1px solid #d9e6d1; border-radius: 10px; background: #fff; }
 .day-two .parallel-room { border-color: #d3e5e7; }
 .parallel-room > span { display: flex; justify-content: space-between; color: #4b8456; font-size: 10px; font-weight: 800; letter-spacing: .14em; }.parallel-room small { color: #738778; font-size: 10px; letter-spacing: 0; }
@@ -381,8 +400,7 @@ h1, h2, h3, p { margin-top: 0; }
   .section-heading h2, .section-topline h2, .cfp-intro h2, .visit-section h2 { font-size: 39px; }.intro-content .lead { font-size: 20px; }.meaning { font-size: 11px; }.outcomes { grid-template-columns: 1fr; }.outcome, .outcome + .outcome { min-height: auto; padding: 20px; border: 1px solid #dfe5da; }.outcome span { margin-bottom: 8px; }
   .theme-grid, .visit-grid { grid-template-columns: 1fr; }.theme-card { min-height: 260px; }.theme-symbol { margin: 0; }.theme-card h3 { min-height: auto; }.visit-card { min-height: 200px; }
   .program-head { display: block; }.day-tabs { width: 100%; gap: 5px; padding: 6px; }.day-tab { min-width: 0; padding: 13px 11px; }.day-tab strong { font-size: 14px; }.day-tab small { font-size: 10px; line-height: 1.35; }.day-tab-index { font-size: 9px; }.provisional { justify-content: flex-end; padding: 0 12px 9px; font-size: 10px; }.day-panel { padding: 0 16px 14px; }.day-intro { display: block; min-height: 0; margin: 0 -16px 8px; padding: 26px 20px; }.day-intro h3 { font-size: 24px; }.day-intro p { max-width: 290px; margin-top: 12px; font-size: 11px; }.day-intro-number { top: 10px; right: 20px; font-size: 100px; }.session { grid-template-columns: 58px 1fr; gap: 8px; min-height: 80px; }.session time { font-size: 14px; }.session h3 { font-size: 13px; }.session p { font-size: 10px; line-height: 1.5; }.session > span { display: none; }.session > .session-location { display: block; grid-column: 2; font-size: 11px; }
-  .parallel-block { margin: 14px -6px 4px; padding: 18px 14px; }.parallel-heading { grid-template-columns: 1fr; gap: 8px; }.parallel-heading time { font-size: 14px; }.parallel-heading time span { display: inline; font-size: 10px; }.parallel-heading h3 { font-size: 16px; }.parallel-heading p { font-size: 11px; line-height: 1.5; }.parallel-agenda { gap: 5px; margin: 15px 0 0; }.parallel-agenda li { padding: 10px 7px; }.parallel-agenda time { font-size: 9px; }.parallel-agenda strong { font-size: 11px; }.parallel-rooms { gap: 7px; margin: 15px 0 0; }.parallel-room { min-height: 123px; padding: 13px 10px; }.parallel-room > span { font-size: 9px; letter-spacing: .04em; }.parallel-room strong { font-size: 14px; }.parallel-room p { font-size: 10px; line-height: 1.45; }.parallel-footnote { margin-left: 0; line-height: 1.5; }
-  .parallel-rooms.three { grid-template-columns: 1fr; }.parallel-rooms.three .parallel-room { min-height: 0; }
+  .parallel-block { margin: 14px -6px 4px; padding: 18px 14px; }.parallel-heading { grid-template-columns: 1fr; gap: 8px; }.parallel-heading time { font-size: 14px; }.parallel-heading time span { display: inline; font-size: 10px; }.parallel-heading h3 { font-size: 16px; }.parallel-heading p { font-size: 11px; line-height: 1.5; }.timetable-scroll { margin: 11px -4px 0; }.timetable { border-spacing: 4px; }.timetable th, .timetable td { padding: 10px 8px; }.timetable thead th span { font-size: 8px; letter-spacing: .04em; }.timetable thead th strong { margin-top: 5px; font-size: 14px; }.timetable thead th small { font-size: 10px; line-height: 1.35; }.timetable .timetable-corner, .timetable tbody th { width: 46px; padding-inline: 2px; }.timetable .timetable-corner { font-size: 9px; letter-spacing: 0; }.timetable tbody th time { font-size: 12px; }.timetable tbody th span { font-size: 9px; }.timetable tbody th span::before { content: "~"; }.timetable td strong { font-size: 12px; }.timetable td p, .timetable td time { font-size: 10px; }.timetable tr.break td { letter-spacing: .1em; font-size: 11px; }.parallel-rooms { gap: 7px; margin: 15px 0 0; }.parallel-room { min-height: 123px; padding: 13px 10px; }.parallel-room > span { font-size: 9px; letter-spacing: .04em; }.parallel-room strong { font-size: 14px; }.parallel-room p { font-size: 10px; line-height: 1.45; }.parallel-footnote { margin-left: 0; line-height: 1.5; }
   .cfp-details { padding: 24px 19px; }.submission-row { display: block; }.submission-row strong { display: block; margin-top: 4px; }.timeline { grid-template-columns: 1fr 1fr; gap: 12px; }.small-alert { flex-direction: column; align-items: flex-start; }.closing-band { margin-top: 47px; padding: 26px 22px; }.closing-band h3 { font-size: 23px; }.footer-inner { display: block; }.footer-meta { margin-top: 17px; text-align: left; }.footer-links { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
@@ -545,6 +563,5 @@ h1, h2, h3, p { margin-top: 0; }
   #program-plan-summary::-webkit-scrollbar { display: none; }
   #program-plan-summary .operations-spec-item { flex: 0 0 74%; scroll-snap-align: start; }
   .session { min-height: 0; padding: 12px 0; }
-  .parallel-rooms.three { display: flex; gap: 8px; margin-right: -14px; padding-right: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
-  .parallel-rooms.three .parallel-room { flex: 0 0 74%; scroll-snap-align: start; }
+  .timetable-scroll { overflow-x: auto; }
 }
