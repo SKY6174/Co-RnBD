@@ -14,6 +14,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
       <SiteMenu />
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}
+      <Script src="/legacy/role-nav.js" type="module" strategy="afterInteractive" />
       {script ? <Script src={`/legacy/${script}`} type="module" strategy="afterInteractive" /> : null}
     </>
   );

@@ -31,56 +31,8 @@ const MAIN_NAV_IDS: Partial<Record<PageId, Partial<Record<NavKey, string>>>> = {
   program: { cfp: "program-cfp-link", registration: "program-registration-link", submission: "program-submission-link" },
 };
 
-// Work pages for authors, reviewers, session chairs and the organizing committee.
-type WorkKey = "submission" | "session-chair" | "chair" | "staff" | "operations" | "monitor" | "checkin-admin" | "document-admin";
-
-const WORK_LABELS: Record<WorkKey, string> = {
-  submission: "투고·심사",
-  "session-chair": "좌장 업무",
-  chair: "원고 심사 관리",
-  staff: "운영 현황",
-  operations: "학회 운영 관리",
-  monitor: "현황 모니터링",
-  "checkin-admin": "현장 QR",
-  "document-admin": "증빙 발급 관리",
-};
-
-type WorkLink = { key: WorkKey; attrs?: string };
-
-// Visibility attributes and IDs are toggled by each page's script according to the signed-in role.
-const WORK_NAV: Partial<Record<PageId, WorkLink[]>> = {
-  submission: [
-    { key: "submission" },
-    { key: "session-chair" },
-    { key: "staff", attrs: 'id="submission-staff-link" hidden' },
-    { key: "operations", attrs: 'id="submission-operations-link" hidden' },
-  ],
-  "session-chair": [{ key: "submission" }, { key: "session-chair" }],
-  chair: [
-    { key: "submission" },
-    { key: "chair" },
-    { key: "staff", attrs: 'id="chair-monitor" data-chief-only hidden' },
-    { key: "operations", attrs: "data-chief-only" },
-  ],
-  staff: [
-    { key: "submission" },
-    { key: "staff" },
-    { key: "operations", attrs: 'id="staff-operations" hidden' },
-  ],
-  operations: [
-    { key: "submission" },
-    { key: "chair" },
-    { key: "staff", attrs: 'id="operations-monitor-link" hidden' },
-    { key: "operations" },
-    { key: "document-admin" },
-  ],
-  monitor: [{ key: "chair" }, { key: "operations" }, { key: "monitor" }],
-  "checkin-admin": [{ key: "staff" }, { key: "checkin-admin" }],
-  "document-admin": [{ key: "operations" }, { key: "document-admin" }],
-};
-
-const WORK_HREF: Partial<Record<WorkKey, string>> = { staff: "./staff.html" };
-const CHAIR_STAFF_HREF = "./staff.html#submissions";
+// Pages with a sign-in form load the role menu even before a session is stored.
+const AUTH_PAGES: PageId[] = ["submission", "mypage", "registration", "checkin"];
 
 function mainNav(pageId: PageId): string {
   const isHome = pageId === "index";
@@ -98,15 +50,10 @@ function mainNav(pageId: PageId): string {
   }).join("");
 }
 
-function workNav(pageId: PageId): string {
-  const links = WORK_NAV[pageId];
-  if (!links) return "";
-  const items = links.map(({ key, attrs }) => {
-    const href = pageId === "chair" && key === "staff" ? CHAIR_STAFF_HREF : WORK_HREF[key] ?? `./${key}.html`;
-    const current = key === pageId ? ' aria-current="page"' : "";
-    return `<a href="${href}"${attrs ? ` ${attrs}` : ""}${current}>${WORK_LABELS[key]}</a>`;
-  }).join("");
-  return `<nav class="work-nav" aria-label="업무 메뉴"><div class="shell work-nav-inner"><span class="work-nav-label">업무</span>${items}</div></nav>`;
+// Filled by /legacy/role-nav.js after sign-in, according to the account's roles.
+function roleNav(pageId: PageId): string {
+  const authPage = AUTH_PAGES.includes(pageId) ? " data-auth-page" : "";
+  return `<nav id="role-nav" class="work-nav" aria-label="내 업무 메뉴"${authPage} hidden></nav>`;
 }
 
 export function siteHeader(pageId: PageId): string {
@@ -116,5 +63,5 @@ export function siteHeader(pageId: PageId): string {
     + `<a class="brand" href="${brandHref}" aria-label="${brandLabel}"><span class="brand-logo" aria-hidden="true"><img src="./assets/t-vet-co-rbd-conference-logo.png" alt="" width="2920" height="706" /></span></a>`
     + `<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="메뉴 열기"><span></span><span></span><span></span></button>`
     + `<nav id="primary-nav" class="primary-nav" aria-label="주 메뉴">${mainNav(pageId)}</nav>`
-    + `</div></header>${workNav(pageId)}`;
+    + `</div></header>${roleNav(pageId)}`;
 }
