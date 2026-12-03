@@ -373,3 +373,4 @@
   .operations-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .operations-menu a { padding-inline: .3rem; font-size: .8rem; }
 }
+.staff-confirm { display: block; min-height: 0; margin-top: .4rem; padding: .3rem .7rem; font-size: .75rem; white-space: nowrap; }

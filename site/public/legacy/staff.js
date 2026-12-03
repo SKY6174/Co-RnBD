@@ -43,7 +43,7 @@ function stage(row) {
 const LISTS = {
   registrations: {
     title: '등록 현황',
-    description: '참가 신청, 등록비 납부, 행사일별 참가 확정 인원을 확인합니다.',
+    description: '참가 신청, 등록비 납부, 행사일별 참가 확정 인원을 확인합니다. 위원장·사무국은 확인 대기 신청을 이 목록에서 확정할 수 있습니다.',
     rpc: 'staff_list_registrations',
     search: '등록번호, 이름, 소속, 이메일',
     filters: [
@@ -265,7 +265,9 @@ function render() {
     spec.columns.map(([, main, sub, tone], index) => {
       const extra = sub?.(row);
       const value = tone ? `<span class="staff-status" data-state="${escapeHtml(tone(row))}">${display(main(row))}</span>` : display(main(row));
-      const cell = `${value}${extra ? `<span class="staff-cell-detail">${escapeHtml(extra)}</span>` : ''}`;
+      const confirm = current === 'registrations' && index === 1 && memberAccess && row.status === 'applied'
+        ? `<button type="button" class="operations-button staff-confirm" data-confirm-registration="${escapeHtml(row.registration_no)}">참가 확정</button>` : '';
+      const cell = `${value}${extra ? `<span class="staff-cell-detail">${escapeHtml(extra)}</span>` : ''}${confirm}`;
       return index === 0 ? `<th scope="row">${cell}</th>` : `<td>${cell}</td>`;
     }).join('')
   }</tr>`).join('') || `<tr><td colspan="${spec.columns.length}">${rows.length ? '검색 조건에 맞는 항목이 없습니다.' : '아직 등록된 항목이 없습니다.'}</td></tr>`;
@@ -354,6 +356,27 @@ $('#staff-reset').addEventListener('click', () => {
   $('#staff-filter-fields').querySelectorAll('select').forEach((input) => { input.selectedIndex = 0; });
   applyFilters();
   $('#staff-search').focus();
+});
+$('#staff-body').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-confirm-registration]');
+  if (!button || !memberAccess) return;
+  const number = button.dataset.confirmRegistration;
+  const row = rows.find((item) => item.registration_no === number);
+  if (!window.confirm(`${row?.full_name || number}님의 참가를 확정할까요? 확정 안내 메일이 신청자에게 발송됩니다.`)) return;
+  button.disabled = true;
+  const feedback = $('#staff-loading');
+  try {
+    requireData(await client.rpc('staff_confirm_registration', { p_year: edition.year, p_registration_no: number }));
+    await load('registrations', true);
+    feedback.classList.remove('error');
+    feedback.textContent = `${row?.full_name || number}님의 참가를 확정했습니다.`;
+  } catch (error) {
+    button.disabled = false;
+    feedback.classList.add('error');
+    feedback.textContent = /awaiting confirmation/.test(error.message) ? '이미 처리된 신청입니다. 새로고침해 주세요.'
+      : /chair or the secretariat/.test(error.message) ? '위원장 또는 사무국만 참가를 확정할 수 있습니다.'
+      : `참가 확정에 실패했습니다: ${error.message}`;
+  }
 });
 $('#staff-prev').addEventListener('click', () => { page -= 1; render(); });
 $('#staff-next').addEventListener('click', () => { page += 1; render(); });
