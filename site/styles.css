@@ -317,6 +317,7 @@ h1, h2, h3, p { margin-top: 0; }
 .date-rows > div { display: grid; grid-template-columns: 1fr 1.3fr auto; align-items: center; gap: 18px; padding: 17px 20px; border-bottom: 1px solid #e7ece4; font-size: 13px; }
 .date-rows > div:last-child { border-bottom: 0; }
 .date-rows strong { font-size: 15px; }
+.date-rows strong small { display: block; margin-top: 5px; color: #617368; font-size: 12px; font-weight: 400; line-height: 1.6; }
 .date-rows em { padding: 5px 9px; border-radius: 5px; background: #e9eee5; color: #58705e; font-size: 10px; font-style: normal; font-weight: 800; }
 .date-rows .confirmed em { background: #dff0ad; color: #36552b; }
 .cfp-date-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
