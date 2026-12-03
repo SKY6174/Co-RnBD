@@ -115,7 +115,7 @@ async function load() {
     <div class="operations-spec-grid">
       <div class="operations-spec-item"><span>REGISTRATION</span><strong>${open ? '참가신청 접수 중' : '참가신청 마감 또는 준비 중'}</strong></div>
       <div class="operations-spec-item"><span>DEADLINE</span><strong>${escapeHtml(deadlineText)}</strong></div>
-      <div class="operations-spec-item"><span>APPROVAL</span><strong>논문 투고와 별도 신청 · 위원장 확인 후 확정</strong></div>
+      <div class="operations-spec-item"><span>APPROVAL</span><strong>논문 투고와 별도 신청 · 사무국 확인 후 확정</strong></div>
     </div>
   `;
   document.title = `참가 신청 | ${edition.title}`;
@@ -178,7 +178,7 @@ async function load() {
     : !canApply ? '참가 신청은 현재 열려 있지 않습니다. 기존 신청 상태는 아래에서 확인할 수 있습니다.'
     : !complete ? '이름과 소속기관을 먼저 입력해 주세요.'
       : registration?.status === 'confirmed' ? '참가가 확정되었습니다.'
-        : registration?.status === 'applied' ? '신청이 접수되었습니다. 위원장 확인을 기다려 주세요.'
+        : registration?.status === 'applied' ? '신청이 접수되었습니다. 사무국 확인을 기다려 주세요.'
           : '참가 날짜와 구분을 선택해 신청해 주세요.');
 }
 
