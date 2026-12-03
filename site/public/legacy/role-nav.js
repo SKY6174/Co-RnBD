@@ -11,6 +11,7 @@ const PAGES = {
   staff: ['./staff.html', '운영 현황'],
   registrationDesk: ['./registration-desk.html', '등록 확인'],
   checkinAdmin: ['./checkin-admin.html', '현장 QR'],
+  checkinScan: ['./checkin-scan.html', 'QR 스캔'],
   documents: ['./document-admin.html', '증빙 발급 관리'],
   monitor: ['./monitor.html', '현황 모니터링'],
   committee: ['./mypage.html#committee-workspace', '위원회 업무'],
@@ -30,7 +31,7 @@ function hasStoredSession() {
 function groupsFor({ staffRole, superAdmin, associateEditor, sessionChair }) {
   const groups = [];
   if (staffRole === 'chair') {
-    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff', 'registrationDesk', 'checkinAdmin', 'documents', ...(superAdmin ? ['monitor'] : [])] });
+    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff', 'registrationDesk', 'checkinAdmin', 'checkinScan', 'documents', ...(superAdmin ? ['monitor'] : [])] });
   }
   if (COMMITTEE_ROLES.includes(staffRole) || associateEditor || sessionChair) {
     const pages = [];
@@ -39,7 +40,7 @@ function groupsFor({ staffRole, superAdmin, associateEditor, sessionChair }) {
     if (sessionChair) pages.push('sessionChair');
     groups.push({ label: '조직위원', pages });
   }
-  if (staffRole === 'secretariat') groups.push({ label: '사무국', pages: ['staff', 'registrationDesk', 'checkinAdmin'] });
+  if (staffRole === 'secretariat') groups.push({ label: '사무국', pages: ['staff', 'registrationDesk', 'checkinAdmin', 'checkinScan'] });
   return groups;
 }
 

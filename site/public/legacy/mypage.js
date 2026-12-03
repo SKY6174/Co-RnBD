@@ -4,7 +4,31 @@ import { REGISTRATION_COLUMNS, BILLING, STATES, cards, one, money, date, issue, 
 const $=s=>document.querySelector(s);
 let client,user,generation=0,consented=false;
 function notice(text,error=false){$('#member-message').textContent=text;$('#member-message').classList.toggle('error',error);}
-function clear(){generation++;user=null;$('#member-workspace').hidden=true;$('#member-login').hidden=false;$('#member-history').replaceChildren();$('#member-account').replaceChildren();$('#member-admin').hidden=true;hideCommittee();}
+function clear(){generation++;user=null;$('#member-workspace').hidden=true;$('#member-login').hidden=false;$('#member-history').replaceChildren();$('#member-account').replaceChildren();$('#member-admin').hidden=true;hidePass();hideCommittee();}
+function hidePass(){$('#member-pass').hidden=true;$('#member-pass-image').removeAttribute('src');$('#member-pass-download').href='#';}
+const passTime=value=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+async function loadPass(ticket){
+ const pass=requireData(await client.rpc('my_checkin_pass'))?.[0];
+ if(ticket!==generation)return;
+ if(!pass||pass.status==='cancelled'){hidePass();return;}
+ const ready=pass.status==='confirmed'&&/^[0-9a-f]{24}$/.test(pass.token||'');
+ const src=ready?`/api/checkin-qr?t=${pass.token}`:'';
+ $('#member-pass-image').hidden=!ready;$('#member-pass-placeholder').hidden=ready;$('#member-pass-actions').hidden=!ready;
+ $('#member-pass-qr').classList.toggle('pending',!ready);
+ if(ready){
+  const label=`${pass.full_name||'참가자'}님의 ${pass.edition_year} 참가 QR 코드`;
+  $('#member-pass-image').src=src;$('#member-pass-image').alt=label;
+  $('#member-pass-dialog-image').src=src;$('#member-pass-dialog-image').alt=label;
+  $('#member-pass-download').href=`${src}&format=png&download=1`;
+  $('#member-pass-dialog-name').textContent=pass.full_name||'참가자';
+  $('#member-pass-dialog-no').textContent=`${pass.edition_year} · 등록연번 ${registrationNo(pass)}`;
+ }
+ $('#member-pass-status').textContent=pass.checked_in_at?`체크인 완료 · ${passTime(pass.checked_in_at)} KST`
+  :ready?`참가 확정 · 등록연번 ${registrationNo(pass)} · 체크인 전`:'참가 신청 확인 대기 중입니다. 운영진이 참가를 확정하면 이곳에 개인 QR이 표시됩니다.';
+ $('#member-pass').hidden=false;
+}
+$('#member-pass-zoom').addEventListener('click',()=>$('#member-pass-dialog').showModal());
+$('#member-pass-dialog').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.close();});
 const dateOnly=value=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'long'}).format(new Date(value));
 function renderConsent(row){
  consented=Boolean(row?.consented);
@@ -38,6 +62,7 @@ async function load(){
   return `<section class="operations-card" data-registration-id="${row.id}"><div class="document-section-head"><div><span class="operations-kicker">${row.edition_year} EDITION</span><h2>${esc(edition?.title||`TVET Co-R&BD ${row.edition_year}`)}</h2></div><span class="document-status">${STATES[row.status]}</span></div><p class="document-summary">${esc(row.attendance_days.map(date).join(' · '))} · ${row.checked_in_at?'체크인 완료':'체크인 전'}</p><p class="document-summary">등록비 ${bill?money(bill.amount):'미설정'} · ${bill?BILLING[bill.status]:'납부 안내 준비 중'}</p><p class="document-summary">등록연번 ${registrationNo(row)}${row.status!=='cancelled'&&(!bill||bill.status==='unpaid')?` · 개인 계좌이체 입금자명 ${esc(depositorName(profile?.full_name,row))}`:''}</p>${cards(row,issuers.find(i=>i.edition_year===row.edition_year))}</section>`;
  }).join(''):'<div class="operations-empty"><h2>참가 신청 내역이 없습니다.</h2><p>일반 참가 신청을 완료하면 이곳에서 내역과 증빙을 관리할 수 있습니다.</p><a class="operations-button" href="./registration.html">참가 신청하기</a></div>';
  notice('참가확인증은 현장 체크인 후 행사 종료 시점부터, 영수증은 실제 납부 확인 후 발급됩니다.');
+ loadPass(ticket).catch(error=>{if(ticket===generation){hidePass();console.warn('checkin pass',error);}});
  loadCommittee(client).catch(error=>{if(ticket===generation){hideCommittee();console.warn('committee access',error);}});
 }
 $('#member-history').addEventListener('click',async event=>{
