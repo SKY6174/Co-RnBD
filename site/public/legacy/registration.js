@@ -1,5 +1,5 @@
 import { conferenceClient, conferenceConfig, currentEdition, renderConferenceContext, escapeHtml, requireData } from './conference-client.js';
-import { registrationNo } from './member-documents.js';
+import { registrationNo, depositorName } from './member-documents.js';
 
 const $ = (selector) => document.querySelector(selector);
 const STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -134,7 +134,7 @@ async function load() {
     client.from('profiles')
       .select('full_name,affiliation,email').eq('user_id', currentUser.id).single(),
     client.from('attendee_registrations')
-      .select('id,category,attendance_days,status,checked_in_at,created_at')
+      .select('id,registration_serial,category,attendance_days,status,checked_in_at,created_at')
       .eq('edition_year', edition.year).eq('user_id', currentUser.id).maybeSingle(),
   ]);
   if (generation !== authGeneration || user?.id !== currentUser.id) return;
@@ -156,7 +156,7 @@ async function load() {
   current.hidden = !registration;
   if (registration) {
     const selectedDays = registration.attendance_days.map((day) => days.find((entry) => entry.value === day)?.label || day).join(' · ');
-    current.innerHTML = `<div class="operations-note"><strong>${escapeHtml(STATES[registration.status])}</strong><br>${escapeHtml(selectedDays)} · ${escapeHtml(CATEGORIES[registration.category])}<br><small>등록번호 ${escapeHtml(registrationNo(registration.id))}${registration.status !== 'cancelled' ? ' · 납부 방법 12월 중 안내' : ''}</small></div>`
+    current.innerHTML = `<div class="operations-note"><strong>${escapeHtml(STATES[registration.status])}</strong><br>${escapeHtml(selectedDays)} · ${escapeHtml(CATEGORIES[registration.category])}<br><small>등록연번 <strong>${escapeHtml(registrationNo(registration))}</strong>${registration.status !== 'cancelled' ? ` · 개인 계좌이체 입금자명 <strong>${escapeHtml(depositorName(profile.full_name, registration))}</strong>` : ''}</small></div>`
       + (registration.status !== 'cancelled' && !registration.checked_in_at
         ? '<div class="operations-actions"><button id="cancel-registration" type="button" class="operations-button secondary">신청 취소</button></div>' : '');
     $('#cancel-registration')?.addEventListener('click', cancelRegistration);
