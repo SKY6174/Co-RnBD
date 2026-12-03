@@ -716,6 +716,42 @@ $('#announcement-list').addEventListener('click', (event) => {
   }
 });
 
+// 운영 메뉴: 상단 제목·상태는 그대로 두고 아래 영역만 메뉴별 화면으로 바꿉니다.
+// 기존 링크(#paper-management, #registration-management 등)는 해당 화면을 엽니다.
+const OPS_DEFAULT_TAB = 'papers';
+function opsTabFor(hash) {
+  const id = decodeURIComponent((hash || '').replace(/^#/, ''));
+  const target = id && document.getElementById(id);
+  return target?.closest('[data-ops-panel]')?.dataset.opsPanel || OPS_DEFAULT_TAB;
+}
+function showOpsTab(tab) {
+  document.querySelectorAll('[data-ops-panel]').forEach((panel) => { panel.hidden = panel.dataset.opsPanel !== tab; });
+  document.querySelectorAll('[data-ops-tab]').forEach((link) => {
+    if (link.dataset.opsTab === tab) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+}
+document.querySelectorAll('[data-ops-tab]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    showOpsTab(link.dataset.opsTab);
+    // 다른 화면으로 바꿀 때 아래로 스크롤된 상태라면 메뉴 바로 아래(새 화면의 시작)로 돌아갑니다.
+    const header = document.querySelector('.site-header')?.offsetHeight || 0;
+    const top = $('#operations-workspace').getBoundingClientRect().top + window.scrollY - header;
+    if (window.scrollY > top) window.scrollTo({ top });
+  });
+});
+window.addEventListener('popstate', () => showOpsTab(opsTabFor(location.hash)));
+window.addEventListener('hashchange', () => showOpsTab(opsTabFor(location.hash)));
+showOpsTab(opsTabFor(location.hash));
+function syncOpsHeaderHeight() {
+  const header = document.querySelector('.site-header');
+  if (header) document.documentElement.style.setProperty('--ops-header-h', `${header.offsetHeight}px`);
+}
+syncOpsHeaderHeight();
+window.addEventListener('resize', syncOpsHeaderHeight);
+
 async function start() {
   try {
     client = await conferenceClient();

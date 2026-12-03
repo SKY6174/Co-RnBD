@@ -263,3 +263,16 @@
   body.qr-print-one .qr-printing .qr-print-help { display: block; order: 3; font-size: 14pt; }
   body.qr-print-one .qr-printing :is(.staff-status, .operations-meta, .qr-counts, .qr-actions) { display: none; }
 }
+/* 학회 운영 관리: 상단 소메뉴로 화면 구분 */
+#operations-workspace { --staff-line: #d5e3dc; --staff-accent: #146852; }
+.operations-menu { position: sticky; top: var(--ops-header-h, 77px); z-index: 20; margin: 18px 0 22px; padding: .3rem; gap: .25rem; box-shadow: 0 6px 18px rgba(16, 40, 37, .06); }
+.operations-menu a { min-height: 2.35rem; padding: .35rem .9rem; font-size: .85rem; }
+.operations-menu a:focus-visible { outline: 2px solid var(--staff-accent); outline-offset: 2px; }
+.operations-menu [aria-current="page"] { color: #fff; background: #155841; font-weight: 800; }
+.operations-menu [aria-current="page"]:hover { background: #194d3c; }
+.operations-grid[data-ops-panel][hidden] { display: none; }
+[data-ops-panel] section, [data-ops-panel] form { scroll-margin-top: 150px; }
+@media (max-width: 760px) {
+  .operations-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .operations-menu a { padding-inline: .3rem; font-size: .8rem; }
+}
