@@ -319,6 +319,7 @@ async function load(list, refresh = false) {
     rows = data;
     renderFilters();
     $('#staff-summary').innerHTML = spec.summary?.(rows) || '';
+    $('#staff-summary').hidden = !$('#staff-summary').childElementCount;
     render();
     $('#staff-results').hidden = false;
     $('#staff-updated').textContent = `갱신 ${dateTime(new Date())} KST`;
