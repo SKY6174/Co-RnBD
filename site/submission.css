@@ -384,3 +384,10 @@
 .form-alert .text-action { margin-left:6px; }
 .withdraw-details summary { cursor:pointer; font-weight:600; }
 .withdraw-details[open] summary { margin-bottom:10px; }
+
+/* Phones: the three-step guide scrolls sideways instead of stacking. */
+@media (max-width: 760px) {
+  .workflow-grid { display: flex; gap: 12px; margin: 0 -16px; padding: 4px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: thin; }
+  .workflow-grid .portal-card { flex: 0 0 84%; scroll-snap-align: start; }
+  .workflow-grid .portal-card:hover { transform: none; }
+}
