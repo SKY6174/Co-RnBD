@@ -7,7 +7,15 @@
     <div class="operations-intro"><p id="operations-edition-label" class="section-index">TVET CO-R&amp;BD / CHAIR DESK</p><h1>학회 운영 관리</h1><p id="operations-intro">위원장 전용 화면입니다. 학회 정보를 불러오는 중입니다.</p></div>
     <div id="operations-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</div>
     <div id="operations-workspace" hidden>
-      <div class="operations-grid">
+      <nav class="staff-menu operations-menu" aria-label="학회 운영 관리 메뉴">
+        <a href="#paper-management" data-ops-tab="papers">논문투고·심사</a>
+        <a href="#registration-management" data-ops-tab="registration">참가 신청</a>
+        <a href="#program-management" data-ops-tab="program">프로그램·좌장</a>
+        <a href="#announcement-management" data-ops-tab="announcements">공지 메일</a>
+        <a href="#staff-management" data-ops-tab="committee">위원회·권한</a>
+        <a href="#edition-management" data-ops-tab="editions">연도·아카이브</a>
+      </nav>
+      <div class="operations-grid" data-ops-panel="papers">
         <section id="paper-management" class="operations-card full" aria-labelledby="paper-management-title">
           <h2 id="paper-management-title">논문투고·심사 관리</h2>
           <p id="paper-management-status" role="status">투고 운영 상태를 불러오는 중입니다.</p>
@@ -25,13 +33,17 @@
             <div class="operations-actions wide"><button type="submit" class="operations-button">투고 운영 설정 저장</button><a class="operations-button secondary" href="./chair.html">원고 배정·판정</a><a class="operations-button secondary" href="./submission.html">투고 화면 보기</a></div>
           </form>
         </section>
-        <section class="operations-card full" aria-labelledby="edition-management-title">
+      </div>
+      <div class="operations-grid" data-ops-panel="editions" hidden>
+        <section id="edition-management" class="operations-card full" aria-labelledby="edition-management-title">
           <span class="operations-kicker">EDITION &amp; ARCHIVE</span>
           <h2 id="edition-management-title">연도별 학회와 아카이브</h2>
           <div class="operations-hint-block"><span>GUIDE</span><strong>차기 연도 초안 준비 및 아카이브 공개</strong><p>현재 학회 종료 후 차기 회차로 전환할 수 있으며, 지난 학회는 공개 범위를 검토한 뒤 별도로 공개합니다.</p></div>
           <form id="create-edition-form" class="operations-actions"><label>새 학회 연도 <input id="new-edition-year" type="number" min="2027" max="2100" required placeholder="예: 2027" /></label><button type="submit" class="operations-button">연도 추가</button></form>
           <div id="edition-list" class="operations-list" aria-live="polite"></div>
         </section>
+      </div>
+      <div class="operations-grid" data-ops-panel="committee" hidden>
         <section id="staff-management" class="operations-card full" aria-labelledby="staff-management-title">
           <span class="operations-kicker">ORGANIZING COMMITTEE ACCESS</span>
           <h2 id="staff-management-title">위원회·운영진 권한</h2>
@@ -49,6 +61,8 @@
           <div id="staff-list" class="operations-list" aria-live="polite"></div>
           <details><summary>최근 명단 열람 기록</summary><div id="staff-log" class="operations-list"></div></details>
         </section>
+      </div>
+      <div class="operations-grid" data-ops-panel="registration" hidden>
         <section id="registration-management" class="operations-card full" aria-labelledby="registration-management-title">
           <span class="operations-kicker">ATTENDANCE CONTROL</span>
           <h2 id="registration-management-title">참가 신청</h2><p><a class="operations-button secondary" href="./document-admin.html">등록비·증빙 발급 관리 →</a></p>
@@ -63,6 +77,8 @@
           <p id="presenter-status-summary" role="status">채택 원고 정보를 불러오는 중입니다.</p>
           <div id="presenter-status-list" class="operations-list" aria-labelledby="presenter-status-title"></div>
         </section>
+      </div>
+      <div class="operations-grid" data-ops-panel="announcements" hidden>
         <section id="announcement-management" class="operations-card full" aria-labelledby="announcement-management-title">
           <span class="operations-kicker">OPERATIONAL NOTICES</span>
           <h2 id="announcement-management-title">운영 공지 메일</h2>
@@ -92,6 +108,8 @@
           <h3 id="announcement-list-title">최근 공지</h3>
           <div id="announcement-list" class="operations-list" aria-labelledby="announcement-list-title" aria-live="polite"></div>
         </section>
+      </div>
+      <div id="program-management" class="operations-grid" data-ops-panel="program" hidden>
         <section class="operations-card" aria-labelledby="speaker-management-title">
           <span class="operations-kicker">SPEAKERS</span>
           <h2 id="speaker-management-title">연사</h2>
