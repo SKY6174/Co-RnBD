@@ -399,7 +399,6 @@ async function start() {
     $('#staff-access').textContent = ROLES[access.staff_role] || access.staff_role;
     $('#staff-access-period').textContent = access.expires_at ? `열람 기한 · ${dateTime(access.expires_at)} KST` : '현재 회차 열람 권한';
     $('#staff-access-card').hidden = false;
-    $('#staff-operations').hidden = access.staff_role !== 'chair';
     memberAccess = MEMBER_ROLES.includes(access.staff_role);
     $('#staff-members-link').hidden = !memberAccess;
     $('#staff-checkin-link').hidden = !memberAccess;

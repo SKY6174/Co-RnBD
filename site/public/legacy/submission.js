@@ -262,22 +262,17 @@ async function refreshWorkspace(generation) {
   $('#auth-panel').hidden = Boolean(user) || isRecovery;
   if (!user || isRecovery) {
     $('#workspace').hidden = true;
-    $('#submission-operations-link').hidden = true;
-    $('#submission-staff-link').hidden = true;
     return;
   }
-  const [profileResult, roleResult, committeeResult, staffAccessResult] = await Promise.all([
+  const [profileResult, roleResult, committeeResult] = await Promise.all([
     client.from('profiles').select('*').eq('user_id', user.id).single(),
     client.from('staff_roles').select('role,is_super_admin').eq('user_id', user.id).maybeSingle(),
     client.from('review_committee').select('committee_role,active,edition_year').eq('user_id', user.id),
-    client.rpc('staff_my_access', { p_year: edition.year }),
   ]);
   if (generation !== workspaceGeneration) return;
   profile = check(profileResult);
   const role = check(roleResult);
   isChair = role?.role === 'chair';
-  $('#submission-operations-link').hidden = !isChair;
-  $('#submission-staff-link').hidden = !isChair && !staffAccessResult.data?.length;
   $('#welcome').textContent = `${profile.full_name || '회원'}님의 작업 공간`;
   $('#account-email').textContent = profile.email || user.email || '이메일 정보 없음';
   $('#profile-name').value = profile.full_name || '';
@@ -760,7 +755,7 @@ $('#consent-save').addEventListener('click', async () => {
   finally { button.disabled = false; }
 });
 $('#cancel-review').addEventListener('click', () => { $('#review-form').hidden = true; });
-$('#sign-out').addEventListener('click', async () => { await client.auth.signOut(); user = null; isChair = false; onReviewRoster = false; $('#submission-operations-link').hidden = true; $('#submission-staff-link').hidden = true; $('#workspace').hidden = true; $('#auth-panel').hidden = false; showAuthMode('login'); showTab('author'); });
+$('#sign-out').addEventListener('click', async () => { await client.auth.signOut(); user = null; isChair = false; onReviewRoster = false; $('#workspace').hidden = true; $('#auth-panel').hidden = false; showAuthMode('login'); showTab('author'); });
 
 document.querySelectorAll('[data-auth-mode]').forEach((button) => button.addEventListener('click', () => {
   $('#auth-password').value = '';

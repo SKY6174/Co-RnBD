@@ -721,7 +721,7 @@ $('#announcement-list').addEventListener('click', (event) => {
 const OPS_DEFAULT_TAB = 'papers';
 function opsTabFor(hash) {
   const id = decodeURIComponent((hash || '').replace(/^#/, ''));
-  const target = id && document.getElementById(id);
+  const target = id ? document.getElementById(id) : null;
   return target?.closest('[data-ops-panel]')?.dataset.opsPanel || OPS_DEFAULT_TAB;
 }
 function showOpsTab(tab) {
@@ -766,7 +766,6 @@ async function start() {
     ]);
     const role = requireData(roleResult);
     if (role?.role !== 'chair') throw new Error('위원장 계정만 이 화면을 이용할 수 있습니다.');
-    $('#operations-monitor-link').hidden = false;
     edition = currentEditionData;
     $('#operations-edition-label').textContent = `TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     $('#operations-intro').textContent = `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
