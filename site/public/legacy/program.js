@@ -9,10 +9,8 @@ const KINDS = {
   workshop: '워크숍', ceremony: '공식행사', networking: '교류', break: '휴식', other: '기타',
 };
 
-// Header links also appear once more in the mobile menu, marked with data-mirror-of.
 function setShown(id, shown) {
   document.getElementById(id).hidden = !shown;
-  document.querySelectorAll(`[data-mirror-of="${id}"]`).forEach((copy) => { copy.hidden = !shown; });
 }
 
 async function start() {
