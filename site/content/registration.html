@@ -5,7 +5,7 @@
     <section class="conference-context" data-conference-context aria-label="학술대회 정보" hidden></section>
     <div id="registration-message" class="operations-note" role="status" aria-live="polite">신청 상태를 확인하는 중입니다.</div>
     <div class="operations-grid">
-      <section class="operations-card" aria-labelledby="registration-title">
+      <section id="registration-apply" class="operations-card" aria-labelledby="registration-title" data-page-view="apply" data-view-label="내 신청">
         <span class="operations-kicker">MY APPLICATION</span>
         <h2 id="registration-title">내 신청</h2>
         <p id="registration-account">로그인 상태를 확인하는 중입니다.</p>
@@ -47,7 +47,7 @@
           <button type="submit" class="operations-button" aria-describedby="registration-privacy-notice">참가 신청 제출</button>
         </form>
       </section>
-      <section class="operations-card" aria-labelledby="registration-guide-title">
+      <section id="registration-steps" class="operations-card" aria-labelledby="registration-guide-title" data-page-view="steps" data-view-label="신청 절차">
         <span class="operations-kicker">PROCESS GUIDE</span>
         <h2 id="registration-guide-title">신청 절차</h2>
         <div class="step-block-grid">
@@ -56,6 +56,8 @@
           <div class="step-block"><span>STEP 03</span><strong>사무국 확인 및 확정</strong><p>사무국 확인 후 상태가 ‘참가 확정’으로 전환됩니다.</p></div>
           <div class="step-block"><span>STEP 04</span><strong>현장 등록 데스크 체크인</strong><p>행사 당일 등록 데스크에서 명단을 확인합니다.</p></div>
         </div>
+      </section>
+      <section id="registration-payment" class="operations-card" aria-labelledby="registration-payment-title" data-page-view="payment" data-view-label="등록비 납부">
         <div class="operations-hint-block registration-hint" id="registration-payment-guide">
           <div class="registration-hint-heading"><span>PAYMENT</span><strong id="registration-payment-title">등록비 납부 안내</strong></div>
           <p><strong>등록비는 계좌이체로만 납부할 수 있습니다.</strong> 입금 계좌는 <strong>12월 10일경 안내 예정</strong>이며, 안내 전에는 납부하지 마세요.</p>
@@ -65,6 +67,10 @@
           </ul>
           <p>등록연번은 참가 신청 순서대로 001부터 부여되며, 신청 후 이 화면의 ‘내 신청’과 <a href="./mypage.html">마이페이지</a>에서 확인할 수 있습니다.</p>
         </div>
+      </section>
+      <section id="registration-info" class="operations-card" aria-labelledby="registration-info-title" data-page-view="info" data-view-label="발표자·숙박·특전">
+        <span class="operations-kicker">MORE INFORMATION</span>
+        <h2 id="registration-info-title">발표자·숙박·특전 안내</h2>
         <div class="operations-hint-block registration-hint">
           <div class="registration-hint-heading"><span>PRESENTER NOTE</span><strong>발표자 등록 안내</strong></div>
           <p>원고가 채택된 저자는 채택 통보 후 이 화면에서 참가 구분을 '논문·사례 발표자'로 선택해 신청합니다. 일반 참가 신청 마감 후에도 2027년 1월 13일(수) 18:00 KST까지 신청할 수 있으며, 발표자 등록비는 1인 200,000원이며, 환불 기준은 일반 참가자와 같습니다.</p>

@@ -511,6 +511,11 @@ h1, h2, h3, p { margin-top: 0; }
   .header-actions > a { padding: 0 9px; font-size: 12px; }
   .header-actions:has(> .work-menu:not([hidden])) > :is(.nav-register, .nav-submit) { display: none; }
 }
+@media (max-width: 370px) {
+  .conference-header .brand-logo { width: 112px; }
+  .header-actions { gap: 4px; }
+  .header-actions > a { padding: 0 8px; }
+}
 
 /* Home page: one card per day linking to the full timetable on program.html. */
 .program-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 34px; }
@@ -520,3 +525,19 @@ h1, h2, h3, p { margin-top: 0; }
 .program-summary-day small { color: #5b6d66; font-size: 13px; line-height: 1.5; }
 .day-tabs [role="tab"] { scroll-margin-top: 140px; }
 @media (max-width: 580px) { .program-summary { grid-template-columns: 1fr; } .program-summary-day { padding: 18px 20px; } }
+
+/* Phones: shorter program and registration pages. */
+@media (max-width: 580px) {
+  .conference-context { gap: 12px; margin-bottom: 18px; padding: 14px 16px; }
+  .conference-context-heading > span { margin-bottom: 4px; }
+  .conference-context-heading strong { font-size: 15px; }
+  .conference-context dl { grid-template-columns: 1fr 1fr; gap: 10px 14px; padding-top: 12px; }
+  .conference-context dt { margin-bottom: 2px; }
+  .conference-context dd { font-size: 13px; line-height: 1.5; }
+  #program-plan-summary:not([hidden]) { display: flex; gap: 8px; margin-right: -16px; padding: 2px 16px 6px 0; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  #program-plan-summary::-webkit-scrollbar { display: none; }
+  #program-plan-summary .operations-spec-item { flex: 0 0 74%; scroll-snap-align: start; }
+  .session { min-height: 0; padding: 12px 0; }
+  .parallel-rooms.three { display: flex; gap: 8px; margin-right: -14px; padding-right: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+  .parallel-rooms.three .parallel-room { flex: 0 0 74%; scroll-snap-align: start; }
+}
