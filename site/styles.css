@@ -406,7 +406,12 @@ h1, h2, h3, p { margin-top: 0; }
 .program-outline h2 { margin: 0 0 10px; font-size: 21px; letter-spacing: -.035em; }
 .program-outline p { max-width: 670px; margin: 0; color: #53695b; font-size: 14px; line-height: 1.8; }
 .program-outline a { flex-shrink: 0; }
-#program-list .operations-empty h2 { margin-bottom: 12px; color: #294637; font-size: 22px; }
+.program-schedule { margin: 28px 0 48px; }
+.program-schedule .program-outline { margin: 0 0 18px; }
+.program-detail-head { margin: 0 0 16px; }
+.program-detail-head .section-index { display: block; margin-bottom: 10px; }
+.program-detail-head h2 { margin: 0; font-size: 21px; letter-spacing: -.035em; }
+#program-list .operations-empty h3 { margin: 0 0 12px; color: #294637; font-size: 22px; }
 #program-list .operations-empty p { margin-bottom: 0; font-size: 14px; line-height: 1.8; }
 @media (max-width: 900px) {
   .conference-context { grid-template-columns: 1fr; gap: 20px; }
