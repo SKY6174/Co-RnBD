@@ -7,32 +7,8 @@ type CurrentEdition = { year?: number };
 
 export function EditorialInteractions() {
   useEffect(() => {
-    const menuToggle = document.querySelector<HTMLButtonElement>(".menu-toggle");
-    const primaryNav = document.querySelector<HTMLElement>(".primary-nav");
     const dayTabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".day-tab"));
     const controller = new AbortController();
-
-    function setMenuOpen(isOpen: boolean) {
-      if (!menuToggle || !primaryNav) return;
-      menuToggle.setAttribute("aria-expanded", String(isOpen));
-      menuToggle.setAttribute("aria-label", isOpen ? "메뉴 닫기" : "메뉴 열기");
-      primaryNav.classList.toggle("is-open", isOpen);
-    }
-
-    function onMenuClick() {
-      setMenuOpen(menuToggle?.getAttribute("aria-expanded") !== "true");
-    }
-
-    function onNavigationClick(event: MouseEvent) {
-      if (event.target instanceof Element && event.target.closest("a")) setMenuOpen(false);
-    }
-
-    function onDocumentKeydown(event: KeyboardEvent) {
-      if (event.key === "Escape" && menuToggle?.getAttribute("aria-expanded") === "true") {
-        setMenuOpen(false);
-        menuToggle.focus();
-      }
-    }
 
     function activateDayTab(activeTab: HTMLButtonElement, focusTab = false) {
       dayTabs.forEach((tab) => {
@@ -67,9 +43,6 @@ export function EditorialInteractions() {
       };
     });
 
-    menuToggle?.addEventListener("click", onMenuClick);
-    primaryNav?.addEventListener("click", onNavigationClick);
-    document.addEventListener("keydown", onDocumentKeydown);
 
     async function redirectToCurrentEdition() {
       try {
@@ -102,9 +75,6 @@ export function EditorialInteractions() {
 
     return () => {
       controller.abort();
-      menuToggle?.removeEventListener("click", onMenuClick);
-      primaryNav?.removeEventListener("click", onNavigationClick);
-      document.removeEventListener("keydown", onDocumentKeydown);
       tabCleanups.forEach((cleanup) => cleanup());
     };
   }, []);

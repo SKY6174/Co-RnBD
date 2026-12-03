@@ -721,7 +721,7 @@ $('#announcement-list').addEventListener('click', (event) => {
 const OPS_DEFAULT_TAB = 'papers';
 function opsTabFor(hash) {
   const id = decodeURIComponent((hash || '').replace(/^#/, ''));
-  const target = id && document.getElementById(id);
+  const target = id ? document.getElementById(id) : null;
   return target?.closest('[data-ops-panel]')?.dataset.opsPanel || OPS_DEFAULT_TAB;
 }
 function showOpsTab(tab) {

@@ -1,5 +1,6 @@
 import Script from "next/script";
 import { EditorialInteractions } from "@/components/editorial-interactions";
+import { SiteMenu } from "@/components/site-menu";
 import { pageBody, pageScript, type PageId } from "@/lib/pages";
 
 type LegacyPageProps = { pageId: PageId };
@@ -10,6 +11,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
   return (
     <>
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
+      <SiteMenu />
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {script ? <Script src={`/legacy/${script}`} type="module" strategy="afterInteractive" /> : null}
     </>

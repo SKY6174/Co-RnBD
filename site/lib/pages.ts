@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
+import { siteHeader } from "@/lib/site-nav";
 
 export const PAGE_IDS = [
   "index",
@@ -121,7 +122,8 @@ export function isPageId(value: string): value is PageId {
 }
 
 export function pageBody(pageId: PageId): string {
-  return readFileSync(path.join(process.cwd(), "content", pageId + ".html"), "utf8");
+  const body = readFileSync(path.join(process.cwd(), "content", pageId + ".html"), "utf8");
+  return body.replace("<!--site-header-->", () => siteHeader(pageId));
 }
 
 export function pageScript(pageId: PageId): string | undefined {
