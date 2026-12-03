@@ -155,3 +155,10 @@ async function start() {
 }
 
 start();
+
+// Narrow-screen submenu: bring the current page's chip into view.
+const currentChip = document.querySelector('.mobile-subnav a[aria-current="page"]');
+if (currentChip) {
+  const track = currentChip.parentElement;
+  track.scrollLeft = currentChip.offsetLeft - (track.clientWidth - currentChip.offsetWidth) / 2;
+}

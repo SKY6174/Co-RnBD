@@ -2,8 +2,9 @@ import type { PageId } from "@/lib/pages";
 
 // One header for every page. Content files mark its place with <!--site-header-->.
 // Row 1: logo, the staff work menu (filled after sign-in), 마이페이지 and the two highlighted actions.
-// Row 2: the conference sections, the same for everyone. On narrow screens the menu button opens
-// row 2, which then also carries the row 1 links.
+// Row 2: the conference sections, the same for everyone. On narrow screens row 2 is replaced by a
+// horizontally scrolling submenu of the home page's views (home-views.tsx shows one view at a time),
+// and row 1 keeps compact 마이페이지 / 참가 신청 / 논문 투고 links.
 
 type NavKey = "about" | "dates" | "program" | "visit" | "mypage" | "registration" | "submission";
 
@@ -15,6 +16,33 @@ const SECTION_NAV: NavItem[] = [
   { key: "program", label: "학술 프로그램", href: "./program.html" },
   { key: "visit", label: "참가 안내", href: "#visit", homeAnchor: true },
 ];
+
+// Narrow-screen submenu: one chip per home page view. On other pages the chips open the home page
+// at that view; 프로그램 opens the timetable page.
+type SubnavItem = { view: string; label: string; anchor: string };
+const MOBILE_SUBNAV: SubnavItem[] = [
+  { view: "home", label: "홈", anchor: "#top" },
+  { view: "dates", label: "주요 일정", anchor: "#important-dates" },
+  { view: "about", label: "학회 소개", anchor: "#about" },
+  { view: "themes", label: "발표 분야", anchor: "#themes" },
+  { view: "program", label: "프로그램", anchor: "#program" },
+  { view: "cfp", label: "논문 모집", anchor: "#cfp" },
+  { view: "committee", label: "운영진", anchor: "#committee" },
+  { view: "visit", label: "참가 안내", anchor: "#visit" },
+];
+const SUBNAV_CURRENT: Partial<Record<PageId, string>> = { program: "program", cfp: "cfp" };
+
+function mobileSubnav(pageId: PageId): string {
+  const isHome = pageId === "index";
+  const links = MOBILE_SUBNAV.map((item) => {
+    const href = isHome ? item.anchor : item.view === "program" ? "./program.html" : `./index.html${item.anchor}`;
+    const current = isHome ? item.view === "home" : SUBNAV_CURRENT[pageId] === item.view;
+    return `<a href="${href}" data-view="${item.view}"${current ? ' aria-current="page"' : ""}>${item.label}</a>`;
+  }).join("");
+  return `<nav class="mobile-subnav" aria-label="학술대회 메뉴"><div class="shell mobile-subnav-track">${links}</div></nav>`;
+}
+
+const MYPAGE_ICON = '<svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 const ACTION_NAV: NavItem[] = [
   { key: "mypage", label: "마이페이지", href: "./mypage.html", className: "nav-mypage" },
@@ -37,21 +65,20 @@ const MAIN_NAV_IDS: Partial<Record<PageId, Partial<Record<NavKey, string>>>> = {
 // Pages with a sign-in form load the role menu even before a session is stored.
 const AUTH_PAGES: PageId[] = ["submission", "mypage", "registration", "checkin"];
 
-// The mobile menu repeats the row 1 links; a copy carries data-mirror-of so program.js can hide both.
-function navLinks(pageId: PageId, items: NavItem[], options: { mirror?: boolean; extraClass?: string } = {}): string {
+function navLinks(pageId: PageId, items: NavItem[]): string {
   const isHome = pageId === "index";
   const current = CURRENT_MAIN[pageId];
   const ids = MAIN_NAV_IDS[pageId] ?? {};
   return items.map((item) => {
     const href = item.homeAnchor && !isHome ? `./index.html${item.href}` : item.href;
-    const classes = [item.className, options.extraClass].filter(Boolean).join(" ");
     const attrs = [
-      ids[item.key] ? `${options.mirror ? "data-mirror-of" : "id"}="${ids[item.key]}"` : "",
-      classes ? `class="${classes}"` : "",
+      ids[item.key] ? `id="${ids[item.key]}"` : "",
+      item.className ? `class="${item.className}"` : "",
       current === item.key ? 'aria-current="page"' : "",
     ].filter(Boolean).join(" ");
     const arrow = item.key === "submission" ? ' <span aria-hidden="true">↗</span>' : "";
-    return `<a href="${href}"${attrs ? ` ${attrs}` : ""}>${item.label}${arrow}</a>`;
+    const label = item.key === "mypage" ? `${MYPAGE_ICON}<span class="nav-label">${item.label}</span>` : item.label;
+    return `<a href="${href}"${attrs ? ` ${attrs}` : ""}${item.key === "mypage" ? ` aria-label="${item.label}"` : ""}>${label}${arrow}</a>`;
   }).join("");
 }
 
@@ -68,10 +95,8 @@ export function siteHeader(pageId: PageId): string {
   const brandLabel = pageId === "index" ? "TVET Co-R&BD Conference 2026, 맨 위로" : "TVET Co-R&BD Conference 2026, 홈으로";
   return `<header class="site-header conference-header"><div class="shell header-inner">`
     + `<a class="brand" href="${brandHref}" aria-label="${brandLabel}"><span class="brand-logo" aria-hidden="true"><img src="./assets/t-vet-co-rbd-conference-logo.png" alt="" width="2920" height="706" /></span></a>`
-    + `<div class="header-actions">${workMenu(pageId)}${navLinks(pageId, ACTION_NAV)}`
-    + `<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="메뉴 열기"><span></span><span></span><span></span></button></div>`
+    + `<div class="header-actions">${workMenu(pageId)}${navLinks(pageId, ACTION_NAV)}</div>`
     + `</div><nav id="primary-nav" class="primary-nav section-nav" aria-label="학회 안내 메뉴"><div class="shell section-nav-inner">`
     + navLinks(pageId, SECTION_NAV)
-    + navLinks(pageId, ACTION_NAV, { mirror: true, extraClass: "mobile-only" })
-    + `</div></nav></header>`;
+    + `</div></nav>${mobileSubnav(pageId)}</header>`;
 }

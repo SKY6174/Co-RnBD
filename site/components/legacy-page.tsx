@@ -1,6 +1,6 @@
 import Script from "next/script";
 import { EditorialInteractions } from "@/components/editorial-interactions";
-import { SiteMenu } from "@/components/site-menu";
+import { HomeViews } from "@/components/home-views";
 import { pageBody, pageScript, type PageId } from "@/lib/pages";
 
 type LegacyPageProps = { pageId: PageId };
@@ -11,7 +11,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
   return (
     <>
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
-      <SiteMenu />
+      {pageId === "index" ? <HomeViews /> : null}
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}
       <Script src="/legacy/role-nav.js" type="module" strategy="afterInteractive" />
