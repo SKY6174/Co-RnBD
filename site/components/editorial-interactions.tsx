@@ -5,7 +5,9 @@ import { useEffect } from "react";
 type PublicConfig = { url?: string; publishableKey?: string };
 type CurrentEdition = { year?: number };
 
-export function EditorialInteractions() {
+type EditorialInteractionsProps = { redirectToCurrentEdition?: boolean };
+
+export function EditorialInteractions({ redirectToCurrentEdition: shouldRedirect = true }: EditorialInteractionsProps) {
   useEffect(() => {
     const dayTabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".day-tab"));
     const controller = new AbortController();
@@ -71,13 +73,13 @@ export function EditorialInteractions() {
       }
     }
 
-    void redirectToCurrentEdition();
+    if (shouldRedirect) void redirectToCurrentEdition();
 
     return () => {
       controller.abort();
       tabCleanups.forEach((cleanup) => cleanup());
     };
-  }, []);
+  }, [shouldRedirect]);
 
   return null;
 }

@@ -13,6 +13,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
       <SiteMenu />
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
+      {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}
       {script ? <Script src={`/legacy/${script}`} type="module" strategy="afterInteractive" /> : null}
     </>
   );
