@@ -560,6 +560,52 @@
 .ops-desk .document-toolbar select { min-height: 43px; padding: 8px 12px; border: 1px solid #cfdbd2; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 500; }
 .ops-desk .document-toolbar select:focus { outline: none; border-color: #5f9a6e; box-shadow: 0 0 0 4px rgba(143, 191, 77, .2); }
 
+/* ── 참가 신청 ── */
+.ops-desk .ops-hero #registration-intro { margin-top: 4px; }
+.ops-desk #registration-account { margin: 4px 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--ops-soft); color: #2b463b; line-height: 1.6; }
+.ops-desk #registration-current .operations-note { display: block; margin: 0 0 4px; padding: 14px 16px; border-left-width: 4px; font-size: 14px; line-height: 1.7; }
+.ops-desk #registration-current .operations-note::before { display: inline-block; margin: 0 8px 6px 0; }
+.ops-desk #registration-form fieldset { margin: 16px 0; }
+.ops-desk #registration-current + p a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #d5e3d8; border-radius: 10px; background: #fff; color: var(--ops-accent); font-size: 13px; font-weight: 700; text-decoration: none; }
+.ops-desk #registration-current + p a:hover { border-color: #8fbf9e; background: #eef6ef; }
+.ops-desk #attendance-days { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.ops-desk #attendance-days label { margin: 0; padding: 10px 14px; border: 1px solid #cfdbd2; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .2s, background .2s, box-shadow .2s; }
+.ops-desk #attendance-days label:hover { border-color: #8fbf9e; }
+.ops-desk #attendance-days label:has(input:checked) { border-color: #2f8a5b; background: #eef7f0; box-shadow: inset 0 0 0 1px #2f8a5b; color: #155841; }
+.ops-desk :is(#attendance-days, #registration-marketing-notice) input[type=checkbox] { accent-color: #2f8a5b; }
+.ops-desk .registration-hint { margin: 12px 0; padding: 14px 16px; border-radius: 14px; }
+.ops-desk .registration-fee { border-color: #ecd6ab; background: #fdf8ee; color: #5e4a28; }
+.ops-desk .registration-fee .registration-hint-heading > span { background: #f6e5c3; color: #8a5a12; }
+.ops-desk .registration-fee strong { color: #4a3511; }
+.ops-desk #registration-form > button[type=submit] { width: 100%; min-height: 52px; margin-top: 10px; font-size: 15px; }
+.ops-desk .registration-social-actions .social-button { border-radius: 12px; }
+/* Four steps as a numbered timeline */
+.ops-desk .step-block-grid { counter-reset: ops-step; grid-template-columns: 1fr; gap: 0; margin: 10px 0 14px; }
+.ops-desk .step-block { position: relative; counter-increment: ops-step; padding: 4px 0 18px 48px; border: 0; background: none; }
+.ops-desk .step-block::after { content: counter(ops-step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #123a33, #1f6b4e); color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 4px 10px rgba(21, 88, 65, .25); }
+.ops-desk .step-block::before { content: ""; position: absolute; left: 15px; top: 36px; bottom: 2px; width: 2px; border-radius: 2px; background: linear-gradient(#b9dd6b, #dbe5dd); }
+.ops-desk .step-block:last-child { padding-bottom: 4px; }
+.ops-desk .step-block:last-child::before { content: none; }
+.ops-desk .step-block span { margin-bottom: 2px; }
+.ops-desk .step-block strong { font-size: 14.5px; }
+.ops-desk .step-block p { font-size: 12.5px; }
+
+/* ── 마이페이지 ── */
+.ops-desk .member-account { gap: 16px 24px; flex-wrap: wrap; }
+.ops-desk #member-account { margin: 0; color: #2b463b; line-height: 1.6; }
+.ops-desk .document-card { position: relative; border-color: var(--ops-line); border-radius: 16px; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.ops-desk .document-card:hover { border-color: #b8d3bf; box-shadow: 0 12px 26px rgba(16, 40, 37, .07); transform: translateY(-2px); }
+.ops-desk .document-icon { padding: 3px 9px; border-radius: 999px; background: #e7f1ea; color: #2a6b55; font-size: 10.5px; }
+.ops-desk .document-status { background: #e5f1dc; color: #2f5e1f; }
+.ops-desk .document-summary { margin: 6px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--ops-soft); }
+.ops-desk .operations-empty:has(h2) { display: grid; justify-items: start; gap: 8px; padding: 28px; }
+.ops-desk .operations-empty:has(h2) h2 { margin: 0; color: #173a32; font-size: 20px; }
+.ops-desk .operations-empty:has(h2) p { margin: 0 0 6px; }
+.ops-desk .document-guide { margin-top: 28px; padding: 18px 20px; border-radius: 16px; }
+.ops-desk .document-guide a { color: var(--ops-accent); font-weight: 700; text-underline-offset: 3px; }
+.ops-desk #marketing-consent-status { display: inline-flex; padding: 6px 12px; border-radius: 999px; background: var(--ops-soft); color: #2d5143; font-size: 13px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .ops-desk .document-card { transition: none; } }
+
 /* Spec tiles and hints */
 .ops-desk .operations-spec-item { border-color: var(--ops-line); border-radius: 14px; background: linear-gradient(180deg, #fbfdf9, #fff); }
 .ops-desk .operations-hint-block { flex-wrap: wrap; gap: 4px 10px; border-color: #e1eadf; border-radius: 12px; background: var(--ops-soft); }
