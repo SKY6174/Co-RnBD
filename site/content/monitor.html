@@ -7,22 +7,36 @@
   <div class="operations-intro"><p id="monitor-edition-label" class="section-index">TVET CO-R&amp;BD / SUPER ADMIN</p><h1>참가·투고 현황</h1><p id="monitor-intro">현재 학회의 신청과 논문 접수를 확인합니다.</p></div>
   <div id="monitor-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</div>
   <div id="monitor-workspace" hidden>
-    <div class="operations-actions monitor-toolbar"><button id="monitor-refresh" type="button" class="operations-button secondary">새로고침</button><span id="monitor-updated" class="operations-meta"></span></div>
-    <section class="operations-card full" aria-labelledby="monitor-registration-title">
-      <div class="monitor-section-head"><div><span class="operations-kicker">ATTENDANCE MONITOR</span><h2 id="monitor-registration-title">일반 참가신청</h2></div><a class="operations-button secondary" href="./operations.html">신청 관리</a></div>
-      <div class="operations-hint-block"><span>COUNT RULE</span><strong>유효 참가 인원 기준</strong><p>취소된 신청은 참가 예정 인원에서 제외되며, 논문 발표자 등록은 별도 절차로 집계합니다.</p></div>
-      <div id="monitor-registration-stats" class="monitor-stats" aria-label="참가신청 현황"></div>
-      <div class="monitor-filters"><label>신청 검색 <input id="monitor-registration-search" type="search" placeholder="이름, 소속, 이메일" /></label><label>상태 <select id="monitor-registration-status"><option value="all">전체</option><option value="applied">확인 대기</option><option value="confirmed">참가 확정</option><option value="cancelled">취소됨</option></select></label><label>참가 구분 <select id="monitor-registration-category"><option value="all">전체</option><option value="student">학생·졸업생</option><option value="faculty">교원·연구자</option><option value="industry">기업·기관</option><option value="other">기타</option></select></label><label>참가일 <select id="monitor-registration-day"><option value="all">전체</option></select></label></div>
-      <p id="monitor-registration-count" class="operations-meta" aria-live="polite"></p>
+    <section class="monitor-hero" aria-labelledby="monitor-overview-title">
+      <div class="monitor-hero-head">
+        <div><span class="monitor-hero-kicker"><i aria-hidden="true"></i>LIVE OVERVIEW</span><h2 id="monitor-overview-title">한눈에 보는 현황</h2></div>
+        <div class="monitor-hero-actions"><span id="monitor-updated"></span><button id="monitor-refresh" type="button" class="monitor-refresh"><span aria-hidden="true">↻</span> 새로고침</button></div>
+      </div>
+      <div id="monitor-overview" class="monitor-kpis"></div>
+      <nav class="monitor-jump" aria-label="현황 바로가기"><a href="#monitor-registration">참가신청 <span id="monitor-jump-registration"></span></a><a href="#monitor-papers">논문·현장사례 투고 <span id="monitor-jump-papers"></span></a></nav>
+    </section>
+    <section id="monitor-registration" class="operations-card full monitor-panel" aria-labelledby="monitor-registration-title">
+      <div class="monitor-section-head"><div><span class="operations-kicker">ATTENDANCE MONITOR</span><h2 id="monitor-registration-title">일반 참가신청</h2></div><div class="monitor-head-actions"><details class="monitor-rule"><summary>집계 기준</summary><p>취소된 신청은 참가 예정 인원에서 제외되며, 논문 발표자 등록은 별도 절차로 집계합니다.</p></details><a class="operations-button secondary" href="./operations.html">신청 관리 →</a></div></div>
+      <div id="monitor-registration-stats" class="monitor-stats" role="group" aria-label="상태별 신청 수 · 누르면 목록을 거릅니다"></div>
+      <div class="monitor-insights">
+        <div class="monitor-insight"><h3>참가일별 예정 인원</h3><p class="monitor-insight-note">확정 + 확인 대기 · 취소 제외</p><div id="monitor-registration-days" class="monitor-bars"></div></div>
+        <div class="monitor-insight"><h3>참가 구분</h3><p class="monitor-insight-note">취소 제외</p><div id="monitor-registration-categories" class="monitor-bars"></div></div>
+      </div>
+      <div class="monitor-filters"><label>신청 검색 <input id="monitor-registration-search" type="search" placeholder="이름, 소속, 이메일" /></label><label>상태 <select id="monitor-registration-status"><option value="all">전체</option><option value="applied">확인 대기</option><option value="confirmed">참가 확정</option><option value="checked_in">체크인 완료</option><option value="cancelled">취소됨</option></select></label><label>참가 구분 <select id="monitor-registration-category"><option value="all">전체</option><option value="student">학생·졸업생</option><option value="faculty">교원·연구자</option><option value="industry">기업·기관</option><option value="other">기타</option><option value="presenter">논문·사례 발표자</option></select></label><label>참가일 <select id="monitor-registration-day"><option value="all">전체</option></select></label><button id="monitor-registration-reset" type="button" class="operations-button secondary monitor-reset">초기화</button></div>
+      <p id="monitor-registration-count" class="monitor-count" aria-live="polite"></p>
       <p class="staff-table-tip">표를 좌우로 스크롤해 모든 열을 볼 수 있습니다.</p>
       <div class="staff-table-wrap" role="region" aria-label="참가신청 목록" tabindex="0"><table class="staff-table"><thead><tr><th scope="col">이름</th><th scope="col">소속</th><th scope="col">이메일</th><th scope="col">참가 구분</th><th scope="col">참가일</th><th scope="col">상태</th><th scope="col">신청 일시</th><th scope="col">체크인</th></tr></thead><tbody id="monitor-registration-list"></tbody></table></div>
     </section>
-    <section class="operations-card full" aria-labelledby="monitor-paper-title">
-      <div class="monitor-section-head"><div><span class="operations-kicker">SUBMISSION MONITOR</span><h2 id="monitor-paper-title">논문·현장사례 투고</h2></div><a class="operations-button secondary" href="./chair.html">원고 심사 관리</a></div>
-      <div class="operations-hint-block"><span>COUNT RULE</span><strong>제출 원고 집계 및 판정</strong><p>작성 중인 초안(Draft)은 제출 건수에 포함되지 않으며, 심사 배정과 채택 판정은 원고 심사 관리에서 진행합니다.</p></div>
-      <div id="monitor-paper-stats" class="monitor-stats" aria-label="투고 현황"></div>
-      <div class="monitor-filters"><label>논문 검색 <input id="monitor-paper-search" type="search" placeholder="제목, 연락 담당자, 이메일" /></label><label>상태 <select id="monitor-paper-status"><option value="all">전체</option><option value="draft">초안</option><option value="submitted">접수</option><option value="under_review">심사 중</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option></select></label><label>모집 분야 <select id="monitor-paper-track"><option value="all">전체</option><option value="master_eng">전문기술석사 (공학 분야)</option><option value="master_sci">전문기술석사 (자연과학 분야)</option><option value="industry_joint">산학공동기술개발과제</option><option value="convergence_etc">기타 산학융합과제</option></select></label></div>
-      <p id="monitor-paper-count" class="operations-meta" aria-live="polite"></p>
+    <section id="monitor-papers" class="operations-card full monitor-panel" aria-labelledby="monitor-paper-title">
+      <div class="monitor-section-head"><div><span class="operations-kicker">SUBMISSION MONITOR</span><h2 id="monitor-paper-title">논문·현장사례 투고</h2></div><div class="monitor-head-actions"><details class="monitor-rule"><summary>집계 기준</summary><p>작성 중인 초안(Draft)은 제출 건수에 포함되지 않으며, 심사 배정과 채택 판정은 원고 심사 관리에서 진행합니다.</p></details><a class="operations-button secondary" href="./chair.html">원고 심사 관리 →</a></div></div>
+      <div id="monitor-paper-stats" class="monitor-stats" role="group" aria-label="상태별 원고 수 · 누르면 목록을 거릅니다"></div>
+      <div class="monitor-insights">
+        <div class="monitor-insight"><h3>심사 진행 단계</h3><p class="monitor-insight-note">제출된 원고 기준 · 초안 제외</p><div id="monitor-paper-pipeline"></div></div>
+        <div class="monitor-insight"><h3>발표 편성 목표</h3><p class="monitor-insight-note">채택 원고의 최종(없으면 희망) 발표 형식</p><div id="monitor-paper-targets" class="monitor-bars"></div></div>
+        <div class="monitor-insight"><h3>모집 분야</h3><p class="monitor-insight-note">제출된 원고 기준</p><div id="monitor-paper-tracks" class="monitor-bars"></div></div>
+      </div>
+      <div class="monitor-filters"><label>논문 검색 <input id="monitor-paper-search" type="search" placeholder="제목, 연락 담당자, 이메일" /></label><label>상태 <select id="monitor-paper-status"><option value="all">전체</option><option value="draft">초안</option><option value="submitted">접수</option><option value="under_review">심사 중</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option><option value="withdrawn">철회</option></select></label><label>모집 분야 <select id="monitor-paper-track"><option value="all">전체</option><option value="master_eng">전문기술석사 (공학 분야)</option><option value="master_sci">전문기술석사 (자연과학 분야)</option><option value="industry_joint">산학공동기술개발과제</option><option value="convergence_etc">기타 산학융합과제</option></select></label><button id="monitor-paper-reset" type="button" class="operations-button secondary monitor-reset">초기화</button></div>
+      <p id="monitor-paper-count" class="monitor-count" aria-live="polite"></p>
       <p class="staff-table-tip">표를 좌우로 스크롤해 모든 열을 볼 수 있습니다.</p>
       <div class="staff-table-wrap" role="region" aria-label="논문 투고 목록" tabindex="0"><table class="staff-table"><thead><tr><th scope="col">접수번호</th><th scope="col">제목</th><th scope="col">모집 분야</th><th scope="col">상태</th><th scope="col">발표 형식</th><th scope="col">배정 세션</th><th scope="col">연락 담당자</th><th scope="col">제출 일시</th></tr></thead><tbody id="monitor-paper-list"></tbody></table></div>
     </section>
