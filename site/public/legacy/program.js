@@ -9,6 +9,12 @@ const KINDS = {
   workshop: '워크숍', ceremony: '공식행사', networking: '교류', break: '휴식', other: '기타',
 };
 
+// Header links also appear once more in the mobile menu, marked with data-mirror-of.
+function setShown(id, shown) {
+  document.getElementById(id).hidden = !shown;
+  document.querySelectorAll(`[data-mirror-of="${id}"]`).forEach((copy) => { copy.hidden = !shown; });
+}
+
 async function start() {
   if (loading) return;
   loading = true;
@@ -18,9 +24,7 @@ async function start() {
   list.innerHTML = '';
   document.querySelector('[data-conference-context]').hidden = true;
   ['program-plan-summary', 'program-outline', 'program-current-actions', 'program-archive-link',
-    'program-cfp-link', 'program-registration-link', 'program-submission-link'].forEach((id) => {
-    document.getElementById(id).hidden = true;
-  });
+    'program-cfp-link', 'program-registration-link', 'program-submission-link'].forEach((id) => setShown(id, false));
   try {
     const client = await conferenceClient();
     const yearParam = new URLSearchParams(location.search).get('year');
@@ -38,11 +42,14 @@ async function start() {
     const show2026Plan = edition.year === 2026 && edition.status === 'current';
     document.querySelector('#program-plan-summary').hidden = !show2026Plan;
     document.querySelector('#program-outline').hidden = !show2026Plan;
+    // A link such as program.html#day-two-tab targets the outline, which is hidden until now.
+    const linked = show2026Plan && location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    if (linked && document.querySelector('#program-outline').contains(linked)) linked.scrollIntoView({ block: 'start' });
     document.querySelector('#program-current-actions').hidden = edition.status !== 'current';
     document.querySelector('#program-archive-link').hidden = edition.status !== 'archived';
-    document.querySelector('#program-cfp-link').hidden = edition.year !== 2026 || edition.status !== 'current';
-    document.querySelector('#program-registration-link').hidden = edition.status !== 'current';
-    document.querySelector('#program-submission-link').hidden = edition.status !== 'current';
+    setShown('program-cfp-link', edition.year === 2026 && edition.status === 'current');
+    setShown('program-registration-link', edition.status === 'current');
+    setShown('program-submission-link', edition.status === 'current');
     const sessions = requireData(await client.from('program_sessions')
       .select('id,title,session_type,starts_at,ends_at,room,description,moderator')
       .eq('edition_year', edition.year).eq('is_published', true).order('starts_at'));

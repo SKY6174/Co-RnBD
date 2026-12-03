@@ -73,6 +73,10 @@ export function EditorialInteractions({ redirectToCurrentEdition: shouldRedirect
       }
     }
 
+    // Open the day named in the URL (e.g. program.html#day-two-tab from the home page summary).
+    const linkedTab = dayTabs.find((tab) => `#${tab.id}` === window.location.hash);
+    if (linkedTab) activateDayTab(linkedTab);
+
     if (shouldRedirect) void redirectToCurrentEdition();
 
     return () => {
