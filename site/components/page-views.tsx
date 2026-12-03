@@ -19,7 +19,11 @@ type View = { key: string; label: string; rank: number };
 export function PageViews() {
   useEffect(() => {
     const main = document.querySelector<HTMLElement>("main");
-    const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-page-view]"));
+    // An element listing several keys (data-page-view="a b") is a shared container shown with any of
+    // them; views, their order, chips and pagers come from the single-key parts.
+    const all = Array.from(document.querySelectorAll<HTMLElement>("[data-page-view]"));
+    const keysOf = (part: HTMLElement) => part.dataset.pageView!.trim().split(/\s+/);
+    const parts = all.filter((part) => keysOf(part).length === 1);
     if (!main || parts.length < 2) return;
     const narrow = window.matchMedia(NARROW);
 
@@ -27,7 +31,8 @@ export function PageViews() {
       if (!hash || hash === "#") return null;
       let target: Element | null = null;
       try { target = document.querySelector(hash); } catch { return null; }
-      return target?.closest<HTMLElement>("[data-page-view]")?.dataset.pageView ?? null;
+      const part = target?.closest<HTMLElement>("[data-page-view]");
+      return part ? keysOf(part)[0] : null;
     }
 
     const existing = document.querySelector<HTMLElement>("nav[data-page-subnav]");
@@ -55,7 +60,7 @@ export function PageViews() {
       bar.className = "page-subnav";
       bar.setAttribute("aria-label", "이 페이지의 화면");
       bar.innerHTML = `<div class="page-subnav-track">${order.map((item) => `<a href="${anchorFor(item.key)}" data-view="${item.key}">${item.label}</a>`).join("")}</div>`;
-      parts[0].before(bar);
+      all[0].before(bar);
       chips = Array.from(bar.querySelectorAll<HTMLAnchorElement>("a"));
     }
 
@@ -97,7 +102,7 @@ export function PageViews() {
 
     function show(key: string, scroll: boolean) {
       current = key;
-      parts.forEach((part) => part.classList.toggle("is-active-view", part.dataset.pageView === key));
+      all.forEach((part) => part.classList.toggle("is-active-view", keysOf(part).includes(key)));
       chips.forEach((chip) => {
         if (chip.dataset.view === key) {
           chip.setAttribute("aria-current", "true");
@@ -140,7 +145,7 @@ export function PageViews() {
       window.removeEventListener("hashchange", onHashChange);
       main.removeEventListener("click", onClick);
       main.classList.remove("has-page-views");
-      parts.forEach((part) => part.classList.remove("is-active-view"));
+      all.forEach((part) => part.classList.remove("is-active-view"));
       pagers.forEach((pager) => pager.remove());
       chips.forEach((chip) => { chip.hidden = false; chip.removeAttribute("aria-current"); });
       if (!existing) bar.remove();
