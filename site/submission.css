@@ -391,3 +391,10 @@
   .workflow-grid .portal-card { flex: 0 0 84%; scroll-snap-align: start; }
   .workflow-grid .portal-card:hover { transform: none; }
 }
+
+/* Phones: stage cards swipe sideways instead of stacking five rows. */
+@media (max-width: 580px) {
+  .portal-main .phase-overview:not(:empty) { display: flex; gap: 10px; margin: 16px -16px 22px; padding: 2px 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; }
+  .portal-main .phase-overview::-webkit-scrollbar { display: none; }
+  .portal-main .phase-overview article { flex: 0 0 46%; min-height: 0; padding: 12px 14px; scroll-snap-align: start; }
+}
