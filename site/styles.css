@@ -427,3 +427,23 @@ h1, h2, h3, p { margin-top: 0; }
 .hero-deadlines:hover .hero-deadline, .hero-deadlines:focus-visible .hero-deadline { border-color: rgb(255 255 255 / .45); border-left-color: var(--lime); }
 .hero-deadlines:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; border-radius: 6px; }
 @media (max-width: 560px) { .hero-deadline { flex: 1 1 140px; padding: 9px 12px; } .hero-deadline strong { font-size: 15px; } .hero-deadline-more { flex-basis: 100%; } }
+
+/* Shared site header: same menu on every page, two highlighted actions, and a work menu for staff pages. */
+.conference-header .primary-nav a[aria-current="page"]:not(.nav-submit):not(.nav-register) { color: #547e27; text-decoration: underline; text-decoration-color: #9cc46a; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.conference-header .nav-register { padding: 10px 15px; border: 1px solid var(--deep); border-radius: 5px; color: var(--deep); }
+.conference-header .nav-register:hover, .conference-header .nav-register[aria-current="page"] { background: #edf4e6; color: var(--deep); }
+.conference-header .nav-register + .nav-submit { margin-left: calc(-1 * clamp(15px, 1.7vw, 26px) + 8px); }
+.conference-header .nav-submit[aria-current="page"] { background: #20554c; }
+.work-nav { border-bottom: 1px solid #e1e8df; background: #f3f7f1; }
+.work-nav-inner { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; min-height: 42px; padding-block: 6px; }
+.work-nav-label { padding: 2px 7px; border-radius: 4px; background: #e2ecd9; color: #4c6f33; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.work-nav a { color: #36504a; font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.work-nav a:hover { color: #547e27; }
+.work-nav a[aria-current="page"] { color: #155841; text-decoration: underline; text-decoration-color: #9cc46a; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.work-nav a[hidden] { display: none; }
+@media (max-width: 1000px) {
+  .conference-header .nav-register, .conference-header .nav-submit { margin: 10px 0 0; text-align: center; }
+  .conference-header .nav-register + .nav-submit { margin-left: 0; }
+  .conference-header .primary-nav a[aria-current="page"]:not(.nav-submit):not(.nav-register) { text-underline-offset: 4px; }
+  .work-nav-inner { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 16px; }
+}
