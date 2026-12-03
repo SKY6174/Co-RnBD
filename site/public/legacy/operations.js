@@ -766,7 +766,6 @@ async function start() {
     ]);
     const role = requireData(roleResult);
     if (role?.role !== 'chair') throw new Error('위원장 계정만 이 화면을 이용할 수 있습니다.');
-    $('#operations-monitor-link').hidden = false;
     edition = currentEditionData;
     $('#operations-edition-label').textContent = `TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     $('#operations-intro').textContent = `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
