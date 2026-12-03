@@ -128,21 +128,8 @@ function readContent(pageId: PageId): string {
   return readFileSync(path.join(process.cwd(), "content", pageId + ".html"), "utf8");
 }
 
-// The program page reuses the homepage schedule so the 2026 outline has one source.
-function homepageSchedule(): string {
-  const home = readContent("index");
-  const start = home.indexOf("<!--program-schedule:start-->");
-  const end = home.indexOf("<!--program-schedule:end-->");
-  if (start < 0 || end < start) throw new Error("Homepage program schedule markers are missing");
-  return home.slice(start + "<!--program-schedule:start-->".length, end);
-}
-
 export function pageBody(pageId: PageId): string {
-  let body = readContent(pageId).replace("<!--site-header-->", () => siteHeader(pageId));
-  if (body.includes("<!--program-schedule-->")) {
-    body = body.replace("<!--program-schedule-->", () => homepageSchedule());
-  }
-  return body;
+  return readContent(pageId).replace("<!--site-header-->", () => siteHeader(pageId));
 }
 
 export function pageScript(pageId: PageId): string | undefined {
