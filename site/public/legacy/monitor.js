@@ -20,6 +20,7 @@ const LEGACY_TRACK_MAP = {
   convergence: 'convergence_etc',
   education: 'convergence_etc',
 };
+const PRESENTATIONS = { oral: '구두', poster: '포스터' };
 const SESSIONS = {
   oral_1: 'Oral Session 1',
   oral_2: 'Oral Session 2',
@@ -126,12 +127,19 @@ function renderPapers() {
     stat('철회', count('withdrawn')),
   ].join('');
   $('#monitor-paper-count').textContent = `${visible.length}건 표시 / 전체 ${papers.length}건`;
-  $('#monitor-paper-list').innerHTML = visible.length ? visible.map((row) => `<article class="operations-item">
-    <h3>${escapeHtml(row.title)} <span class="operations-meta">${escapeHtml(PAPER_STATES[row.status] || row.status)}</span></h3>
-    <p>${escapeHtml(TRACKS[row.track] || row.track)}${row.assigned_session ? ` · ${escapeHtml(SESSIONS[row.assigned_session] || row.assigned_session)}` : ''} · 접수번호 ${escapeHtml(row.id.slice(0, 8).toUpperCase())}</p>
-    <p>연락 담당자 ${escapeHtml(row.contact_name || '미입력')} · ${escapeHtml(row.contact_email || '이메일 미입력')}</p>
-    <p class="operations-meta">작성 ${escapeHtml(dateTime(row.created_at))} · 제출 ${escapeHtml(dateTime(row.submitted_at))}</p>
-  </article>`).join('') : '<p class="operations-empty">조건에 맞는 논문이 없습니다.</p>';
+  $('#monitor-paper-list').innerHTML = visible.length ? visible.map((row) => {
+    const presentation = row.final_presentation || row.preferred_presentation;
+    return `<tr>
+    <td class="monitor-nowrap">${escapeHtml(row.id.slice(0, 8).toUpperCase())}</td>
+    <th scope="row" class="monitor-title-cell">${escapeHtml(row.title || '제목 미입력')}</th>
+    <td>${escapeHtml(TRACKS[row.track] || row.track || '-')}</td>
+    <td><span class="staff-status" data-state="${escapeHtml(row.status)}">${escapeHtml(PAPER_STATES[row.status] || row.status)}</span></td>
+    <td>${escapeHtml(PRESENTATIONS[presentation] || presentation || '-')}${row.final_presentation ? '' : presentation ? '<span class="staff-cell-detail">희망</span>' : ''}</td>
+    <td>${row.assigned_session ? escapeHtml(SESSIONS[row.assigned_session] || row.assigned_session) : '-'}</td>
+    <td>${escapeHtml(row.contact_name || '미입력')}<span class="staff-cell-detail">${escapeHtml(row.contact_email || '이메일 미입력')}</span></td>
+    <td class="monitor-nowrap">${row.submitted_at ? escapeHtml(dateTime(row.submitted_at)) : '-'}<span class="staff-cell-detail">작성 ${escapeHtml(dateTime(row.created_at))}</span></td>
+  </tr>`;
+  }).join('') : '<tr><td colspan="8">조건에 맞는 논문이 없습니다.</td></tr>';
 }
 
 async function refresh() {
