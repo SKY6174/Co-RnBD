@@ -730,6 +730,15 @@ function showOpsTab(tab) {
     if (link.dataset.opsTab === tab) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+  centerOpsTab();
+}
+// 좁은 화면에서는 메뉴가 가로로 스크롤되므로, 페이지는 그대로 두고 메뉴 줄만 현재 화면 쪽으로 옮깁니다.
+function centerOpsTab() {
+  const menu = document.querySelector('.operations-menu');
+  const current = menu?.querySelector('[aria-current="page"]');
+  if (menu && current && menu.scrollWidth > menu.clientWidth) {
+    menu.scrollLeft = current.offsetLeft - (menu.clientWidth - current.offsetWidth) / 2;
+  }
 }
 document.querySelectorAll('[data-ops-tab]').forEach((link) => {
   link.addEventListener('click', (event) => {
@@ -779,6 +788,7 @@ async function start() {
     await Promise.all([loadPaperSettings(), loadRegistrations(), loadProgram(), loadEditions(), loadStaff(), loadAnnouncements(), previewAnnouncement()]);
     await refreshSessionChairs();
     $('#operations-workspace').hidden = false;
+    centerOpsTab();
     notice('운영 데이터를 불러왔습니다. 공개 설정을 변경하면 사이트에 바로 반영됩니다.');
   } catch (error) { notice(error.message, true); }
 }
