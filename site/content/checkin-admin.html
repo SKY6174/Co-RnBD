@@ -1,0 +1,32 @@
+<a class="skip-link" href="#main">본문으로 바로가기</a>
+<header class="site-header operations-header"><div class="shell header-inner">
+  <a class="brand" href="./index.html" aria-label="TVET Co-R&BD 홈"><span class="brand-logo"><img src="./assets/t-vet-co-rbd-conference-logo.png" alt="TVET Co-R&BD" width="2920" height="706" /></span></a>
+  <nav class="operations-header-nav" aria-label="주 메뉴"><a href="./index.html">행사 안내</a><a href="./staff.html">운영 현황</a><a href="./checkin-admin.html" aria-current="page">현장 QR</a></nav>
+</div></header>
+<main id="main" class="operations-main staff-main"><div class="shell">
+  <div class="operations-intro"><p id="qr-edition-label" class="section-index">TVET CO-R&amp;BD / ON-SITE CHECK-IN</p><h1>현장 QR 관리</h1><p>입구·세션·장소별 QR을 만들어 인쇄하고, 체크인과 참석 통계를 확인합니다. 위원장과 사무국만 볼 수 있습니다.</p></div>
+  <p id="qr-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</p>
+  <a class="operations-button" id="qr-login" href="./submission.html?returnTo=staff" hidden>로그인하기</a>
+  <div id="qr-workspace" class="qr-workspace" hidden>
+    <div class="operations-actions monitor-toolbar"><button id="qr-refresh" type="button" class="operations-button secondary">새로고침</button><span id="qr-updated" class="operations-meta"></span></div>
+    <div id="qr-summary" class="monitor-stats" aria-label="체크인 현황"></div>
+    <section class="operations-card" aria-labelledby="qr-form-title">
+      <span class="operations-kicker">QR POINT</span><h2 id="qr-form-title">QR 추가</h2>
+      <p class="operations-meta">참가자는 어느 QR이든 처음 한 번 스캔하면 체크인됩니다. 이후 다른 QR 스캔은 세션·장소별 참석 통계로만 집계합니다. 참가 확정 전 신청자는 체크인되지 않습니다.</p>
+      <form id="qr-form" class="operations-form-grid">
+        <input id="qr-id" type="hidden" />
+        <label>구분 <select id="qr-kind" required><option value="entrance">입구 (등록)</option><option value="session">세션</option><option value="place">장소</option></select></label>
+        <label>이름 <input id="qr-label" maxlength="80" required placeholder="예: 1일차 입구, 구두발표 A세션, 포스터 전시장" /></label>
+        <label>사용 시작 (KST, 선택) <input id="qr-from" type="datetime-local" /></label>
+        <label>사용 종료 (KST, 선택) <input id="qr-until" type="datetime-local" /></label>
+        <label class="inline-check wide"><input id="qr-active" type="checkbox" checked /> 사용 중 (끄면 스캔해도 체크인되지 않습니다)</label>
+        <div class="operations-actions wide"><button id="qr-submit" class="operations-button" type="submit">QR 추가</button><button id="qr-cancel" class="operations-button secondary" type="button" hidden>수정 취소</button></div>
+      </form>
+    </section>
+    <section class="operations-card" aria-labelledby="qr-list-title">
+      <span class="operations-kicker">QR CODES</span><h2 id="qr-list-title">QR 목록과 통계</h2>
+      <p class="operations-meta">스캔 인원은 이 QR을 스캔한 참가 확정자 수(1인 1회)이고, 체크인은 이 QR로 처음 체크인한 인원입니다. 이름은 표시하지 않습니다.</p>
+      <div id="qr-list" class="qr-list"></div>
+    </section>
+  </div>
+</div></main>
