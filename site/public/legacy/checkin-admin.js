@@ -10,6 +10,7 @@ const ERRORS = {
 };
 const DATE_TIME = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Seoul' });
 const INPUT_PARTS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const NARROW = window.matchMedia('(max-width: 1000px)');
 const dateTime = (value) => value ? DATE_TIME.format(new Date(value)) : '';
 let client;
 let edition;
@@ -122,6 +123,7 @@ $('#qr-form').addEventListener('submit', async (event) => {
     });
     resetForm();
     await refresh();
+    if (NARROW.matches) location.hash = 'qr-list-card';
     notice(editing ? '스캔 위치를 수정했습니다.' : '스캔 위치를 추가했습니다. QR 스캔 화면에서 이 위치를 고를 수 있습니다.');
   } catch (error) { notice(errorText(error), true); }
   finally { button.disabled = false; }
@@ -147,7 +149,8 @@ $('#qr-list').addEventListener('click', async (event) => {
     $('#qr-form-title').textContent = '스캔 위치 수정';
     $('#qr-submit').textContent = '수정 저장';
     $('#qr-cancel').hidden = false;
-    $('#qr-label').focus();
+    if (NARROW.matches) location.hash = 'qr-form-card';
+    setTimeout(() => $('#qr-label').focus(), 50);
     return;
   }
   if (action === 'delete' && !window.confirm(`'${row.label}' 스캔 위치를 삭제할까요?`)) return;

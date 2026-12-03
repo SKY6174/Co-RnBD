@@ -10,9 +10,9 @@
         <div class="monitor-hero-actions"><span id="monitor-updated"></span><button id="monitor-refresh" type="button" class="monitor-refresh"><span aria-hidden="true">↻</span> 새로고침</button></div>
       </div>
       <div id="monitor-overview" class="monitor-kpis"></div>
-      <nav class="monitor-jump" aria-label="현황 바로가기"><a href="#monitor-registration">참가신청 <span id="monitor-jump-registration"></span></a><a href="#monitor-papers">논문·현장사례 투고 <span id="monitor-jump-papers"></span></a></nav>
+      <nav class="monitor-jump" aria-label="현황 바로가기" data-page-subnav><a href="#monitor-registration">참가신청 <span id="monitor-jump-registration"></span></a><a href="#monitor-papers">논문·현장사례 투고 <span id="monitor-jump-papers"></span></a></nav>
     </section>
-    <section id="monitor-registration" class="operations-card full monitor-panel" aria-labelledby="monitor-registration-title">
+    <section id="monitor-registration" class="operations-card full monitor-panel" data-page-view="registration" data-view-label="참가신청" aria-labelledby="monitor-registration-title">
       <div class="monitor-section-head"><div><span class="operations-kicker">ATTENDANCE MONITOR</span><h2 id="monitor-registration-title">일반 참가신청</h2></div><div class="monitor-head-actions"><details class="monitor-rule"><summary>집계 기준</summary><p>취소된 신청은 참가 예정 인원에서 제외되며, 논문 발표자 등록은 별도 절차로 집계합니다.</p></details><a class="operations-button secondary" href="./operations.html">신청 관리 →</a></div></div>
       <div id="monitor-registration-stats" class="monitor-stats" role="group" aria-label="상태별 신청 수 · 누르면 목록을 거릅니다"></div>
       <div class="monitor-insights">
@@ -24,7 +24,7 @@
       <p class="staff-table-tip">표를 좌우로 스크롤해 모든 열을 볼 수 있습니다.</p>
       <div class="staff-table-wrap" role="region" aria-label="참가신청 목록" tabindex="0"><table class="staff-table"><thead><tr><th scope="col">이름</th><th scope="col">소속</th><th scope="col">이메일</th><th scope="col">참가 구분</th><th scope="col">참가일</th><th scope="col">상태</th><th scope="col">신청 일시</th><th scope="col">체크인</th></tr></thead><tbody id="monitor-registration-list"></tbody></table></div>
     </section>
-    <section id="monitor-papers" class="operations-card full monitor-panel" aria-labelledby="monitor-paper-title">
+    <section id="monitor-papers" class="operations-card full monitor-panel" data-page-view="papers" data-view-label="논문·현장사례 투고" aria-labelledby="monitor-paper-title">
       <div class="monitor-section-head"><div><span class="operations-kicker">SUBMISSION MONITOR</span><h2 id="monitor-paper-title">논문·현장사례 투고</h2></div><div class="monitor-head-actions"><details class="monitor-rule"><summary>집계 기준</summary><p>작성 중인 초안(Draft)은 제출 건수에 포함되지 않으며, 심사 배정과 채택 판정은 원고 심사 관리에서 진행합니다.</p></details><a class="operations-button secondary" href="./chair.html">원고 심사 관리 →</a></div></div>
       <div id="monitor-paper-stats" class="monitor-stats" role="group" aria-label="상태별 원고 수 · 누르면 목록을 거릅니다"></div>
       <div class="monitor-insights">
