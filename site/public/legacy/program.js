@@ -48,7 +48,7 @@ async function start() {
       .eq('edition_year', edition.year).eq('is_published', true).order('starts_at'));
     if (!sessions.length) {
       status.textContent = '공개된 세부 프로그램이 아직 없습니다.';
-      list.innerHTML = `<div class="operations-empty"><h2>${edition.status === 'archived' ? '공개된 세션 기록이 없습니다' : '세부 프로그램을 준비하고 있습니다'}</h2><p>${edition.status === 'archived' ? '이 회차에 공개된 세션과 연사 기록이 없습니다. 지난 학회 목록에서 공개된 행사 정보를 확인해 주세요.' : '세션 편성과 연사 안내는 확정 후 이곳에 공개됩니다. 발표 시간과 장소는 공개된 프로그램을 기준으로 확인해 주세요.'}</p></div>`;
+      list.innerHTML = `<div class="operations-empty"><h3>${edition.status === 'archived' ? '공개된 세션 기록이 없습니다' : '세부 프로그램을 준비하고 있습니다'}</h3><p>${edition.status === 'archived' ? '이 회차에 공개된 세션과 연사 기록이 없습니다. 지난 학회 목록에서 공개된 행사 정보를 확인해 주세요.' : '세션 편성과 연사 안내는 확정 후 이곳에 공개됩니다. 발표 시간과 장소는 공개된 프로그램을 기준으로 확인해 주세요.'}</p></div>`;
       return;
     }
     const links = requireData(await client.from('program_session_speakers')
@@ -66,7 +66,7 @@ async function start() {
       byDay.get(day).push(session);
     }
     list.innerHTML = [...byDay].map(([day, rows]) => `<section class="operations-day" aria-label="${escapeHtml(day)}">
-      <h2>${escapeHtml(day)}</h2>
+      <h3>${escapeHtml(day)}</h3>
       <div class="operations-card">${rows.map((row) => {
         const people = links.filter((link) => link.session_id === row.id).sort((a, b) => a.sort_order - b.sort_order)
           .map((link) => speakerMap.get(link.speaker_id)).filter(Boolean);
