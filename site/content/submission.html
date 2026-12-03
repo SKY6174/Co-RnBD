@@ -10,7 +10,7 @@
 
         <div id="phase-overview" class="phase-overview" aria-label="투고 운영 단계"></div>
 
-        <section id="auth-panel" class="portal-card auth-card" aria-labelledby="auth-title" hidden>
+        <section id="auth-panel" class="portal-card auth-card" data-page-view="work" data-view-label="투고 작업" aria-labelledby="auth-title" hidden>
           <div><span class="portal-kicker">START HERE</span><h2 id="auth-title">계정으로 시작하기</h2><p id="auth-description">이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.</p></div>
           <div class="auth-actions">
             <form id="email-auth-form" class="email-auth-form">
@@ -42,13 +42,13 @@
             <p id="auth-availability" class="field-help">OAuth 제공자 연결을 확인 중입니다.</p>
           </div>
         </section>
-        <section id="recovery-panel" class="portal-card recovery-card" aria-labelledby="recovery-title" hidden>
+        <section id="recovery-panel" class="portal-card recovery-card" data-page-view="work" aria-labelledby="recovery-title" hidden>
           <span class="portal-kicker">ACCOUNT RECOVERY</span><h2 id="recovery-title">새 비밀번호 설정</h2>
           <p>재설정 메일을 통해 인증되었습니다. 새 비밀번호를 입력해 주세요.</p>
           <form id="recovery-form" class="portal-form"><label>새 비밀번호 <input id="recovery-password" type="password" autocomplete="new-password" minlength="10" placeholder="10자 이상" required /></label><label>새 비밀번호 확인 <input id="recovery-confirm" type="password" autocomplete="new-password" minlength="10" placeholder="10자 이상" required /></label><button type="submit" class="portal-button">비밀번호 변경</button></form>
         </section>
 
-        <div id="workspace" hidden>
+        <div id="workspace" data-page-view="work" hidden>
           <div class="workspace-top"><div><span class="portal-kicker">MY WORKSPACE</span><h2 id="welcome">내 작업 공간</h2><p id="account-email"></p></div><button id="sign-out" type="button" class="portal-button secondary">로그아웃</button></div>
           <section id="workspace-overview" class="workspace-overview" aria-labelledby="workspace-overview-title"><div class="workspace-next"><div><span class="portal-kicker">UP NEXT</span><h3 id="workspace-overview-title">나의 다음 할 일</h3><p id="workspace-next-text"></p></div><button id="workspace-next-action" class="portal-button" type="button">확인하기</button></div><div id="workspace-metrics" class="workspace-metrics"></div></section>
           <div class="portal-tabs" role="tablist" aria-label="작업 영역"><button type="button" class="active" id="workspace-tab-author" data-tab="author" role="tab" aria-controls="tab-author" tabindex="0" aria-selected="true">내 투고</button><button type="button" id="workspace-tab-reviewer" data-tab="reviewer" role="tab" aria-controls="tab-reviewer" tabindex="-1" aria-selected="false" hidden>심사 배정</button><button type="button" id="workspace-tab-profile" data-tab="profile" role="tab" aria-controls="tab-profile" tabindex="-1" aria-selected="false">내 정보</button></div>
@@ -144,7 +144,7 @@
           </section>
         </div>
 
-        <section class="workflow-guide" aria-labelledby="workflow-title">
+        <section id="submission-guide" class="workflow-guide" aria-labelledby="workflow-title" data-page-view="guide" data-view-label="투고 절차">
           <div class="section-head"><div><span class="portal-kicker">SUBMISSION GUIDE</span><h2 id="workflow-title">투고부터 심사까지</h2></div><a class="guide-link" href="./cfp.html">모집 분야·분량·일정 보기 ↗</a></div>
           <div class="workflow-grid">
             <article class="portal-card"><span class="workflow-step">01 / 저자</span><h3>원고 투고</h3><p>내 정보에 이름·소속을 먼저 입력합니다. 분야, 제목·초록, 저자·연락 담당자를 적고 PDF(파일당 20 MB 이하)를 올립니다.</p><p><strong>저장하고 제출</strong>을 눌러야 접수번호가 발급됩니다. 초안 저장만으로는 접수되지 않습니다.</p></article>
@@ -157,7 +157,7 @@
           </div>
         </section>
 
-        <section class="portal-help" aria-labelledby="help-title">
+        <section id="submission-help" class="portal-help" aria-labelledby="help-title" data-page-view="help" data-view-label="이용 안내">
           <div class="section-head"><div><span class="portal-kicker">HELP</span><h2 id="help-title">역할별 이용 안내</h2></div></div>
           <details><summary>계정과 내 정보</summary><p>이메일 가입 후 확인 메일로 인증하거나 연결된 Google·Naver 계정으로 로그인합니다. 이메일 비밀번호를 잊었다면 로그인 화면의 재설정을 이용하세요. 이름·소속은 제출과 심사에 필요하고, 명부에 없는 심사위원은 전문 분야를 선택합니다. 계정 이메일 변경·삭제는 운영 담당자에게 문의해 주세요. 별도 CMT 계정이나 여러 학회 계정 병합은 필요하지 않습니다.</p></details>
           <details><summary>저자: 초안, 제출, 수정</summary><p>제목·초록·분야·저자·연락처를 입력하고 PDF를 올립니다. 초안 저장만으로 접수되지 않습니다. 제출 후 접수번호와 상태를 내 원고에서 확인하세요. 학술위원회가 수정을 요청하면 같은 원고에 수정한 새 PDF를 올려 재제출합니다. 신규 투고와 수정본 재제출이 완료되면 투고 계정의 인증된 이메일로 접수 확인을 보내고, 담당 AE와 알림 수신 심사위원장에게도 알립니다. 공동저자 이메일의 실제 수신 여부는 자동 검증되지 않습니다.</p></details>
