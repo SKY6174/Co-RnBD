@@ -15,6 +15,12 @@ const utcFullDateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'UTC',
 });
 
+const utcMonthDayFormatter = new Intl.DateTimeFormat('ko-KR', {
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
 const kstShortDateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   month: 'long',
@@ -103,9 +109,14 @@ export async function currentEdition(client) {
 
 export function editionDateRange(edition) {
   if (!edition.start_date || !edition.end_date) return '일정 확정 전';
-  const date = (value) => utcFullDateFormatter.format(new Date(`${value}T00:00:00Z`));
-  return edition.start_date === edition.end_date
-    ? date(edition.start_date) : `${date(edition.start_date)}–${date(edition.end_date)}`;
+  const start = new Date(`${edition.start_date}T00:00:00Z`);
+  const startLabel = utcFullDateFormatter.format(start);
+  if (edition.start_date === edition.end_date) return startLabel;
+
+  const end = new Date(`${edition.end_date}T00:00:00Z`);
+  const endFormatter = start.getUTCFullYear() === end.getUTCFullYear()
+    ? utcMonthDayFormatter : utcFullDateFormatter;
+  return `${startLabel}–${endFormatter.format(end)}`;
 }
 
 export function kstDate(value) {
