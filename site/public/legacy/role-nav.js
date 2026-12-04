@@ -9,6 +9,7 @@ const PAGES = {
   operations: ['./operations.html', '학회 운영 관리'],
   chair: ['./chair.html', '원고 심사 관리'],
   staff: ['./staff.html', '운영 현황'],
+  members: ['./staff.html#members', '회원 가입 현황'],
   registrationDesk: ['./registration-desk.html', '등록 확인'],
   checkinAdmin: ['./checkin-admin.html', '현장 QR'],
   checkinScan: ['./checkin-scan.html', 'QR 스캔'],
@@ -31,7 +32,10 @@ function hasStoredSession() {
 function groupsFor({ staffRole, superAdmin, associateEditor, sessionChair }) {
   const groups = [];
   if (staffRole === 'chair') {
-    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff', 'registrationDesk', 'checkinAdmin', 'checkinScan', 'documents', ...(superAdmin ? ['monitor'] : [])] });
+    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: [
+      'operations', 'chair', 'staff', ...(superAdmin ? ['members'] : []),
+      'registrationDesk', 'checkinAdmin', 'checkinScan', 'documents', ...(superAdmin ? ['monitor'] : []),
+    ] });
   }
   if (COMMITTEE_ROLES.includes(staffRole) || associateEditor || sessionChair) {
     const pages = [];
@@ -44,9 +48,12 @@ function groupsFor({ staffRole, superAdmin, associateEditor, sessionChair }) {
   return groups;
 }
 
-function samePage(href) {
-  const target = new URL(href, location.href);
-  return target.pathname === location.pathname && (!target.hash || target.hash === location.hash);
+function updateCurrentLink() {
+  const pathname = location.pathname.replace(/\.html$/, '');
+  const pageLinks = [...panel.querySelectorAll('a')].filter((link) => link.pathname.replace(/\.html$/, '') === pathname);
+  const currentLink = pageLinks.find((link) => link.hash === location.hash) || pageLinks.find((link) => !link.hash);
+  panel.querySelector('[aria-current="page"]')?.removeAttribute('aria-current');
+  currentLink?.setAttribute('aria-current', 'page');
 }
 
 function setOpen(open) {
@@ -78,7 +85,6 @@ function render(groups) {
       const link = document.createElement('a');
       link.href = href;
       link.textContent = text;
-      if (samePage(href)) link.setAttribute('aria-current', 'page');
       section.append(link);
     });
     sections.push(section);
@@ -86,6 +92,7 @@ function render(groups) {
   if (!sections.length) { hide(); return; }
   setOpen(false);
   panel.replaceChildren(...sections);
+  updateCurrentLink();
   nav.hidden = false;
 }
 
@@ -143,12 +150,7 @@ async function start() {
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') refresh(session?.user || null).catch(() => {});
     });
-    window.addEventListener('hashchange', () => {
-      panel.querySelectorAll('a').forEach((link) => {
-        if (samePage(link.getAttribute('href'))) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
-      });
-    });
+    window.addEventListener('hashchange', updateCurrentLink);
   } catch {
     hide();
   }
