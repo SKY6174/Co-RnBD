@@ -149,7 +149,7 @@ const LISTS = {
     ],
   },
   members: {
-    title: '회원 가입',
+    title: '회원 가입 현황',
     description: '사이트 회원의 가입 방식(이메일·네이버·Google)과 인증·로그인 여부를 확인합니다. 위원장과 사무국만 볼 수 있습니다.',
     rpc: 'staff_list_members',
     search: '이름, 소속, 이메일',
