@@ -155,8 +155,8 @@ def buildPdf(output, fontDir, background):
         raise ValueError(f"Left column overlaps footer: {y:.1f}")
 
     y = heading("투고 안내", "PAPER SUBMISSION", right, top)
-    y = paragraph("국문 또는 영문 PDF 원고를 접수합니다. 저자 중 1명 이상은 전문대학 소속이거나 "
-                  "해당 전문대학 공동과제 참여자여야 합니다.", right, y)
+    y = paragraph("모집공고에서 한글 양식을 받아 국문 또는 영문으로 작성하고, HWPX 또는 PDF(20 MB 이하)로 제출합니다. "
+                  "저자 중 1명 이상은 전문대학 소속이거나 해당 전문대학 공동과제 참여자여야 합니다.", right, y)
     y = heading("심사·발표", "REVIEW & PRESENTATION", right, y - 20)
     y = paragraph("원고마다 이해관계를 확인한 심사위원 2명이 검토합니다. 채택 원고는 구두 또는 "
                   "포스터로 발표하며, 발표자 1명 이상이 별도 등록하고 현장에서 발표해야 합니다.", right, y)

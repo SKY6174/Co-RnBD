@@ -31,7 +31,7 @@ const DECISION_LABELS = { accepted: '채택', revision: '수정 후 재제출', 
 // What the author should do after each decision; shown under the decision summary.
 const DECISION_NEXT = {
   accepted: () => `<ol class="decision-steps"><li>아래에서 <strong>최종본 PDF</strong>를 업로드하고 자료집 공개 여부를 저장하세요${settings?.final_deadline ? ` (마감 ${esc(formatKst(settings.final_deadline))})` : ''}.</li><li><a href="./registration.html">참가 신청</a>에서 참가 유형 <strong>‘논문·사례 발표자’</strong>로 발표자 등록을 하세요. 발표자 등록은 최종본 마감과 같은 날까지 가능합니다.</li></ol>`,
-  revision: () => `<p class="field-help">아래 원고 화면에서 <strong>수정한 새 PDF</strong>를 첨부하고 ‘저장하고 제출’을 누르세요${settings?.revision_deadline ? ` (마감 ${esc(formatKst(settings.revision_deadline))})` : ''}. 수정본은 다시 심사됩니다.</p>`,
+  revision: () => `<p class="field-help">아래 원고 화면에서 <strong>수정한 HWPX 또는 PDF</strong>를 첨부하고 ‘저장하고 제출’을 누르세요${settings?.revision_deadline ? ` (마감 ${esc(formatKst(settings.revision_deadline))})` : ''}. 수정본은 다시 심사됩니다.</p>`,
   rejected: () => '<p class="field-help">아쉽지만 이번 학술대회에는 채택되지 않았습니다. 일반 참가 신청은 계속 가능합니다.</p>',
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -105,7 +105,9 @@ function showAuthMode(mode) {
 }
 
 const ERROR_TEXT = [
-  ['A submission PDF is required', '원고 PDF를 첨부해야 제출할 수 있습니다. 작성한 내용은 초안으로 저장되었습니다.'],
+  ['A submission PDF is required', '원고 파일(HWPX 또는 PDF)을 첨부해야 제출할 수 있습니다.'],
+  ['Uploaded manuscript file not found', '저장소에서 원고 파일을 확인할 수 없습니다. 파일을 다시 선택해 주세요.'],
+  ['Invalid file format for manuscript stage', '이 제출 단계에서 허용되는 파일 형식을 확인해 주세요.'],
   ['Submissions are not open', '현재 원고 접수 기간이 아닙니다. 초안으로 저장해 두고 접수 일정을 확인해 주세요.'],
   ['revision resubmission deadline has passed', '수정본 재제출 기한이 지났습니다. 학술위원회에 문의해 주세요.'],
   ['Complete your name and affiliation', '원고 제출 전에 내 정보에서 이름·소속기관을 저장해 주세요.'],
@@ -125,7 +127,7 @@ const ERROR_TEXT = [
   ['Declined review assignments cannot be edited', '거절한 배정은 수정할 수 없습니다.'],
   ['Revoked assignments are read only', '해제된 배정은 수정할 수 없습니다.'],
   ['papers_keywords', '키워드는 쉼표로 구분해 최대 5개까지 입력할 수 있습니다.'],
-  ['The object exceeded the maximum allowed size', 'PDF는 20 MB 이하만 올릴 수 있습니다.'],
+  ['The object exceeded the maximum allowed size', '원고 파일은 20 MB 이하만 올릴 수 있습니다.'],
   ['row-level security', '권한이 없어 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.'],
   ['Failed to fetch', '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'],
 ];
@@ -313,7 +315,7 @@ function paperCard(paper, action, label) {
   const detail = paper.status === 'declined' ? '원고 열람 권한이 종료됐습니다.' : `${TRACKS[paper.track] || '분야 미지정'} · ${submitted}${sessionLabel}`;
   const review = action === 'review' ? reviewRows.find(r => r.paper_id === paper.id) : null;
   const step = ({draft:0,submitted:1,under_review:2,revision:3,accepted:3,rejected:3})[paper.status] ?? 0;
-  const next = review ? `내 심사 · ${REVIEW_STATES[review.review_state] || '확인 필요'}` : ({draft:submissionsOpen?'PDF와 저자 정보를 확인하고 제출해 주세요.':'초안을 보관하고 투고 접수 기간을 확인해 주세요.',submitted:'접수가 완료되었습니다. 심사 배정을 기다려 주세요.',under_review:'심사가 진행 중입니다. 판정이 공개되면 알려드립니다.',revision:revisionsOpen?'같은 원고에 새 PDF를 올려 수정본을 제출해 주세요.':'수정본 재제출 기한이 지났습니다. 위원장에게 문의해 주세요.',accepted:'채택되었습니다. 최종본 PDF 업로드와 발표자 등록(참가 신청)을 완료해 주세요.',rejected:'판정 결과와 심사의견을 확인해 주세요.',withdrawn:'투고를 철회했습니다.'})[paper.status] || '';
+  const next = review ? `내 심사 · ${REVIEW_STATES[review.review_state] || '확인 필요'}` : ({draft:submissionsOpen?'원고 파일과 저자 정보를 확인하고 제출해 주세요.':'초안을 보관하고 투고 접수 기간을 확인해 주세요.',submitted:'접수가 완료되었습니다. 심사 배정을 기다려 주세요.',under_review:'심사가 진행 중입니다. 판정이 공개되면 알려드립니다.',revision:revisionsOpen?'같은 원고에 수정한 파일을 올려 수정본을 제출해 주세요.':'수정본 재제출 기한이 지났습니다. 위원장에게 문의해 주세요.',accepted:'채택되었습니다. 최종본 PDF 업로드와 발표자 등록(참가 신청)을 완료해 주세요.',rejected:'판정 결과와 심사의견을 확인해 주세요.',withdrawn:'투고를 철회했습니다.'})[paper.status] || '';
   const journey = review ? `<span class="review-state-tag">${esc(REVIEW_STATES[review.review_state] || '')}</span>` : `<ol class="paper-steps" role="list" aria-label="원고 진행 단계">${['작성','접수','심사','판정'].map((text,index) => `<li class="${index < step ? 'done' : index === step ? 'current' : ''}"${index === step ? ' aria-current="step"' : ''}>${text}</li>`).join('')}</ol>`;
   return `<article class="paper-card"><div class="paper-card-top"><span class="status status-${esc(paper.status)}">${STATUSES[paper.status] || esc(paper.status)}</span><span class="paper-id">${esc(paper.id.slice(0, 8).toUpperCase())}</span></div><h3>${esc(paper.title)}</h3><p>${esc(detail)}</p>${journey}<p class="paper-next">${esc(next)}</p><button type="button" class="card-action" data-action="${action}" data-id="${esc(paper.id)}" aria-label="${esc(label + ' · ' + paper.title)}">${label} <span aria-hidden="true">↗</span></button></article>`;
 }
@@ -461,13 +463,39 @@ function readAuthors() {
   });
 }
 
-async function uploadFile(paperId, file, fileStage = 'submission') {
-  if (!file) return;
-  if (file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf') || file.size > 20 * 1024 * 1024) throw new Error('20 MB 이하 PDF 파일만 업로드할 수 있습니다.');
+async function preparePaperUpload(file, fileStage = 'submission') {
+  if (!file) return null;
+  const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase();
+  const acceptsHwpx = fileStage === 'submission';
+  const isHwpx = acceptsHwpx && extension === 'hwpx';
+  const isPdf = extension === 'pdf';
+  if (file.size > 20 * 1024 * 1024 || (!isPdf && !isHwpx)) {
+    throw new Error(`20 MB 이하 ${acceptsHwpx ? 'HWPX 또는 PDF' : 'PDF'} 파일을 선택해 주세요.`);
+  }
+  const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const decoder = new TextDecoder();
+  if (isPdf) {
+    if (!decoder.decode(header).includes('%PDF-')) throw new Error('PDF 형식을 확인할 수 없습니다. 파일을 다시 저장해 주세요.');
+    return { file, extension, contentType: 'application/pdf' };
+  }
+  const view = new DataView(header.buffer);
+  // HWPX begins with a ZIP header and a stored mimetype entry.
+  const dataOffset = header.length >= 30 ? 30 + view.getUint16(26, true) + view.getUint16(28, true) : 0;
+  if (!dataOffset || view.getUint32(0, true) !== 0x04034b50 || view.getUint16(8, true) !== 0
+    || decoder.decode(header.subarray(30, 30 + view.getUint16(26, true))) !== 'mimetype'
+    || decoder.decode(header.subarray(dataOffset, dataOffset + view.getUint32(18, true))) !== 'application/hwp+zip') {
+    throw new Error('HWPX 형식을 확인할 수 없습니다. 한글에서 HWPX로 다시 저장해 주세요.');
+  }
+  return { file, extension, contentType: 'application/hwp+zip' };
+}
+
+async function uploadFile(paperId, upload, fileStage = 'submission') {
+  if (!upload) return;
+  const { file, extension, contentType } = upload;
   const oldFiles = check(await client.from('paper_files').select('version').eq('paper_id', paperId).order('version', { ascending: false }).limit(1));
   const version = (oldFiles[0]?.version || 0) + 1;
-  const path = `${user.id}/${paperId}/${crypto.randomUUID()}.pdf`;
-  check(await client.storage.from('paper-pdfs').upload(path, file, { contentType: 'application/pdf', upsert: false }));
+  const path = `${user.id}/${paperId}/${crypto.randomUUID()}.${extension}`;
+  check(await client.storage.from('paper-pdfs').upload(path, file, { contentType, upsert: false }));
   try {
     check(await client.from('paper_files').insert({ paper_id: paperId, storage_path: path, original_name: file.name, version, file_stage: fileStage, uploaded_by: user.id }));
   } catch (error) {
@@ -520,7 +548,7 @@ async function openAuthor(paperId = '') {
         : paper.final_presentation
           ? ` · 확정 발표 형태 ${PRESENTATIONS[paper.final_presentation] || paper.final_presentation}`
           : '';
-      $('#paper-receipt').textContent = `접수번호 ${paper.id.slice(0, 8).toUpperCase()} · 최근 제출 ${submitted} · 현재 상태 ${STATUSES[paper.status] || paper.status}${assignedText}. 이 화면에서 접수 상태와 PDF 버전을 다시 확인할 수 있습니다.`;
+      $('#paper-receipt').textContent = `접수번호 ${paper.id.slice(0, 8).toUpperCase()} · 최근 제출 ${submitted} · 현재 상태 ${STATUSES[paper.status] || paper.status}${assignedText}. 이 화면에서 접수 상태와 파일 버전을 다시 확인할 수 있습니다.`;
       $('#paper-receipt').hidden = false;
     }
     $('#withdraw-panel').hidden = !['submitted', 'under_review', 'revision', 'accepted'].includes(paper.status);
@@ -569,7 +597,7 @@ function showFiles(files, container, elementId) {
   const list = document.createElement('div');
   list.id = elementId;
   list.className = 'file-list';
-  list.innerHTML = `<strong>업로드된 PDF</strong>${files.map((file) => `<button type="button" data-file="${esc(file.storage_path)}">${file.file_stage === 'final' ? '최종본' : '투고본'} v${file.version} · ${esc(file.original_name)}</button>`).join('')}`;
+  list.innerHTML = `<strong>업로드된 원고 파일</strong>${files.map((file) => `<button type="button" data-file="${esc(file.storage_path)}" data-filename="${esc(file.original_name)}">${file.file_stage === 'final' ? '최종본' : '투고본'} v${file.version} · ${esc(file.original_name)}</button>`).join('')}`;
   container.append(list);
 }
 
@@ -592,8 +620,9 @@ async function savePaper(event) {
     if (submit && !hasCompleteProfile()) throw new Error('원고 제출 전에 내 정보에서 이름·소속기관을 저장해 주세요. 초안은 먼저 저장할 수 있습니다.');
     if (submit && (!input.contact_name || !input.contact_email)) throw new Error('원고 제출에는 연락 담당자 이름과 이메일이 필요합니다.');
     const isRevision = myPapers.find((paper) => paper.id === paperId)?.status === 'revision';
-    if (submit && !$('#paper-file').files[0] && (isRevision || !currentSubmissionFiles)) {
-      throw new Error(isRevision ? '수정본 제출에는 수정한 새 PDF가 필요합니다. 원고 PDF를 선택해 주세요.' : '원고 PDF를 선택해 주세요. PDF 없이 보관하려면 ‘초안 저장’을 누르세요.');
+    const upload = await preparePaperUpload($('#paper-file').files[0]);
+    if (submit && !upload && (isRevision || !currentSubmissionFiles)) {
+      throw new Error(isRevision ? '수정한 HWPX 또는 PDF 파일을 선택해 주세요.' : '원고 파일(HWPX 또는 PDF)을 선택해 주세요. 파일 없이 보관하려면 ‘초안 저장’을 누르세요.');
     }
     let id = paperId;
     if (id) {
@@ -604,7 +633,7 @@ async function savePaper(event) {
     }
     // Keep existing authors if validation or insertion fails; RLS is enforced by the RPC.
     check(await client.rpc('replace_paper_authors', { p_paper_id: id, p_authors: authors }));
-    await uploadFile(id, $('#paper-file').files[0]);
+    await uploadFile(id, upload);
     if (submit) check(await client.from('papers').update({ status: 'submitted' }).eq('id', id));
     $('#paper-form').hidden = true;
     $('#author-review-feedback').hidden = true;
@@ -640,7 +669,7 @@ async function openReview(paperId) {
     $('#review-authors').hidden = true;
     document.getElementById('review-file-links')?.remove();
   } else {
-    // 심사 대상 원고의 저자 목록과 첨부 PDF 파일을 병렬(Promise.all)로 동시에 조회
+    // 심사 대상 원고의 저자 목록과 첨부 파일을 병렬(Promise.all)로 동시에 조회
     const [authorsResult, filesResult] = await Promise.all([
       client.from('paper_authors').select('full_name,affiliation').eq('paper_id', paperId).order('sort_order'),
       client.from('paper_files').select('*').eq('paper_id', paperId).order('version', { ascending: false }),
@@ -676,7 +705,7 @@ document.addEventListener('click', async (event) => {
       const blob = check(await client.storage.from('paper-pdfs').download(file.dataset.file));
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url; link.download = file.textContent.split(' · ').slice(1).join(' · ') || 'paper.pdf'; link.click();
+      link.href = url; link.download = file.dataset.filename; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     } catch (error) { message(friendly(error), true); }
   }
@@ -724,7 +753,9 @@ $('#final-form').addEventListener('submit', async (event) => {
     if (!finalUploadsOpen || myPapers.find((paper) => paper.id === paperId)?.status !== 'accepted') {
       throw new Error('채택 원고의 최종본 제출 기간을 확인해 주세요.');
     }
-    await uploadFile(paperId, $('#final-file').files[0], 'final');
+    const upload = await preparePaperUpload($('#final-file').files[0], 'final');
+    if (!upload) throw new Error('최종 PDF 파일을 선택해 주세요.');
+    await uploadFile(paperId, upload, 'final');
     await openAuthor(paperId);
     message('최종 PDF를 업로드했습니다. 원고 화면에서 버전을 확인할 수 있습니다.');
   } catch (error) { message(friendly(error, '최종본을 업로드하지 못했습니다.'), true); }
@@ -882,7 +913,7 @@ $('#review-form').addEventListener('submit', async (event) => {
 $('#decline-review').addEventListener('click', async () => {
   const reason = $('#review-decline-reason').value.trim();
   if (reason.length < 5) { message('배정 거절 사유를 5자 이상 적어 주세요.', true); return; }
-  if (!window.confirm('배정을 거절하면 이 원고와 PDF를 더 이상 열람할 수 없습니다. 계속할까요?')) return;
+  if (!window.confirm('배정을 거절하면 이 원고와 첨부 파일을 더 이상 열람할 수 없습니다. 계속할까요?')) return;
   try {
     check(await client.from('reviews').update({ review_state: 'declined', decline_reason: reason }).eq('id', $('#review-id').value).select('id').single());
     $('#review-form').hidden = true;
@@ -925,6 +956,7 @@ async function start() {
     $('#submission-cfp-link').href = is2026Edition ? './cfp.html' : './edition.html';
     $('#submission-cfp-link').textContent = is2026Edition ? '모집공고 보기' : '학회 안내 보기';
     $('#submission-template-link').hidden = !is2026Edition;
+    $('#submission-template-guide').hidden = !is2026Edition;
     let emailLinkMessage;
     let emailLinkError = false;
     if (emailLink) {
