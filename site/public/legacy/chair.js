@@ -139,7 +139,7 @@ function renderDecision(p) {
   $('#chair-decision-current').textContent=p.decision_published_at?`최근 공개 ${date(p.decision_published_at)} · ${memberName(p.decided_by)}`:'아직 공개한 판정이 없습니다.';
 }
 function renderFiles(p) {
-  $('#chair-files').innerHTML=[...p.paper_files].sort((a,b)=>b.version-a.version).map(f=>`<div class="chair-file"><div><strong>${f.file_stage==='final'?'최종본':'심사용 원고'} v${f.version}</strong><small>${esc(f.original_name)} · ${esc(date(f.created_at))}</small></div><button type="button" class="chair-open" data-file="${f.id}">PDF 열기 ↗</button></div>`).join('')||'<p>제출된 PDF가 없습니다.</p>';
+  $('#chair-files').innerHTML=[...p.paper_files].sort((a,b)=>b.version-a.version).map(f=>`<div class="chair-file"><div><strong>${f.file_stage==='final'?'최종본':'심사용 원고'} v${f.version}</strong><small>${esc(f.original_name)} · ${esc(date(f.created_at))}</small></div><button type="button" class="chair-open" data-file="${f.id}">${f.storage_path.endsWith('.hwpx') ? 'HWPX 내려받기' : 'PDF 열기 ↗'}</button></div>`).join('')||'<p>제출된 원고 파일이 없습니다.</p>';
   const final=latestFinal(p),check=finalCheck(p);
   $('#chair-final-status').textContent=p.status!=='accepted'?'채택 후 최종본을 확인할 수 있습니다.':!final?'아직 최종본이 제출되지 않았습니다.':finalConfirmed(p)?`최종본 v${final.version} 확인 완료 · ${memberName(check.checked_by)} · ${date(check.checked_at)}`:`최종본 v${final.version} 확인 대기${check?' · 이전 버전 확인 기록은 보존됩니다.':''}`;
   if(p.status==='accepted'){const c=Array.isArray(p.paper_publication_consents)?p.paper_publication_consents[0]:p.paper_publication_consents;$('#chair-final-status').textContent+=` · 자료집 공개: ${!c?'미선택(수록 제외)':c.consented?'동의 (공동저자 동의 확인)':'비동의'}${c?' · '+date(c.decided_at):''}`;}
@@ -217,7 +217,24 @@ $('#chair-priority-action').addEventListener('click',()=>{$('#chair-search').val
 document.querySelectorAll('#chair-refresh,#chair-detail-refresh').forEach(button=>button.addEventListener('click',()=>run(async()=>{await reloadDetail();notice('최신 원고와 심사 의견을 불러왔습니다.');})));
 $('#chair-stats').addEventListener('click',event=>{const el=event.target.closest('[data-filter]');if(el){$('#chair-status-filter').value=el.dataset.filter;renderList();}});
 $('#chair-rows').addEventListener('click',event=>{const el=event.target.closest('[data-open]');if(el)run(()=>openPaper(el.dataset.open));});
-$('#chair-files').addEventListener('click',event=>{const el=event.target.closest('[data-file]');if(!el)return;run(async()=>{const file=selected()?.paper_files.find(f=>f.id===el.dataset.file);if(!file)throw Error('파일을 찾을 수 없습니다.');const link=data(await client.storage.from('paper-pdfs').createSignedUrl(file.storage_path,60));window.open(link.signedUrl,'_blank','noopener,noreferrer');});});
+$('#chair-files').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-file]');
+  if (!button) return;
+  run(async () => {
+    const file = selected()?.paper_files.find((item) => item.id === button.dataset.file);
+    if (!file) throw Error('파일을 찾을 수 없습니다.');
+    const isHwpx = file.storage_path.endsWith('.hwpx');
+    const options = isHwpx ? { download: file.original_name } : undefined;
+    const link = data(await client.storage.from('paper-pdfs').createSignedUrl(file.storage_path, 60, options));
+    if (isHwpx) {
+      const download = document.createElement('a');
+      download.href = link.signedUrl;
+      download.click();
+    } else {
+      window.open(link.signedUrl, '_blank', 'noopener,noreferrer');
+    }
+  });
+});
 $('#chair-assignment-form').addEventListener('submit',event=>{event.preventDefault();run(async()=>{data(await client.rpc('chair_assign_reviewer',{p_paper_id:selectedId,p_reviewer_id:$('#chair-reviewer').value,p_replace_review_id:$('#chair-replace').value||null,p_reason:$('#chair-replace-reason').value.trim()}));await reloadDetail();notice('심사위원 배정과 원고 상태를 저장했습니다. 이메일 알림 처리 상태를 확인해 주세요.');});});
 $('#desk-decision').addEventListener('change',()=>{$('#chair-accepted-fields').hidden=$('#desk-decision').value!=='accepted';});
 $('#desk-session').addEventListener('change',()=>{const value=$('#desk-session').value;if(value)$('#desk-presentation').value=value.startsWith('oral')?'oral':'poster';});

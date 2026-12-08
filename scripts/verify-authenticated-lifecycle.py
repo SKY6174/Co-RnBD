@@ -45,7 +45,7 @@ def record(name, **details):
     print('PASS: ' + name, flush=True)
 
 
-def request(role, method, path, payload=None, raw=None, admin=False):
+def request(role, method, path, payload=None, raw=None, admin=False, content_type='application/pdf'):
     assert urlparse(API).hostname == '127.0.0.1' and path.startswith('/')
     key = STATUS['SERVICE_ROLE_KEY'] if admin else PUBLIC_KEY
     headers = {'apikey': key, 'Authorization': 'Bearer ' + (TOKENS.get(role) or key), 'Prefer': 'return=representation'}
@@ -54,7 +54,7 @@ def request(role, method, path, payload=None, raw=None, admin=False):
         body = json.dumps(payload).encode()
         headers['Content-Type'] = 'application/json'
     elif raw is not None:
-        headers['Content-Type'] = 'application/pdf'
+        headers['Content-Type'] = content_type
     try:
         with urllib.request.urlopen(urllib.request.Request(API + path, data=body, headers=headers, method=method), timeout=30) as response:
             body = response.read()
@@ -222,13 +222,29 @@ def business_flow(browser):
     author.locator('[data-author=full_name]').fill('로컬 검증 author')
     author.locator('[data-author=affiliation]').fill('합성 테스트 기관')
     author.locator('[data-author=email]').fill(ACTORS['author']['email'])
-    v1, v2, final = pdf('submission-v1'), pdf('submission-v2'), pdf('final-v3')
+    v1 = OUT / 'submission-v1.hwpx'
+    v1.write_bytes((ROOT / 'site/public/downloads/co-rnbd-2026-paper-template.hwpx').read_bytes())
+    v2, final = pdf('submission-v2'), pdf('final-v3')
+    author.locator('#paper-file').set_input_files({
+        'name': 'invalid.hwpx', 'mimeType': 'application/hwp+zip', 'buffer': b'Not a manuscript',
+    })
+    author.locator('[data-save=submitted]').click()
+    expect(author.locator('#message')).to_contain_text('HWPX 형식을 확인할 수 없습니다')
+    assert ok('author', 'GET', '/rest/v1/papers?select=id') == []
     author.locator('#paper-file').set_input_files(str(v1))
     author.locator('[data-save=draft]').click()
     expect(author.locator('#message')).to_contain_text('초안을 저장했습니다')
     PID = ok('author', 'GET', '/rest/v1/papers?select=id')[0]['id']
     row = paper()
     assert row['status'] == 'draft' and len(row['paper_authors']) == 1 and len(row['paper_files']) == 1
+    submission = row['paper_files'][0]
+    assert submission['storage_path'].endswith('.hwpx') and submission['original_name'] == v1.name
+    stored = '/storage/v1/object/authenticated/paper-pdfs/' + submission['storage_path']
+    assert request('author', 'GET', stored) == (200, v1.read_bytes())
+    assert sql(f"select metadata->>'mimetype' from storage.objects where bucket_id='paper-pdfs' and name='{submission['storage_path']}'").stdout.strip() == 'application/hwp+zip'
+    code, _ = request('author', 'POST', '/storage/v1/object/paper-pdfs/' + submission['storage_path'] + '.txt',
+                      raw=b'Unsupported MIME', content_type='text/plain')
+    assert code >= 400
     author_paper(author)
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
@@ -237,13 +253,19 @@ def business_flow(browser):
     denied('author', 'POST', '/rest/v1/rpc/chair_assign_reviewer',
            {'p_paper_id': PID, 'p_reviewer_id': ACTORS['reviewer-a']['id']})
     assert ok('outsider', 'GET', f'/rest/v1/papers?id=eq.{PID}') == []
-    denied('outsider', 'GET', '/storage/v1/object/authenticated/paper-pdfs/' + row['paper_files'][0]['storage_path'])
-    record('02-draft-authors-PDF-submit-and-ownership', file_sha256=hashlib.sha256(v1.read_bytes()).hexdigest())
+    denied('outsider', 'GET', stored)
+    denied('reviewer-a', 'GET', stored)
+    record('02-draft-authors-HWPX-submit-and-ownership', file_sha256=hashlib.sha256(v1.read_bytes()).hexdigest())
     chair_paper(chair)
     expect(chair.locator('#chair-decision-submit')).to_be_disabled()
     assign(chair, 'reviewer-a')
     assign(chair, 'reviewer-b')
     assert len([r for r in paper()['reviews'] if not r['revoked_at']]) == 2
+    assert request('reviewer-a', 'GET', stored) == (200, v1.read_bytes())
+    with chair.expect_download() as download:
+        chair.get_by_role('button', name='HWPX 내려받기').click()
+    assert download.value.suggested_filename == v1.name
+    assert Path(download.value.path()).read_bytes() == v1.read_bytes()
     stages(chair, reviews=True)
     review(a, draft=True)
     assert next(r for r in paper()['reviews'] if r['reviewer_id'] == ACTORS['reviewer-a']['id'])['review_state'] == 'draft'
@@ -255,11 +277,16 @@ def business_flow(browser):
     publish(chair, 'revision')
     assert paper()['status'] == 'revision'
     author_paper(author)
-    expect(author.locator('#message')).to_contain_text('수정본')
+    expect(author.locator('#paper-revision-note')).to_be_visible()
+    expect(author.locator('#paper-revision-note')).to_contain_text('HWPX 또는 PDF')
     author.locator('#paper-file').set_input_files(str(v2))
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
-    assert paper()['status'] == 'submitted' and len(paper()['paper_files']) == 2
+    revised = paper()
+    assert revised['status'] == 'submitted' and len(revised['paper_files']) == 2
+    revision = next(file for file in revised['paper_files'] if file['version'] == 2)
+    assert revision['storage_path'].endswith('.pdf')
+    assert request('author', 'GET', '/storage/v1/object/authenticated/paper-pdfs/' + revision['storage_path']) == (200, v2.read_bytes())
     chair_paper(chair)
     assign(chair, 'reviewer-a')
     assign(chair, 'reviewer-b')
@@ -273,6 +300,15 @@ def business_flow(browser):
     denied('author', 'POST', f'/storage/v1/object/paper-pdfs/{ACTORS["author"]["id"]}/{PID}/closed-final.pdf', raw=final.read_bytes())
     stages(chair, reviews=True, final=True)
     author_paper(author)
+    final_hwpx_path = f"{ACTORS['author']['id']}/{PID}/final.hwpx"
+    code, _ = request('author', 'POST', '/storage/v1/object/paper-pdfs/' + final_hwpx_path,
+                      raw=v1.read_bytes(), content_type='application/hwp+zip')
+    assert 200 <= code < 300
+    code, error = request('author', 'POST', '/rest/v1/paper_files', {
+        'paper_id': PID, 'storage_path': final_hwpx_path, 'original_name': 'final.hwpx',
+        'version': 3, 'file_stage': 'final', 'uploaded_by': ACTORS['author']['id'],
+    })
+    assert code >= 400 and 'Invalid file format for manuscript stage' in error
     author.locator('#final-file').set_input_files(str(final))
     author.locator('#final-submit').click()
     expect(author.locator('#message')).to_contain_text('최종 PDF를 업로드했습니다')
