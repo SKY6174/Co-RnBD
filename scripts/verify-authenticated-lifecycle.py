@@ -277,7 +277,8 @@ def business_flow(browser):
     publish(chair, 'revision')
     assert paper()['status'] == 'revision'
     author_paper(author)
-    expect(author.locator('#message')).to_contain_text('수정본')
+    expect(author.locator('#paper-revision-note')).to_be_visible()
+    expect(author.locator('#paper-revision-note')).to_contain_text('HWPX 또는 PDF')
     author.locator('#paper-file').set_input_files(str(v2))
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
