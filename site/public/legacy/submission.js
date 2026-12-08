@@ -495,7 +495,9 @@ async function uploadFile(paperId, upload, fileStage = 'submission') {
   const oldFiles = check(await client.from('paper_files').select('version').eq('paper_id', paperId).order('version', { ascending: false }).limit(1));
   const version = (oldFiles[0]?.version || 0) + 1;
   const path = `${user.id}/${paperId}/${crypto.randomUUID()}.${extension}`;
-  check(await client.storage.from('paper-pdfs').upload(path, file, { contentType, upsert: false }));
+  // Storage uses the multipart part's MIME type when the SDK sends a Blob.
+  const body = file.slice(0, file.size, contentType);
+  check(await client.storage.from('paper-pdfs').upload(path, body, { contentType, upsert: false }));
   try {
     check(await client.from('paper_files').insert({ paper_id: paperId, storage_path: path, original_name: file.name, version, file_stage: fileStage, uploaded_by: user.id }));
   } catch (error) {
