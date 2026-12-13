@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOLERANCE_SECONDS = 5 * 60;
 export const MAX_BODY_BYTES = 64 * 1024;
 export const FEEDBACK_TYPES = ['email.delivered', 'email.delivery_delayed', 'email.bounced', 'email.complained', 'email.suppressed'] as const;
@@ -8,6 +9,7 @@ type FeedbackType = typeof FEEDBACK_TYPES[number];
 
 export type FeedbackEvent = {
   type: FeedbackType; emailId: string; notificationId?: string;
+  recipient?: string;
   bounceType?: string; bounceSubType?: string; occurredAt?: string;
 };
 
@@ -35,7 +37,7 @@ function shortText(value: unknown): string | undefined {
   return typeof value === 'string' && value.length <= 60 && !/[\u0000-\u001f]/.test(value) ? value : undefined;
 }
 
-/** Keep only what the database needs; addresses, subject and body never leave this function. */
+/** Forward only the recipient whose delivery outcome this event reports. */
 export function parseFeedback(value: unknown): FeedbackEvent | 'unsupported' | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const e = value as Record<string, unknown>;
@@ -47,8 +49,12 @@ export function parseFeedback(value: unknown): FeedbackEvent | 'unsupported' | n
   const notificationId = typeof tags.notification_id === 'string' && UUID.test(tags.notification_id) ? tags.notification_id : undefined;
   const bounce = data.bounce && typeof data.bounce === 'object' ? data.bounce as Record<string, unknown> : {};
   const occurredAt = typeof e.created_at === 'string' && Number.isFinite(Date.parse(e.created_at)) ? e.created_at : undefined;
+  const recipient = Array.isArray(data.to) && data.to.length === 1 && typeof data.to[0] === 'string'
+    ? data.to[0].trim().toLowerCase()
+    : '';
   return {
     type: e.type as FeedbackType, emailId: data.email_id, notificationId,
+    recipient: recipient.length <= 254 && EMAIL.test(recipient) ? recipient : undefined,
     bounceType: shortText(bounce.type), bounceSubType: shortText(bounce.subType), occurredAt,
   };
 }
