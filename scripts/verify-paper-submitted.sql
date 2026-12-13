@@ -55,12 +55,12 @@ begin
   select id into main_paper from public.papers where track='master_eng' and status='accepted' and id<>fixture;
   assert main_paper is not null,'Completed browser fixture required';
   select count(*) into resubmissions from app_private.review_email_outbox where paper_id=main_paper and kind='paper_resubmitted';
-  update public.papers set status='revision',decision_note='Synthetic revision request' where id=main_paper;
+  update public.papers set status='revision',decision_note='Synthetic revision request',final_presentation=null,assigned_session=null where id=main_paper;
   perform set_config('request.jwt.claim.sub',author_id::text,true);
   update public.papers set abstract=abstract||' revision draft' where id=main_paper;
   assert (select count(*) from app_private.review_email_outbox where paper_id=main_paper and kind='paper_resubmitted')=resubmissions,'Revision draft generated mail';
   file_path:=author_id::text||'/'||main_paper::text||'/submission/'||fixture::text||'.pdf';
-  insert into storage.objects(bucket_id,name,owner_id,metadata) values('paper-pdfs',file_path,author_id::text,'{"mimetype":"application/pdf","size":100}');
+  insert into storage.objects(bucket_id,name,owner_id,created_at,metadata) values('paper-pdfs',file_path,author_id::text,clock_timestamp(),'{"mimetype":"application/pdf","size":100}');
   insert into public.paper_files(paper_id,storage_path,original_name,version,uploaded_by,file_stage)
     select main_paper,file_path,'revision.pdf',coalesce(max(version),0)+1,author_id,'submission' from public.paper_files where paper_id=main_paper;
   update public.papers set status='submitted' where id=main_paper;

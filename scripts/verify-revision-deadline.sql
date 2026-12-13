@@ -59,6 +59,11 @@ begin
   perform set_config('request.jwt.claim.sub', chair::text, true);
   update public.conference_settings set revision_deadline = now() + interval '1 day' where edition_year = 2026;
   perform set_config('request.jwt.claim.sub', author::text, true);
+  path := author::text || '/' || paper::text || '/submission/revision-2.pdf';
+  insert into storage.objects (bucket_id, name, owner_id, created_at, metadata)
+    values ('paper-pdfs', path, author::text, clock_timestamp(), '{"mimetype":"application/pdf","size":100}');
+  insert into public.paper_files (paper_id, storage_path, original_name, version, uploaded_by, file_stage)
+    values (paper, path, 'revision-2.pdf', 2, author, 'submission');
   update public.papers set status = 'submitted' where id = paper;
   assert (select status from public.papers where id = paper) = 'submitted';
   raise notice 'PASS: author resubmits before the revision deadline even though new submissions are closed';
@@ -68,6 +73,11 @@ begin
   update public.papers set status = 'revision', decision_note = '로컬 검증 2차 수정 요청', decision_exception_reason = '로컬 검증 예외 판정' where id = paper;
   update public.conference_settings set revision_deadline = null where edition_year = 2026;
   perform set_config('request.jwt.claim.sub', author::text, true);
+  path := author::text || '/' || paper::text || '/submission/revision-3.pdf';
+  insert into storage.objects (bucket_id, name, owner_id, created_at, metadata)
+    values ('paper-pdfs', path, author::text, clock_timestamp(), '{"mimetype":"application/pdf","size":100}');
+  insert into public.paper_files (paper_id, storage_path, original_name, version, uploaded_by, file_stage)
+    values (paper, path, 'revision-3.pdf', 3, author, 'submission');
   update public.papers set status = 'submitted' where id = paper;
   assert (select status from public.papers where id = paper) = 'submitted';
   raise notice 'PASS: no revision deadline keeps the previous unlimited behaviour';
