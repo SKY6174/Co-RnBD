@@ -10,7 +10,7 @@ const PAPER_STATES = { submitted: '접수', under_review: '심사 중', revision
 const STAGES = { waiting: '심사 전', reviewing: '심사 중', deciding: '판정 대기', decided: '심사 후', withdrawn: '철회' };
 const TRACKS = { master_eng: '전문기술석사 (공학)', master_sci: '전문기술석사 (자연과학)', industry_joint: '산학공동기술개발과제', convergence_etc: '기타 산학융합과제' };
 const LEGACY_TRACKS = { applied: 'master_eng', industry: 'industry_joint', convergence: 'convergence_etc', education: 'convergence_etc' };
-const COMMITTEE = { reviewer: '심사위원', associate_editor: '분야위원장' };
+const COMMITTEE = { reviewer: '심사위원', associate_editor: '분야 담당 학술위원' };
 const ORG_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
 const PROVIDERS = { email: '이메일', naver: '네이버', google: 'Google' };
 const MEMBER_ROLES = ['chair', 'secretariat'];
@@ -92,7 +92,7 @@ const LISTS = {
     },
   },
   submissions: {
-    title: '논문 제출 현황',
+    title: '접수·판정 통계',
     description: '현재 제출본의 심사 진행과 판정, 희망·확정 발표 유형을 확인합니다.',
     rpc: 'staff_list_submissions',
     search: '접수번호, 원고 제목, 제출자, 저자',
@@ -134,8 +134,8 @@ const LISTS = {
     },
   },
   reviewers: {
-    title: '심사위원',
-    description: '분야별 심사위원·분야위원장과 심사 건수를 확인합니다.',
+    title: '심사위원 활동',
+    description: '분야별 심사위원과 분야 담당 학술위원의 배정·제출·거절 건수를 확인합니다.',
     rpc: 'staff_list_reviewers',
     search: '이름, 소속, 이메일, 분야',
     columns: [
@@ -148,7 +148,7 @@ const LISTS = {
     ],
   },
   session_chairs: {
-    title: '좌장',
+    title: '좌장 현황',
     description: '발표 세션별 좌장과 보고서 제출 여부를 확인합니다.',
     rpc: 'staff_list_session_chairs',
     search: '세션명, 좌장 이름, 소속, 이메일',
@@ -191,7 +191,7 @@ const LISTS = {
     },
   },
   committee: {
-    title: '위원회',
+    title: '위원회 현황',
     description: '위원장·위원·사무국의 계정 연결과 열람 권한 상태를 확인합니다.',
     rpc: 'staff_list_committee',
     search: '이름, 소속, 이메일',
@@ -315,6 +315,17 @@ async function load(list, refresh = false) {
     if (link.dataset.list === list) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   });
+  const academic = list === 'submissions' || list === 'reviewers';
+  $('#staff-academic-nav').hidden = !academic;
+  const academicLink = $('#staff-academic-link');
+  if (academic) academicLink.setAttribute('aria-current', 'location');
+  else academicLink.removeAttribute('aria-current');
+  const reviewLink = $('#staff-review-workspace');
+  reviewLink.hidden = !academic || !reviewManagement;
+  if (academic && reviewManagement) {
+    reviewLink.href = `./chair.html#${list}`;
+    reviewLink.textContent = list === 'reviewers' ? '심사위원 풀' : '접수 원고';
+  }
   $('#staff-list-title').textContent = spec.title;
   $('#staff-list-description').textContent = spec.description;
   $('#staff-search').placeholder = spec.search;
@@ -350,6 +361,7 @@ async function load(list, refresh = false) {
 }
 
 let memberAccess = false;
+let reviewManagement = false;
 function openSelectedList() {
   const list = location.hash.slice(1);
   if (list === 'members' && !memberAccess) return load(current && current !== 'members' ? current : 'registrations');
@@ -437,7 +449,11 @@ async function start() {
     });
 
     edition = await currentEdition(client);
-    const access = requireData(await client.rpc('staff_my_access', { p_year: edition.year }))?.[0];
+    const [staff, desk] = await Promise.all([
+      client.rpc('staff_my_access', { p_year: edition.year }),
+      client.rpc('review_desk_role'),
+    ]);
+    const access = requireData(staff)?.[0];
     if (!access) {
       message.textContent = '현재 회차의 명단 열람 권한이 없습니다. 위원회 위원은 마이페이지의 위원회 업무에서 집계를 확인할 수 있습니다.';
       return;
@@ -446,6 +462,9 @@ async function start() {
     $('#staff-access').textContent = ROLES[access.staff_role] || access.staff_role;
     $('#staff-access-period').textContent = access.expires_at ? `열람 기한 · ${dateTime(access.expires_at)} KST` : '현재 회차 열람 권한';
     $('#staff-access-card').hidden = false;
+    reviewManagement = ['chair', 'co_chair', 'program_chair'].includes(desk.data);
+    $('#staff-academic-link').hidden = reviewManagement;
+    $('#staff-review-link').hidden = !reviewManagement;
     memberAccess = MEMBER_ROLES.includes(access.staff_role);
     $('#staff-members-link').hidden = !memberAccess;
     $('#staff-checkin-link').hidden = !memberAccess;

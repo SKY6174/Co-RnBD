@@ -18,7 +18,7 @@
         <div id="chair-stats" class="chair-stats"></div>
       </section>
       <section id="chair-list-panel" class="chair-card" role="tabpanel" aria-labelledby="chair-list-tab" tabindex="0" hidden>
-        <header class="chair-view-heading"><h2 id="chair-list-title">접수 원고</h2><button id="chair-refresh" class="operations-button secondary" type="button">새로고침</button></header>
+        <header class="chair-view-heading"><h2 id="chair-list-title">접수 원고</h2><div class="operations-actions"><a class="operations-button secondary" href="./staff.html#submissions" data-chair-staff-list hidden>접수·판정 통계</a><button id="chair-refresh" class="operations-button secondary" type="button">새로고침</button></div></header>
         <div class="chair-filter-heading"><span>원고를 빠르게 찾아보세요</span><button id="chair-reset-filters" class="chair-reset" type="button">필터 초기화</button></div><div class="chair-filters"><label>원고 검색<input id="chair-search" type="search" aria-controls="chair-table" placeholder="접수번호, 제목, 저자, 소속" /></label><label>진행 상태<select id="chair-status-filter"><option value="all">전체 접수</option><option value="unassigned">배정 필요</option><option value="reviewing">심사 중</option><option value="ready">판정 대기</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option><option value="final_pending">최종본 확인 대기</option></select></label><label>모집 분야<select id="chair-track-filter"><option value="all">전체 분야</option></select></label></div>
         <p id="chair-count" class="operations-meta" aria-live="polite"></p>
         <div id="chair-empty" class="chair-empty" hidden>접수된 원고가 없습니다. 저자가 제출을 완료하면 여기에 표시됩니다.</div>
@@ -28,7 +28,7 @@
         <header class="chair-view-heading"><h2>분야별 심사위원 풀·판정 담당 구성</h2></header>
         <div class="chair-section-head chair-committee-toolbar">
           <p class="operations-meta">가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</p>
-          <button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button>
+          <div class="operations-actions"><a class="operations-button secondary" href="./staff.html#reviewers" data-chair-staff-list hidden>심사위원 활동</a><button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button></div>
         </div>
         <div class="chair-data-scroll" tabindex="0" role="region" aria-labelledby="committee-table-caption">
           <table id="committee-table" class="chair-data-table chair-roster-table">

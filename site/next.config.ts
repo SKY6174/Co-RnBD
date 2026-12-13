@@ -15,6 +15,7 @@ const LEGACY_SLUGS = [
   "session-chair",
   "monitor",
   "staff",
+  "site-map",
   "privacy",
   "terms",
   "cmt-reference",

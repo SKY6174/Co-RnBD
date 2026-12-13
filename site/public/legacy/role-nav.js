@@ -9,17 +9,19 @@ const PAGES = {
   operations: ['./operations.html', '학회 운영 관리'],
   chair: ['./chair.html', '원고 심사 관리'],
   staff: ['./staff.html', '운영 현황'],
-  members: ['./staff.html#members', '회원 가입 현황'],
-  registrationDesk: ['./registration-desk.html', '등록 확인'],
-  checkinAdmin: ['./checkin-admin.html', '현장 QR'],
-  checkinScan: ['./checkin-scan.html', 'QR 스캔'],
-  documents: ['./document-admin.html', '증빙 발급 관리'],
-  monitor: ['./monitor.html', '현황 모니터링'],
   committee: ['./mypage.html#committee-workspace', '위원회 업무'],
   sessionChair: ['./session-chair.html', '좌장 업무'],
+  siteMap: ['./site-map.html', '사이트맵'],
 };
 
-const COMMITTEE_ROLES = ['co_chair', 'organizing_chair', 'organizing_member', 'program_chair', 'program_member'];
+const COMMITTEE_ROLES = {
+  co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원',
+  program_chair: '학술위원장', program_member: '학술위원',
+};
+const sitemap = document.getElementById('work-sitemap');
+const sitemapLinks = document.getElementById('work-sitemap-links');
+const sitemapStatus = document.getElementById('work-sitemap-status');
+const sitemapLogin = document.getElementById('work-sitemap-login');
 
 function hasStoredSession() {
   try {
@@ -29,23 +31,96 @@ function hasStoredSession() {
   }
 }
 
-function groupsFor({ staffRole, superAdmin, associateEditor, sessionChair }) {
+function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
   const groups = [];
   if (staffRole === 'chair') {
-    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: [
-      'operations', 'chair', 'staff', ...(superAdmin ? ['members'] : []),
-      'registrationDesk', 'checkinAdmin', 'checkinScan', 'documents', ...(superAdmin ? ['monitor'] : []),
-    ] });
-  }
-  if (COMMITTEE_ROLES.includes(staffRole) || associateEditor || sessionChair) {
+    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff'] });
+  } else if (staffRole === 'secretariat') {
+    groups.push({ label: '사무국', pages: ['staff', ...(deskRole ? ['chair'] : [])] });
+  } else if (staffRole || deskRole) {
     const pages = [];
-    if (COMMITTEE_ROLES.includes(staffRole)) pages.push('committee', 'staff');
-    if (associateEditor && staffRole !== 'chair') pages.push('chair');
-    if (sessionChair) pages.push('sessionChair');
-    groups.push({ label: '조직위원', pages });
+    if (Object.hasOwn(COMMITTEE_ROLES, staffRole)) pages.push('committee');
+    if (deskRole) pages.push('chair');
+    if (staffRole) pages.push('staff');
+    groups.push({ label: COMMITTEE_ROLES[staffRole] || '분야 담당 학술위원', pages });
   }
-  if (staffRole === 'secretariat') groups.push({ label: '사무국', pages: ['staff', 'registrationDesk', 'checkinAdmin', 'checkinScan'] });
+  if (sessionChair) groups.push({ label: '세션 운영', pages: ['sessionChair'] });
   return groups;
+}
+
+function subpagesFor({ staffRole, superAdmin, deskRole }) {
+  const hasPool = ['chair', 'co_chair', 'program_chair'].includes(deskRole);
+  const handlesRegistrations = ['chair', 'secretariat'].includes(staffRole);
+  const academicLists = [
+    ['./staff.html#submissions', '접수·판정 통계'],
+    ['./staff.html#reviewers', '심사위원 활동'],
+  ];
+  return {
+    operations: [
+      ['./operations.html#paper-management', '접수·심사 단계 설정'],
+      ['./operations.html#registration-management', '참가 신청 설정'],
+      ['./document-admin.html', '증빙 발급 관리'],
+      ['./operations.html#program-management', '프로그램·좌장 설정'],
+      ['./operations.html#announcement-management', '공지 메일'],
+      ['./operations.html#staff-management', '위원회·권한 설정'],
+      ['./operations.html#edition-management', '연도·아카이브'],
+    ],
+    chair: [
+      ['./chair.html#overview', '심사 현황'],
+      ['./chair.html#submissions', '접수 원고'],
+      ...(hasPool ? [['./chair.html#reviewers', '심사위원 풀']] : []),
+      ['./chair.html#presentations', '발표 편성'],
+      ...(hasPool && staffRole ? academicLists : []),
+    ],
+    staff: [
+      ['./staff.html#registrations', '등록 현황'],
+      ...(!hasPool ? academicLists : []),
+      ['./staff.html#session_chairs', '좌장 현황'],
+      ['./staff.html#committee', '위원회 현황'],
+      ...(handlesRegistrations ? [
+        ['./staff.html#members', '회원 가입 현황'],
+        ['./registration-desk.html', '등록 확인'],
+        ['./checkin-admin.html', '현장 QR 관리'],
+        ['./checkin-scan.html', 'QR 스캔'],
+      ] : []),
+      ...(superAdmin ? [['./monitor.html', '참가·투고 종합 모니터링']] : []),
+    ],
+  };
+}
+
+function pageLink([href, text]) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.textContent = text;
+  return link;
+}
+
+function renderSitemap(groups, roles) {
+  if (!sitemap) return;
+  const subpages = roles ? subpagesFor(roles) : {};
+  sitemapLinks.replaceChildren(...groups.flatMap(({ pages }) => pages.map((key) => {
+    const card = document.createElement('div');
+    card.className = 'operations-card site-map-card';
+    const heading = document.createElement('h3');
+    heading.append(pageLink(PAGES[key]));
+    card.append(heading);
+    if (subpages[key]?.length) {
+      const list = document.createElement('ul');
+      subpages[key].forEach((page) => {
+        const item = document.createElement('li');
+        item.append(pageLink(page));
+        list.append(item);
+      });
+      card.append(list);
+    }
+    return card;
+  })));
+  sitemap.hidden = !groups.length;
+  sitemapStatus.hidden = Boolean(groups.length);
+  sitemapStatus.textContent = roles
+    ? '현재 계정에서 열 수 있는 운영진 업무 메뉴가 없습니다.'
+    : '운영진 계정으로 로그인하면 담당 업무와 하위 메뉴가 표시됩니다.';
+  sitemapLogin.hidden = Boolean(roles);
 }
 
 function updateCurrentLink() {
@@ -68,28 +143,19 @@ function hide() {
 }
 
 function render(groups) {
-  const seen = new Set();
-  const sections = [];
-  groups.forEach((group) => {
-    const links = group.pages.filter((key) => !seen.has(PAGES[key][0]));
-    if (!links.length) return;
+  if (!groups.length) { hide(); return; }
+  const sections = [...groups, { pages: ['siteMap'] }].map((group) => {
     const section = document.createElement('div');
     section.className = 'work-menu-group';
-    const label = document.createElement('p');
-    label.className = 'work-menu-label';
-    label.textContent = group.label;
-    section.append(label);
-    links.forEach((key) => {
-      const [href, text] = PAGES[key];
-      seen.add(href);
-      const link = document.createElement('a');
-      link.href = href;
-      link.textContent = text;
-      section.append(link);
-    });
-    sections.push(section);
+    if (group.label) {
+      const label = document.createElement('p');
+      label.className = 'work-menu-label';
+      label.textContent = group.label;
+      section.append(label);
+    }
+    section.append(...group.pages.map((key) => pageLink(PAGES[key])));
+    return section;
   });
-  if (!sections.length) { hide(); return; }
   setOpen(false);
   panel.replaceChildren(...sections);
   updateCurrentLink();
@@ -112,17 +178,17 @@ function bindMenu() {
 async function loadRoles(client, user) {
   const { currentEdition } = await import('./conference-client.js');
   const edition = await currentEdition(client);
-  const [access, ownRole, committee, chairs] = await Promise.all([
+  const [access, ownRole, desk, chairs] = await Promise.all([
     client.rpc('staff_my_access', { p_year: edition.year }),
     client.from('staff_roles').select('role,is_super_admin').eq('user_id', user.id).maybeSingle(),
-    client.from('review_committee').select('committee_role,active,edition_year').eq('user_id', user.id),
+    client.rpc('review_desk_role'),
     client.from('session_chairs').select('session_id').eq('user_id', user.id).limit(1),
   ]);
   const staffRole = access.data?.[0]?.staff_role || null;
   return {
     staffRole,
     superAdmin: staffRole === 'chair' && ownRole.data?.role === 'chair' && Boolean(ownRole.data?.is_super_admin),
-    associateEditor: (committee.data || []).some((row) => row.active && row.committee_role === 'associate_editor' && row.edition_year === edition.year),
+    deskRole: desk.data,
     sessionChair: Boolean(chairs.data?.length),
   };
 }
@@ -141,14 +207,21 @@ async function start() {
       if ((user?.id || null) === shownUserId) return;
       const ticket = ++generation;
       shownUserId = user?.id || null;
-      if (!user) { hide(); return; }
+      hide();
+      renderSitemap([], null);
+      if (!user) return;
       const roles = await loadRoles(client, user);
-      if (ticket === generation) render(groupsFor(roles));
+      if (ticket !== generation) return;
+      const groups = groupsFor(roles);
+      render(groups);
+      renderSitemap(groups, roles);
     };
     const { data } = await client.auth.getUser();
     await refresh(data?.user || null);
     client.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') refresh(session?.user || null).catch(() => {});
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        setTimeout(() => refresh(session?.user || null).catch(() => {}), 0);
+      }
     });
     window.addEventListener('hashchange', updateCurrentLink);
   } catch {

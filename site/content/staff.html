@@ -10,7 +10,7 @@
     <div class="staff-access-card" id="staff-access-card" hidden>
       <strong id="staff-access"></strong>
       <span id="staff-access-period"></span>
-      <a href="./monitor.html" id="staff-admin-monitor" hidden>슈퍼 관리자 모니터 ↗</a>
+      <a href="./monitor.html" id="staff-admin-monitor" hidden>참가·투고 종합 모니터링</a>
     </div>
   </header>
   <p id="staff-message" class="operations-note" role="status">권한을 확인하는 중입니다.</p>
@@ -18,18 +18,23 @@
   <div id="staff-workspace" hidden>
     <nav class="staff-menu" aria-label="운영 현황 메뉴">
       <a href="#registrations" data-list="registrations">등록 현황</a>
-      <a href="#submissions" data-list="submissions">논문 제출 현황</a>
-      <a href="#reviewers" data-list="reviewers">심사위원</a>
-      <a href="#session_chairs" data-list="session_chairs">좌장</a>
-      <a href="#committee" data-list="committee">위원회</a>
+      <a href="#submissions" id="staff-academic-link" hidden>학술 현황</a>
+      <a href="./chair.html" id="staff-review-link" hidden>원고 심사 관리 <span aria-hidden="true">↗</span></a>
+      <a href="#session_chairs" data-list="session_chairs">좌장 현황</a>
+      <a href="#committee" data-list="committee">위원회 현황</a>
       <a href="#members" data-list="members" id="staff-members-link" hidden>회원 가입 현황</a>
-      <a href="./registration-desk.html" id="staff-desk-link" hidden>등록 확인 ↗</a>
-      <a href="./checkin-admin.html" id="staff-checkin-link" hidden>현장 QR ↗</a>
+      <a href="./registration-desk.html" id="staff-desk-link" hidden>등록 확인 <span aria-hidden="true">↗</span></a>
+      <a href="./checkin-admin.html" id="staff-checkin-link" hidden>현장 QR 관리 <span aria-hidden="true">↗</span></a>
+    </nav>
+    <nav id="staff-academic-nav" class="staff-menu staff-academic-menu" aria-label="학술 현황 하위 메뉴" hidden>
+      <a href="#submissions" data-list="submissions">접수·판정 통계</a>
+      <a href="#reviewers" data-list="reviewers">심사위원 활동</a>
     </nav>
     <section class="staff-dashboard" aria-labelledby="staff-list-title">
       <div class="staff-section-head">
         <div><h2 id="staff-list-title"></h2><p id="staff-list-description"></p></div>
         <div class="staff-toolbar">
+          <a id="staff-review-workspace" class="operations-button secondary" href="./chair.html" hidden>원고 심사 관리</a>
           <span id="staff-updated"></span>
           <button id="staff-refresh" type="button" class="operations-button secondary">새로고침</button>
         </div>

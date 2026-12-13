@@ -99,11 +99,17 @@ on conflict (user_id) do update set role = excluded.role;
 
 ## 공동위원장 현황 모니터링
 
-`staff_roles.is_super_admin`은 위원장 역할에 추가되는 운영 권한 표식입니다. 송경영의 확인된 `kysong@uc.ac.kr` 및 `song.kyoung.young@gmail.com` 계정에만 마이그레이션 `20260927151538_super_admin_monitor.sql`이 이를 부여합니다. 셀프 승격은 불가능합니다. 두 계정은 투고·심사 화면에서 로그인한 뒤 **현황 모니터링** 메뉴로 `monitor.html`에 이동할 수 있습니다.
+`staff_roles.is_super_admin`은 위원장 역할에 추가되는 운영 권한 표식입니다. 송경영의 확인된 `kysong@uc.ac.kr` 및 `song.kyoung.young@gmail.com` 계정에만 마이그레이션 `20260927151538_super_admin_monitor.sql`이 이를 부여합니다. 셀프 승격은 불가능합니다. 두 계정은 투고·심사 화면에서 로그인한 뒤 **운영 현황 → 참가·투고 종합 모니터링**으로 `monitor.html`에 이동할 수 있습니다.
 
 현재 회차의 일반 참가신청과 논문을 상태별로 집계하고, 목록을 검색·필터링·새로고침할 수 있습니다. 초안과 취소 신청은 별도 집계합니다. 단계·참가 설정은 학회 운영 관리에서, 원고 배정·판정은 전용 원고 심사 관리 화면에서 진행합니다. 이 모니터링 화면은 원고 PDF를 노출하거나 개인정보를 다운로드하지 않습니다.
 
 관련 설계: [`docs/02-design/features/paper-submission-system.design.md`](../docs/02-design/features/paper-submission-system.design.md). [Google OAuth](https://supabase.com/docs/guides/auth/social-login/auth-google), [사용자 지정 OAuth](https://supabase.com/docs/guides/auth/custom-oauth-providers), [Naver API](https://developers.naver.com/docs/login/api/api.md).
+
+## 업무 메뉴와 사이트맵
+
+업무 메뉴 마지막의 `사이트맵`은 학회 안내·참여 페이지와 로그인한 운영진에게 허용된 업무 및 하위 메뉴를 보여 줍니다. 운영 현황은 등록 현황, 좌장 현황, 위원회 현황과 역할별 회원 가입 현황을 제공합니다. 등록 확인과 현장 QR 관리는 운영 현황에서, 증빙 발급은 학회 운영 관리의 참가 신청 설정에서 엽니다.
+
+심사위원 배정 권한이 있는 운영진은 운영 현황에서 원고 심사 관리로 이동하고, `접수 원고 → 접수·판정 통계` 및 `심사위원 풀 → 심사위원 활동`에서 기존 조회 목록을 엽니다. 학술 업무를 조회하는 운영진은 운영 현황의 `학술 현황`에서 두 목록을 선택합니다. 기존 `/staff.html#submissions`와 `/staff.html#reviewers`는 동일 권한과 열람 기록을 사용합니다.
 
 ## 원고 심사 관리
 

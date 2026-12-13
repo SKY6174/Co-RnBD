@@ -19,6 +19,7 @@ export const PAGE_IDS = [
   "session-chair",
   "monitor",
   "staff",
+  "site-map",
   "privacy",
   "terms",
   "cmt-reference",
@@ -108,6 +109,7 @@ const PAGE_METADATA: Record<PageId, Metadata> = {
     title: "운영 현황 | TVET Co-R&BD Conference",
     robots: { index: false, follow: false },
   },
+  "site-map": { title: "사이트맵 | TVET Co-R&BD Conference", robots: { index: false, follow: false } },
   privacy: {
     title: "개인정보처리방침 | TVET Co-R&BD Conference 2026",
     description: "TVET Co-R&BD Conference 2026 투고·심사 서비스의 개인정보처리방침",
