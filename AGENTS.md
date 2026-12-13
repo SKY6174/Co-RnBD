@@ -99,7 +99,11 @@ project again when the verified target matches.
   contains work that needs to stay in place. Use `~/.codex/worktrees` for new worktrees and attach
   the checkout to the chat. Keep `node_modules`, build caches, local test data, and temporary
   captures outside Dropbox. Reuse a verified dependency installation when the lockfile is unchanged.
-- After merge and deployment verification, leave the clean worktree available for the next task.
+- After merge and deployment verification, run `sh scripts/sync-worktree.sh` in the existing
+  Codex-managed worktree. It checks out the verified `origin/main` commit in the same directory
+  and preserves the previous branch and local build outputs. Reuse a local build only when its
+  code, dependencies, and build-time settings match. Reuse the active production deployment
+  when the complete change range qualifies for the existing Ignored Build Step.
   Before any authorized cleanup, use `git worktree list --porcelain` and inspect HEAD, tracked,
   untracked, and ignored files. Preserve unmerged changes and artifacts. Remove an eligible
   registered checkout with `git worktree remove` without force.

@@ -23,6 +23,8 @@ function loadPolicy() {
       !Array.isArray(value.documentationPrefixes) ||
       !value.documentationFiles.every(p => validPath(p) && p.endsWith('.md')) ||
       !value.documentationPrefixes.every(p => typeof p === 'string' && p.endsWith('/') && validPath(p.slice(0, -1))) ||
+      ('localWorkflowFiles' in value && (!Array.isArray(value.localWorkflowFiles) ||
+        !value.localWorkflowFiles.every(p => validPath(p) && p.startsWith('scripts/') && p.endsWith('.sh')))) ||
       (value.vercelBranches && (!Array.isArray(value.vercelBranches) || !value.vercelBranches.every(p => typeof p === 'string' && p)))) {
     throw new Error('Invalid build scope policy');
   }
@@ -55,12 +57,14 @@ function compare(base, head) {
   const paths = git('diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', base, head, '--').split('\0').filter(Boolean);
   // A same-SHA redeploy may be applying new environment settings.
   if (paths.length === 0) return { app: true, reason: 'empty comparison; rebuild allowed', paths, base, head };
-  let docsOnly = paths.every(isDocumentation);
-  if (docsOnly) {
+  let lightweight = paths.every(path => isDocumentation(path) || policy.localWorkflowFiles?.includes(path));
+  if (lightweight) {
     const before = treeModes(base), after = treeModes(head);
-    docsOnly = paths.every(path => [before.get(path), after.get(path)].every(fileMode => !fileMode || fileMode === '100644'));
+    lightweight = paths.every(path => [before.get(path), after.get(path)].every(fileMode => !fileMode || fileMode === '100644'));
   }
-  return { app: !docsOnly, reason: docsOnly ? 'allowlisted documentation only' : 'application or unclassified inputs changed', paths, base, head };
+  const reason = !lightweight ? 'application or unclassified inputs changed'
+    : paths.every(isDocumentation) ? 'allowlisted documentation only' : 'allowlisted local workflow and documentation only';
+  return { app: !lightweight, reason, paths, base, head };
 }
 function githubRange() {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
@@ -101,7 +105,7 @@ const groups = { backend: !result.paths, database: !result.paths, ...Object.from
 ])) };
 if (!result.app) for (const name of Object.keys(groups)) groups[name] = false;
 if (mode === 'github') {
-  // A docs-only run still validates its changed text and reports a real gate result.
+  // Lightweight changes still validate their changed text and report a real gate result.
   if (!result.app && result.base) git('diff', '--check', result.base, result.head, '--');
   const output = Object.entries({ app: result.app, ...groups }).map(([key, value]) => `${key}=${value}\n`).join('');
   appendFileSync(process.env.GITHUB_OUTPUT, output);

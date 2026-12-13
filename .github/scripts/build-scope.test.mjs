@@ -46,11 +46,20 @@ for (const path of ['AGENTS.md', 'README.md', 'docs/02-design/features/guide.md'
 }
 for (const path of ['src/instructions.md', 'public/helper/README.md', 'docs/manuals/release.md', 'docs/operations/data.json',
   'docs/unknown.md', 'unknown.md', 'vercel.json', 'package-lock.json', '.env.example', '.github/workflows/ci.yml',
-  '.agents/skills/example/scripts/tool.mjs', 'src/한글\tname\n.js']) {
+  '.agents/skills/example/scripts/tool.mjs', 'scripts/other-tool.sh', 'src/한글\tname\n.js']) {
   test(`runtime or unclassified input builds: ${JSON.stringify(path)}`, () => fixture(({ put, commit, run }) => {
     put(path); assert.equal(run(commit()).status, 1);
   }));
 }
+test('the worktree helper can skip app builds unless it is changed with app inputs', () => fixture(({ put, commit, run }) => {
+  put('scripts/sync-worktree.sh', '#!/bin/sh\n');
+  put('README.md', 'workspace instructions\n');
+  const head = commit();
+  assert.equal(run(head).status, 0);
+  assert.match(run(head, {}, 'github').output, /^app=false\n/);
+  put('site/content/chair.html', '<main>Updated</main>\n');
+  assert.equal(run(commit()).status, 1);
+}));
 test('all commits since the previous successful deployment are included', () => fixture(({ put, commit, run }) => {
   put('src/app.js', 'changed\n'); commit(); put('README.md', 'last commit is docs\n');
   assert.equal(run(commit()).status, 1);

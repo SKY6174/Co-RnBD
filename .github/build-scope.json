@@ -8,6 +8,9 @@
     "CHANGELOG.md",
     ".agents/AGENTS.md"
   ],
+  "localWorkflowFiles": [
+    "scripts/sync-worktree.sh"
+  ],
   "documentationPrefixes": [
     "docs/01-plan/",
     "docs/02-design/",
