@@ -24,6 +24,16 @@ npm run dev
 
 `http://localhost:3000/`에서 첫 화면을, `/cfp.html`에서 모집공고 전문을 볼 수 있습니다. TypeScript 검사는 `npm run typecheck`, 배포 빌드는 `npm run build`입니다. 로컬 Supabase 연결은 루트 `.env.example`을 참고해 `site/.env.local`에 공개 가능 설정만 입력합니다.
 
+### 작업 브랜치와 워크트리
+
+순차 작업은 Dropbox 밖의 같은 Codex 워크트리에서 진행합니다. 브랜치를 바꾸면 작업 폴더와 검증된 의존성 설치를 재사용할 수 있습니다. 여러 작업을 동시에 진행해야 하거나 기존 체크아웃의 변경을 보존해야 할 때만 `~/.codex/worktrees`에 워크트리를 추가합니다.
+
+1. 재사용할 워크트리에서 `git status --short --branch --untracked-files=all`을 확인합니다. 현재 브랜치가 병합됐거나 변경 사항이 보존됐는지, 해당 워크트리를 다른 작업이 사용 중인지 함께 확인합니다.
+2. `git fetch origin main`으로 최신 기준을 확인하고 같은 폴더에서 `git switch -c codex/<topic> origin/main`으로 새 작업을 시작합니다. 진행 중인 PR과 같은 범위의 보완은 그 브랜치에 이어서 작업합니다.
+3. 검증 후 작업 브랜치를 푸시하고 PR을 병합합니다. 운영 반영을 확인한 후 워크트리를 다음 작업에 재사용합니다. 잠금 파일과 설치가 일치하면 `node_modules`를 재사용하고, 스크린샷과 로컬 검증 자료는 작업용 임시 경로에 둡니다.
+
+기존 Dropbox 폴더를 정리할 때는 `git worktree list --porcelain`으로 등록 여부를 확인합니다. 브랜치의 병합 상태와 커밋되지 않은 파일, Git에서 제외된 결과물도 점검합니다. 정리하기로 한 등록 워크트리는 `git worktree remove`로 제거합니다. 동기화된 폴더의 로컬 사용량은 Finder에 표시되는 클라우드 보관 상태에 따라 다를 수 있습니다.
+
 ## 서비스 연결
 
 | 서비스 | 연결 대상 | 현재 역할 |

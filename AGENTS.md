@@ -91,9 +91,18 @@ project again when the verified target matches.
 
 - The primary checkout may be dirty or behind `origin/main`. Do not run `git switch main`,
   `git pull`, `git reset`, `git clean`, or checkout commands over unrelated work to begin a task.
-- For isolated code work, run `git fetch origin`, then create a separate worktree based on
-  `origin/main`. Use a task branch such as `codex/<topic>` in Codex-managed worktrees. Check for
-  remote changes again before pushing.
+- For sequential work, reuse one available, clean Codex-managed worktree outside Dropbox. Verify
+  that no other task uses it and that the prior branch is merged or its work is otherwise saved.
+  Fetch `origin` there and start a `codex/<topic>` branch from `origin/main` in the same directory.
+  Keep related follow-ups on the same branch and PR while that PR is open.
+- Create an additional worktree only when work must proceed in parallel or the existing checkout
+  contains work that needs to stay in place. Use `~/.codex/worktrees` for new worktrees and attach
+  the checkout to the chat. Keep `node_modules`, build caches, local test data, and temporary
+  captures outside Dropbox. Reuse a verified dependency installation when the lockfile is unchanged.
+- After merge and deployment verification, leave the clean worktree available for the next task.
+  Before any authorized cleanup, use `git worktree list --porcelain` and inspect HEAD, tracked,
+  untracked, and ignored files. Preserve unmerged changes and artifacts. Remove an eligible
+  registered checkout with `git worktree remove` without force.
 - Keep commits focused and exclude `.env` files, credentials, generated temporary files, unrelated
   assets, and other people's edits. Review `git status`, `git diff --check`, and the staged diff
   before committing.
