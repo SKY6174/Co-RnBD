@@ -46,6 +46,10 @@ begin
     insert into public.paper_files (paper_id, storage_path, original_name, version, uploaded_by, file_stage) values (p, path, 'fixture.pdf', 1, auth.uid(), 'submission');
     update public.papers set status = 'submitted' where id = p;
     perform set_config('request.jwt.claim.sub', chair::text, true);
+    insert into public.review_committee (edition_year, track, committee_role, display_name, email)
+    select fixture.edition_year, fixture.track, 'reviewer', split_part(u.email, '@', 1), lower(u.email)
+    from public.papers fixture cross join auth.users u where fixture.id = p and u.id in (r1, r2)
+    on conflict (edition_year, track, email, committee_role) do nothing;
     perform public.chair_assign_reviewer(p, r1, null, '');
     perform public.chair_assign_reviewer(p, r2, null, '');
     update public.papers set status = case when i = 3 then 'rejected' else 'accepted' end,

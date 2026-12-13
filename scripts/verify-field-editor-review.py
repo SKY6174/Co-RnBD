@@ -86,17 +86,18 @@ def open_desk(page, pid):
     expect(page.locator('#chair-workspace')).to_be_visible()
     page.locator(f'[data-open="{pid}"]').click()
     expect(page.locator('#chair-detail')).to_be_visible()
+    expect(page.locator('#chair-decision-section h3')).to_have_text('학술위원장 판정·저자 통보')
     expect(page.locator('#chair-message')).to_contain_text('최신')
 
 
-def assign(pid):
-    page = PAGES['chief']
+def assign(pid, assigning_role='chief'):
+    page = PAGES[assigning_role]
     open_desk(page, pid)
-    for role in ['reviewer1', 'reviewer2']:
+    for count, role in enumerate(['reviewer1', 'reviewer2'], start=1):
         page.locator('#chair-reviewer').select_option(ACTORS[role]['id'])
         page.locator('#chair-assignment-form button[type=submit]').click()
+        expect(page.locator('#chair-review-progress')).to_contain_text(f'배정 {count}/2명')
         expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
-        expect(page.locator('#chair-assignment-form button[type=submit]')).to_be_enabled()
 
 
 def review(role, pid, recommendation):
@@ -189,12 +190,14 @@ def flow(browser):
         page.locator('[name=expertise-track][value=master_eng]').check()
         page.locator('#profile-form button[type=submit]').click()
         expect(page.locator('#message')).to_contain_text('내 정보를 저장했습니다')
-    record('real-email-password-login-five-local-accounts')
+    record('real-email-password-login-seven-local-accounts')
     settings = ok('chief', 'PATCH', '/rest/v1/conference_settings?edition_year=eq.2026', {'submissions_open': True, 'reviews_open': True})
     assert settings
     # Build the same dual-role arrangement requested for production, using local emails only.
     for role, editor_track in [('reviewer1', 'master_eng'), ('reviewer2', 'industry_joint')]:
         for track in ['master_eng', 'industry_joint']:
+            if (role, track) == ('reviewer2', 'industry_joint'):
+                continue  # The roster entry was created before this account existed.
             ok('chief', 'POST', '/rest/v1/review_committee', {'edition_year': 2026, 'track': track, 'committee_role': 'reviewer', 'display_name': '테스트위원 ' + role, 'email': ACTORS[role]['email']})
         ok('chief', 'POST', '/rest/v1/review_committee', {'edition_year': 2026, 'track': editor_track, 'committee_role': 'associate_editor', 'display_name': '테스트AE ' + role, 'email': ACTORS[role]['email']})
     chief = PAGES['chief']
@@ -219,7 +222,38 @@ def flow(browser):
     denied('reviewer1', 'PATCH', f'/rest/v1/papers?id=eq.{pid}', {'title': 'FORGED TITLE'})
     denied('reviewer1', 'PATCH', '/rest/v1/conference_settings?edition_year=eq.2026', {'reviews_open': False})
     denied('reviewer1', 'POST', '/rest/v1/rpc/chair_assign_reviewer', {'p_paper_id': pid, 'p_reviewer_id': ACTORS['outsider']['id']})
-    assign(pid)
+    # A registered reviewer for another field stays ineligible, including when this pool is empty.
+    rows = ok('chief', 'GET', '/rest/v1/review_committee?track=eq.master_eng&committee_role=eq.reviewer')
+    for row in rows:
+        ok('cochair', 'PATCH', '/rest/v1/review_committee?id=eq.' + row['id'], {'active': False})
+    fresh(PAGES['cochair'])
+    expect(PAGES['cochair'].locator('#submission-chair-links')).to_be_visible()
+    open_desk(PAGES['cochair'], pid)
+    expect(PAGES['cochair'].locator('#chair-assignment-submit')).to_be_disabled()
+    expect(PAGES['cochair'].locator('#chair-roster-link')).to_be_visible()
+    PAGES['cochair'].locator('#chair-roster-link').click()
+    expect(PAGES['cochair'].locator('#committee-panel summary')).to_be_focused()
+    params = {'p_paper_id': pid, 'p_reviewer_id': ACTORS['reviewer1']['id']}
+    denied('cochair', 'POST', '/rest/v1/rpc/chair_assign_reviewer', params)
+    denied('programchair', 'POST', '/rest/v1/rpc/chair_assign_reviewer', {**params, 'p_reviewer_id': ACTORS['outsider']['id']})
+    denied('cochair', 'POST', '/rest/v1/review_committee', {
+        'edition_year': 2026, 'track': 'master_eng', 'committee_role': 'associate_editor',
+        'display_name': 'Unauthorized decision grant', 'email': ACTORS['outsider']['email']})
+    for row in rows:
+        ok('programchair', 'PATCH', '/rest/v1/review_committee?id=eq.' + row['id'], {'active': True})
+    assign(pid, 'cochair')
+    current = paper(pid)
+    denied('programchair', 'POST', '/rest/v1/rpc/chair_assign_reviewer', {
+        **params, 'p_reviewer_id': ACTORS['outsider']['id'],
+        'p_replace_review_id': current['reviews'][0]['id'], 'p_reason': '교체 후보는 다른 분야만 등록했습니다.'})
+    assert paper(pid)['reviews'] == current['reviews']
+    denied('cochair', 'PATCH', f'/rest/v1/papers?id=eq.{pid}', {'title': 'FORGED TITLE'})
+    open_desk(PAGES['cochair'], pid)
+    expect(PAGES['cochair'].locator('#chair-decision-form')).to_be_hidden()
+    for width in [1440, 390]:
+        PAGES['cochair'].set_viewport_size({'width': width, 'height': 1000})
+        assert PAGES['cochair'].evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Review assignment overflow'
+    record('verified-committee-roles-empty-pool-field-gate-and-atomic-replacement-denial')
     # Reviewer access must not turn a different-field AE desk into an editorial desk.
     assert ok('reviewer2', 'GET', f'/rest/v1/papers?id=eq.{pid}')
     fresh(PAGES['reviewer2'], '/chair.html')
@@ -238,7 +272,9 @@ def flow(browser):
     denied('reviewer2', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
     denied('reviewer1', 'POST', '/rest/v1/rpc/chair_publish_decision', stale)
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
-    publish('reviewer1', pid, 'revision')
+    denied('cochair', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
+    publish('programchair', pid, 'revision')
+    assert {r['kind'] for r in ok('cochair', 'POST', '/rest/v1/rpc/review_email_status', {'p_id': pid})} == {'reviewer_assignment'}
     feedback = ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid})
     assert len(feedback) == 2 and all(set(r) == {'recommendation', 'comments'} for r in feedback)
     assert ok('outsider', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
@@ -255,7 +291,7 @@ def flow(browser):
     expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
     record('revision-notification-anonymous-feedback-stale-snapshot-resubmit')
-    assign(pid)
+    assign(pid, 'programchair')
     review('reviewer1', pid, 'accept')
     review('reviewer2', pid, 'accept')
     publish('reviewer1', pid, 'accepted')
@@ -267,8 +303,11 @@ def flow(browser):
         assert editor.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Editor overflow'
         editor.screenshot(path=str(OUT / f'editor-accepted-{width}.png'), full_page=True)
     record('new-manuscript-two-new-reviews-AE-accept-and-history')
+    late_entry = '/rest/v1/review_committee?email=eq.reviewer2@example.test&track=eq.industry_joint&committee_role=eq.reviewer'
+    assert ok('chief', 'GET', late_entry)[0]['user_id'] is None
     rejected = submit('industry_joint')
     assign(rejected)
+    assert ok('chief', 'GET', late_entry)[0]['user_id'] == ACTORS['reviewer2']['id']
     review('reviewer1', rejected, 'reject')
     review('reviewer2', rejected, 'reject')
     publish('reviewer2', rejected, 'rejected')
@@ -339,12 +378,22 @@ server = None
 try:
     count = subprocess.run(['docker', 'exec', 'supabase_db_' + META['project'], 'psql', '-U', 'postgres', '-Atc', 'select count(*) from auth.users'], capture_output=True, text=True, check=True)
     assert count.stdout.strip() == '0', 'Use an empty disposable test environment'
-    for role in ['chief', 'author', 'reviewer1', 'reviewer2', 'outsider']:
+    pending_roster = '''
+        insert into public.review_committee (edition_year, track, committee_role, display_name, email)
+        values (2026, 'industry_joint', 'reviewer', '가입 대기 심사위원', 'reviewer2@example.test');
+    '''
+    subprocess.run(['docker', 'exec', '-i', 'supabase_db_' + META['project'], 'psql', '-U', 'postgres',
+                    '-v', 'ON_ERROR_STOP=1', '-q'], input=pending_roster, text=True, check=True)
+    for role in ['chief', 'cochair', 'programchair', 'author', 'reviewer1', 'reviewer2', 'outsider']:
         email = role + '@example.test'
         code, user = request(None, 'POST', '/auth/v1/admin/users', {'email': email, 'password': PASSWORD, 'email_confirm': True}, admin=True)
         assert code in (200, 201), (role, code)
         ACTORS[role] = {'id': user['id'], 'email': email}
-    sql = "insert into public.staff_roles(user_id,role) values ('" + ACTORS['chief']['id'] + "','chair')"
+    chief_id = ACTORS['chief']['id']
+    sql = f"insert into public.staff_roles(user_id, role) values ('{chief_id}', 'chair');"
+    for role, appointment in [('cochair', 'co_chair'), ('programchair', 'program_chair')]:
+        sql += ("insert into app_private.conference_staff (user_id, edition_year, staff_role, granted_by, expires_at) "
+                f"values ('{ACTORS[role]['id']}', 2026, '{appointment}', '{chief_id}', now() + interval '1 day');")
     subprocess.run(['docker', 'exec', '-i', 'supabase_db_' + META['project'], 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], input=sql, text=True, check=True)
     doc = pymupdf.open()
     doc.new_page().insert_text((60, 70), 'SYNTHETIC EDITORIAL TEST ONLY. No participant data.')

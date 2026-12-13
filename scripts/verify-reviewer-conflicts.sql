@@ -26,6 +26,9 @@ begin
   update public.profiles set full_name = '합성 ' || split_part(email, '@', 1), affiliation = '로컬 검증 기관'
     where user_id in (chair, author, coauthor, contact, clean1, clean2, decliner);
   insert into public.staff_roles (user_id, role) values (chair, 'chair');
+  insert into public.review_committee (edition_year, track, committee_role, display_name, email)
+    select 2026, 'master_eng', 'reviewer', split_part(email, '@', 1), lower(email)
+    from auth.users where id in (author, coauthor, contact, clean1, clean2, decliner);
   update public.conference_settings set submissions_open = true, submission_deadline = null where edition_year = 2026;
 
   perform set_config('request.jwt.claim.sub', author::text, true);
@@ -48,7 +51,7 @@ begin
     ok := false;
     begin
       perform public.chair_assign_reviewer(paper, review, null, '');
-    exception when others then ok := sqlerrm in ('Reviewer is an author of this paper', 'Reviewer is the contact person of this paper');
+    exception when others then ok := sqlerrm = 'Reviewer has a conflict for this paper';
       if not ok then raise exception 'Unexpected error for %: %', review, sqlerrm; end if;
     end;
     assert ok, 'Conflicted reviewer was assigned';
@@ -67,7 +70,7 @@ begin
   ok := false;
   begin
     perform public.chair_assign_reviewer(paper, decliner, null, '');
-  exception when others then ok := sqlerrm = 'Reviewer declared a conflict for this paper';
+  exception when others then ok := sqlerrm = 'Reviewer has a conflict for this paper';
     if not ok then raise exception 'Unexpected error for decliner: %', sqlerrm; end if;
   end;
   assert ok, 'Reviewer who declared a conflict was reassigned';
@@ -79,7 +82,7 @@ begin
   ok := false;
   begin
     perform public.chair_assign_reviewer(paper, decliner, null, '');
-  exception when others then ok := sqlerrm = 'Reviewer declared a conflict for this paper';
+  exception when others then ok := sqlerrm = 'Reviewer has a conflict for this paper';
     if not ok then raise exception 'Unexpected error on new version: %', sqlerrm; end if;
   end;
   assert ok, 'Declared conflict must carry over to a later manuscript version';

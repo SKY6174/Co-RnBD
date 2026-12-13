@@ -266,10 +266,11 @@ async function refreshWorkspace(generation) {
     $('#workspace').hidden = true;
     return;
   }
-  const [profileResult, roleResult, committeeResult] = await Promise.all([
+  const [profileResult, roleResult, committeeResult, deskResult] = await Promise.all([
     client.from('profiles').select('*').eq('user_id', user.id).single(),
     client.from('staff_roles').select('role,is_super_admin').eq('user_id', user.id).maybeSingle(),
     client.from('review_committee').select('committee_role,active,edition_year').eq('user_id', user.id),
+    client.rpc('review_desk_role'),
   ]);
   if (generation !== workspaceGeneration) return;
   profile = check(profileResult);
@@ -291,7 +292,7 @@ async function refreshWorkspace(generation) {
   const committeeRows = check(committeeResult);
   // Reviewers on this year's active roster need no separate expertise selection (same rule as the DB).
   onReviewRoster = committeeRows.some((c) => c.active && c.edition_year === edition.year);
-  $('#submission-chair-links').hidden = !isChair && !committeeRows.some(c=>c.active&&c.committee_role==='associate_editor'&&c.edition_year===edition.year);
+  $('#submission-chair-links').hidden = !isChair && !deskResult.data;
   if (Object.hasOwn(RETURN_DESTINATIONS, returnTo) && !isRecovery) {
     try { sessionStorage.removeItem('co_rnbd_return_to'); } catch {}
     location.replace(RETURN_DESTINATIONS[returnTo]);

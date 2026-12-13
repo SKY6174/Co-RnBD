@@ -256,6 +256,11 @@ def business_flow(browser):
     denied('outsider', 'GET', stored)
     denied('reviewer-a', 'GET', stored)
     record('02-draft-authors-HWPX-submit-and-ownership', file_sha256=hashlib.sha256(v1.read_bytes()).hexdigest())
+    for role in ['reviewer-a', 'reviewer-b']:
+        ok('chair', 'POST', '/rest/v1/review_committee', {
+            'edition_year': row['edition_year'], 'track': row['track'], 'committee_role': 'reviewer',
+            'display_name': '로컬 검증 ' + role, 'email': ACTORS[role]['email'],
+        })
     chair_paper(chair)
     expect(chair.locator('#chair-decision-submit')).to_be_disabled()
     assign(chair, 'reviewer-a')

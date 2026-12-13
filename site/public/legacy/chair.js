@@ -14,16 +14,19 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dat
 const date = (value) => value ? dateFormatter.format(new Date(value))+' KST' : '—';
 const sameTime = (a,b) => Boolean(a && b) && new Date(a).getTime()===new Date(b).getTime();
 let client, user, edition, selectedId, selectedPaper, pendingDecision;
-let isChief=false, committee=[];
-let papers=[], members=[], membersById=new Map(), busy=false;
+let deskRole, isChief=false, canAssign=false, committee=[];
+const DESK_ROLES = {chair:'심사 관리 위원장',co_chair:'공동위원장',program_chair:'학술위원장',associate_editor:'분야 담당 학술위원'};
+let papers=[], membersById=new Map(), busy=false;
 let detailRequest=0;
 let priorityFilter='all', countTimer;
 const selected = () => selectedPaper;
-const OVERVIEW_COLUMNS = 'id,owner_id,title,track,status,submitted_at,contact_name,final_presentation,assigned_session,paper_authors(full_name,affiliation,email,sort_order),reviews(reviewer_id,review_state,revoked_at,manuscript_submitted_at),paper_files(id,version,file_stage),paper_final_checks(file_id)';
+const OVERVIEW_COLUMNS = 'id,owner_id,title,track,status,submitted_at,contact_name,contact_email,final_presentation,assigned_session,paper_authors(full_name,affiliation,email,sort_order),reviews(reviewer_id,review_state,revoked_at,manuscript_submitted_at),paper_files(id,version,file_stage),paper_final_checks(file_id)';
 const editorTracks = () => new Set(committee.filter(c=>c.active && c.committee_role==='associate_editor' && c.email===user.email?.toLowerCase()).map(c=>c.track));
 // General RLS also grants author/reviewer reads; the editorial desk has its own scope.
-const editorialPaper = p => isChief || (editorTracks().has(p.track) && p.owner_id!==user.id
-  && !(p.paper_authors||[]).some(a=>a.email?.trim().toLowerCase()===user.email?.toLowerCase())
+const mayDecide = p => Boolean(p) && (isChief || deskRole==='program_chair' || editorTracks().has(p.track));
+const ownAddress = value => Boolean(value) && value.trim().toLowerCase()===user.email?.toLowerCase();
+const editorialPaper = p => isChief || ((canAssign || editorTracks().has(p.track)) && p.owner_id!==user.id
+  && !ownAddress(p.contact_email) && !(p.paper_authors||[]).some(a=>ownAddress(a.email))
   && !(p.reviews||[]).some(r=>r.reviewer_id===user.id && r.review_state==='declined'));
 const currentReviews = (p) => (p.reviews||[]).filter(r=>sameTime(r.manuscript_submitted_at,p.submitted_at));
 const activeReviews = (p) => currentReviews(p).filter(r=>!r.revoked_at && r.review_state!=='declined');
@@ -38,7 +41,7 @@ function notice(text,error=false) { const el=$('#chair-message');el.textContent=
 function friendly(error) {
   const text=error?.message||'처리하지 못했습니다. 다시 시도해 주세요.';
   if (/Exactly two active reviewers/.test(text)) return '현재 제출본에 심사위원 2명을 배정해야 판정할 수 있습니다. 거절·철회된 배정은 제외됩니다.';
-  const messages=[[/Active field reviewer membership required/,'해당 분야 명부의 활성 심사위원만 배정할 수 있습니다. 분야별 위원 구성을 확인해 주세요.'],[/Editors require two completed reviews/,'AE는 현재 제출본의 심사 2건이 모두 완료된 뒤 판정할 수 있습니다.'],[/Editors may change decision fields only/,'AE는 담당 분야 원고의 판정만 변경할 수 있습니다.'],[/duplicate key|reviews_manuscript_reviewer_key/,'이미 이 제출본에 배정된 심사위원입니다.'],[/Reviewer is an author/,'저자·공동저자는 심사위원으로 배정할 수 없습니다.'],[/At most two/,'유효 심사위원은 최대 2명입니다. 기존 배정을 교체해 주세요.'],[/Incomplete reviews/,'미완료 심사에 대한 예외 판정 사유를 5자 이상 입력해 주세요.'],[/Reviews changed|Review snapshot required/,'심사 내용이 변경됐거나 화면이 오래되었습니다. 새로고침 후 최신 심사 의견을 확인해 주세요.'],[/Paper changed|Assignment changed/,'다른 작업으로 원고가 변경됐습니다. 새로고침 후 다시 확인해 주세요.'],[/latest final PDF/,'더 최신인 최종본이 있습니다. 새로고침 후 확인해 주세요.'],[/Chair permission|required.*permission|row-level security/,'이 작업에 필요한 위원장 권한을 확인해 주세요.'],[/Remove the paper from its session/,'프로그램에 편성된 원고입니다. 운영 관리에서 편성을 해제한 뒤 판정·발표 형태를 변경해 주세요.']];
+  const messages=[[/Active field reviewer membership required/,'해당 분야 명부의 활성 심사위원만 배정할 수 있습니다. 분야별 위원 구성을 확인해 주세요.'],[/Editors require two completed reviews/,'학술위원회는 현재 제출본의 심사 2건이 모두 완료된 뒤 판정할 수 있습니다.'],[/Editors may change decision fields only/,'분야 담당 학술위원은 담당 분야 원고의 판정만 변경할 수 있습니다.'],[/duplicate key|reviews_manuscript_reviewer_key/,'이미 이 제출본에 배정된 심사위원입니다.'],[/Reviewer (is an author|has a conflict|is the contact person|declared a conflict)/,'제출자·공동저자·연락 담당자 또는 이해관계를 신고한 위원은 배정할 수 없습니다.'],[/At most two/,'유효 심사위원은 최대 2명입니다. 기존 배정을 교체해 주세요.'],[/Incomplete reviews/,'미완료 심사에 대한 예외 판정 사유를 5자 이상 입력해 주세요.'],[/Reviews changed|Review snapshot required/,'심사 내용이 변경됐거나 화면이 오래되었습니다. 새로고침 후 최신 심사 의견을 확인해 주세요.'],[/Paper changed|Assignment changed/,'다른 작업으로 원고가 변경됐습니다. 새로고침 후 다시 확인해 주세요.'],[/latest final PDF/,'더 최신인 최종본이 있습니다. 새로고침 후 확인해 주세요.'],[/Chair permission|required.*permission|row-level security/,'이 작업에 필요한 위원장 권한을 확인해 주세요.'],[/Remove the paper from its session/,'프로그램에 편성된 원고입니다. 운영 관리에서 편성을 해제한 뒤 판정·발표 형태를 변경해 주세요.']];
   return messages.find(([pattern])=>pattern.test(text))?.[1]||text;
 }
 async function allRows(factory) {
@@ -47,22 +50,30 @@ async function allRows(factory) {
 }
 async function load() {
   committee=await allRows(()=>client.from('review_committee').select('*').eq('edition_year',edition.year).order('track').order('display_name'));
+  if(canAssign) {
+    const accounts=await allRows(()=>client.rpc('review_desk_pool_accounts').order('roster_id'));
+    const byRoster=new Map(accounts.map(account=>[account.roster_id,account]));
+    committee=committee.map(entry=>{
+      const account=byRoster.get(entry.id);
+      return {...entry,user_id:account?.account_id,affiliation:account?.affiliation,expertise_tracks:account?.expertise_tracks};
+    });
+  }
   const tracks=editorTracks();
-  if(!isChief&&!tracks.size){papers=[];selectedId=null;selectedPaper=null;$('#chair-workspace').hidden=true;$('#chair-access').hidden=false;throw Error('활성 분야별 편집위원장 권한을 확인해 주세요.');}
+  if(!canAssign&&!tracks.size){papers=[];selectedId=null;selectedPaper=null;$('#chair-workspace').hidden=true;$('#chair-access').hidden=false;throw Error('활성 분야 담당 학술위원 권한을 확인해 주세요.');}
   const priorTrack=$('#chair-track-filter').value;
-  $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.filter(([key])=>isChief||tracks.has(key)).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
-  $('#chair-track-filter').value=isChief||tracks.has(priorTrack)?priorTrack:'all';
+  $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.filter(([key])=>canAssign||tracks.has(key)).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
+  $('#chair-track-filter').value=canAssign||tracks.has(priorTrack)?priorTrack:'all';
   const [list,profiles]=await Promise.all([
-    allRows(()=>{const query=client.from('papers').select(OVERVIEW_COLUMNS).eq('edition_year',edition.year).neq('status','draft').not('submitted_at','is',null).order('id');return isChief?query:query.in('track',[...tracks]).neq('owner_id',user.id);}),
+    allRows(()=>{const query=client.from('papers').select(OVERVIEW_COLUMNS).eq('edition_year',edition.year).neq('status','draft').not('submitted_at','is',null).order('id');return canAssign?query:query.in('track',[...tracks]).neq('owner_id',user.id);}),
     allRows(()=>client.from('profiles').select('user_id,full_name,email,affiliation,expertise_tracks').order('user_id')),
   ]);
   const roster=committee;
-  for(const c of roster)if(c.user_id&&!profiles.some(p=>p.user_id===c.user_id))profiles.push({user_id:c.user_id,full_name:c.display_name,email:c.email,expertise_tracks:roster.filter(row=>row.user_id===c.user_id&&row.active).map(row=>row.track)});
+  for(const c of roster)if(c.user_id&&!profiles.some(p=>p.user_id===c.user_id))profiles.push({user_id:c.user_id,full_name:c.display_name,email:c.email,affiliation:c.affiliation,expertise_tracks:c.expertise_tracks || roster.filter(row=>row.user_id===c.user_id&&row.active).map(row=>row.track)});
   renderCommittee();
-  papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));members=profiles;membersById=new Map(profiles.map(p=>[p.user_id,p]));renderList();
+  papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));membersById=new Map(profiles.map(p=>[p.user_id,p]));renderList();
 }
 function renderCommittee() {
-  $('#committee-list').innerHTML=committee.map(c=>`<article class="chair-review"><strong>${esc(c.display_name)}</strong><p>${esc(TRACKS[c.track])} · ${c.committee_role==='associate_editor'?'편집위원장 (AE)':'심사위원'}<br>${esc(c.email)} · ${c.active?'활성':'비활성'} · ${c.user_id?'계정 연결 완료':'계정 연결 대기'}</p>${isChief?`<button type="button" class="operations-button secondary" data-committee-toggle="${c.id}" data-chair-write>${c.active?'역할 비활성화':'역할 활성화'}</button>`:''}</article>`).join('')||'<p>등록된 분야별 위원이 없습니다.</p>';
+  $('#committee-list').innerHTML=committee.map(c=>`<article class="chair-review"><strong>${esc(c.display_name)}</strong><p>${esc(TRACKS[c.track])} · ${c.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원'}<br>${esc(c.email)} · ${c.active?'활성':'비활성'} · ${c.user_id?'계정 연결 완료':'계정 연결 대기'}</p>${isChief||c.committee_role==='reviewer'?`<button type="button" class="operations-button secondary" data-committee-toggle="${c.id}" data-chair-write>${c.active?'역할 비활성화':'역할 활성화'}</button>`:''}</article>`).join('')||'<p>등록된 분야별 위원이 없습니다. 위촉한 심사위원의 가입 이메일과 담당 분야를 등록하세요.</p>';
 }
 function matches(p,status) {
   const pending=['submitted','under_review'].includes(p.status);
@@ -79,8 +90,8 @@ function renderList() {
   if(!$('#chair-stats').children.length)$('#chair-stats').innerHTML=FILTERS.map(([key,label])=>`<button class="chair-stat" type="button" data-filter="${key}" aria-pressed="false"><span>${label}</span><strong>0</strong><small>원고 보기 <span aria-hidden="true">↗</span></small></button>`).join('');
   for(const [key] of FILTERS){const button=$(`[data-filter="${key}"]`);button.setAttribute('aria-pressed',String(filter===key));button.querySelector('strong').textContent=scoped.filter(p=>matches(p,key)).length;}
   const unassigned=scoped.filter(p=>matches(p,'unassigned')).length, ready=scoped.filter(p=>matches(p,'ready')).length, reviewing=scoped.filter(p=>matches(p,'reviewing')).length, finals=scoped.filter(p=>matches(p,'final_pending')).length;
-  priorityFilter=isChief&&unassigned?'unassigned':ready?'ready':isChief&&finals?'final_pending':reviewing?'reviewing':unassigned?'unassigned':'all';
-  $('#chair-priority-text').textContent=priorityFilter==='unassigned'?(isChief?`${unassigned}편에 심사위원 배정이 필요합니다. 현재 제출본마다 2명을 구성해 주세요.`:`${unassigned}편이 심사위원 배정을 기다리고 있습니다. 심사위원장 배정 후 심사가 진행됩니다.`):priorityFilter==='ready'?`${ready}편의 2인 심사가 완료되었습니다. 의견을 검토하고 판정해 주세요.`:priorityFilter==='final_pending'?`${finals}편의 최신 최종 PDF가 확인을 기다리고 있습니다.`:priorityFilter==='reviewing'?`${reviewing}편의 심사가 진행 중입니다. 현재 제출본의 의견 제출 현황을 확인하세요.`:scoped.length?'공개된 판정과 원고 진행 상태를 확인하세요.':'접수된 원고가 아직 없습니다. 제출이 완료되면 이곳에서 업무를 시작할 수 있습니다.';
+  priorityFilter=canAssign&&unassigned?'unassigned':ready?'ready':isChief&&finals?'final_pending':reviewing?'reviewing':unassigned?'unassigned':'all';
+  $('#chair-priority-text').textContent=priorityFilter==='unassigned'?(canAssign?`${unassigned}편에 심사위원 배정이 필요합니다. 현재 제출본마다 2명을 구성해 주세요.`:`${unassigned}편이 심사위원 배정을 기다리고 있습니다. 공동위원장 또는 학술위원장이 배정하면 심사가 시작됩니다.`):priorityFilter==='ready'?`${ready}편의 2인 심사가 완료되었습니다. 학술위원장 또는 분야 담당 학술위원이 판정합니다.`:priorityFilter==='final_pending'?`${finals}편의 최신 최종 PDF가 확인을 기다리고 있습니다.`:priorityFilter==='reviewing'?`${reviewing}편의 심사가 진행 중입니다. 현재 제출본의 의견 제출 현황을 확인하세요.`:scoped.length?'공개된 판정과 원고 진행 상태를 확인하세요.':'접수된 원고가 아직 없습니다. 제출이 완료되면 이곳에서 업무를 시작할 수 있습니다.';
   $('#chair-priority-action').textContent=(FILTERS.find(([key])=>key===priorityFilter)?.[1]||'전체 원고')+' 보기 →';
   const accepted=papers.filter(p=>p.status==='accepted');
   const sessionCounts=['oral_1','oral_2','oral_3','poster_1'].map(key=>`${key.replace('oral_','Oral ').replace('poster_','Poster ')}: ${accepted.filter(p=>p.assigned_session===key).length}편`);
@@ -102,16 +113,32 @@ function reviewerOptions() {
   const assigned=new Set(currentReviews(p).map(r=>r.reviewer_id));
   const declaredConflict=new Set((p.reviews||[]).filter(r=>r.review_state==='declined').map(r=>r.reviewer_id));
   const prior=$('#chair-reviewer').value;
-  const fieldCommittee=committee.filter(c=>c.committee_role==='reviewer'&&c.track===p.track);
-  const available=members.filter(m=>(!fieldCommittee.length||fieldCommittee.some(c=>c.active&&c.user_id===m.user_id))&&m.user_id!==p.owner_id && !authorEmails.has(m.email?.trim().toLowerCase()) && !assigned.has(m.user_id) && !declaredConflict.has(m.user_id) && (!q||`${m.full_name} ${m.email} ${m.affiliation}`.toLocaleLowerCase().includes(q)));
-  $('#chair-reviewer').innerHTML='<option value="">심사위원을 선택하세요</option>'+available.map(m=>{
-    const count=papers.filter(paper=>['submitted','under_review'].includes(paper.status)).flatMap(activeReviews).filter(r=>r.reviewer_id===m.user_id && r.review_state!=='submitted').length;
-    return `<option value="${m.user_id}">${esc(fieldCommittee.find(c=>c.user_id===m.user_id&&c.active)?.display_name||m.full_name||m.email)} · ${esc(m.affiliation||'소속 미입력')} · 진행 ${count}편</option>`;
+  const fieldCommittee=committee.filter(c=>c.committee_role==='reviewer' && c.track===p.track && c.active && c.user_id);
+  const eligible=fieldCommittee.filter(c=>c.user_id!==p.owner_id && !authorEmails.has(c.email)
+    && !assigned.has(c.user_id) && !declaredConflict.has(c.user_id));
+  const available=eligible.filter(c=>!q || `${c.display_name} ${c.email} ${c.affiliation||''}`.toLocaleLowerCase().includes(q));
+  const chooser=$('#chair-reviewer');
+  chooser.innerHTML='<option value="">심사위원을 선택하세요</option>'+available.map(c=>{
+    const count=papers.filter(paper=>['submitted','under_review'].includes(paper.status)).flatMap(activeReviews)
+      .filter(r=>r.reviewer_id===c.user_id && r.review_state!=='submitted').length;
+    return `<option value="${c.user_id}">${esc(c.display_name)} · ${esc(c.affiliation||'소속 미입력')} · 진행 ${count}편</option>`;
   }).join('');
-  if(available.some(m=>m.user_id===prior))$('#chair-reviewer').value=prior;
+  if(available.some(c=>c.user_id===prior))chooser.value=prior;
+  const help=$('#chair-reviewer-info');
+  help.dataset.empty=available.length?'후보를 선택해 가입 이메일과 전문 분야를 확인하세요.':
+    eligible.length?'검색 조건에 맞는 심사위원이 없습니다.':
+    fieldCommittee.length?'배정 가능한 후보가 없습니다. 이 분야의 풀에 심사위원을 추가해 주세요.':
+    '이 분야에 활성 상태의 인증 계정이 없습니다. 분야별 심사위원 풀을 먼저 구성해 주세요.';
+  $('#chair-roster-link').hidden=eligible.length>0;
+  chooser.disabled=!available.length;
+  $('#chair-assignment-submit').disabled=busy||!available.length;
   reviewerInfo();
 }
-function reviewerInfo() {const m=membersById.get($('#chair-reviewer').value);$('#chair-reviewer-info').textContent=m?`${m.email||''} · 전문 분야: ${(m.expertise_tracks||[]).map(t=>TRACKS[t]||t).join(', ')||'미입력'}`:'검색 후 가입 회원을 선택하세요.';}
+function reviewerInfo() {
+  const info=$('#chair-reviewer-info');
+  const m=membersById.get($('#chair-reviewer').value);
+  info.textContent=m?`${m.email||''} · 전문 분야: ${(m.expertise_tracks||[]).map(t=>TRACKS[t]||t).join(', ')||'미입력'}`:info.dataset.empty;
+}
 function renderReviews(p) {
   const ordered=[...p.reviews].sort((a,b)=>new Date(b.assigned_at)-new Date(a.assigned_at));
   $('#chair-review-progress').textContent=`배정 ${activeReviews(p).length}/${REQUIRED_REVIEWERS}명 · 심사 제출 ${activeReviews(p).filter(r=>r.review_state==='submitted').length}/${REQUIRED_REVIEWERS}명`;
@@ -121,7 +148,7 @@ function renderReviews(p) {
     const state=r.revoked_at?'배정 철회':REVIEW[r.review_state];
     return `<article class="chair-review ${current&&!r.revoked_at?'':'history'}"><header><strong>${esc(memberName(r.reviewer_id))}</strong><span class="chair-badge">${current?'현재 제출본':'이전 제출본'} · ${esc(state)}</span></header><p>${esc(m?.affiliation||'')} · ${esc((m?.expertise_tracks||[]).map(t=>TRACKS[t]||t).join(', ')||'전문 분야 미입력')}</p>${r.review_state==='submitted'?`<strong>${esc(RECOMMENDATION[r.recommendation])}</strong><p class="chair-prose">${esc(r.comments)}</p><small>${esc(date(r.submitted_at))}</small>`:r.review_state==='declined'?`<p>거절 사유: ${esc(r.decline_reason)}</p>`:'<p>제출된 심사 의견이 없습니다.</p>'}${r.revoked_at?`<p>교체 사유: ${esc(r.revocation_reason)}</p>`:''}</article>`;
   }).join('')||'<p class="operations-meta">배정된 심사위원이 없습니다.</p>';
-  $('#chair-assignment-form').hidden=!isChief||!['submitted','under_review'].includes(p.status);
+  $('#chair-assignment-form').hidden=!canAssign||!['submitted','under_review'].includes(p.status);
   $('#chair-replace').required=panelReady(p);
   $('#chair-replace').innerHTML=`<option value=""${panelReady(p)?' disabled':''}>${panelReady(p)?'교체할 배정을 선택하세요':'추가 배정'}</option>`+currentReviews(p).filter(r=>!r.revoked_at && (!panelReady(p)||r.review_state!=='declined')).map(r=>`<option value="${r.id}">${esc(memberName(r.reviewer_id))} 배정 교체${r.review_state==='declined'?' (거절)':''}</option>`).join('');
   $('#chair-replace').value='';
@@ -129,12 +156,14 @@ function renderReviews(p) {
   $('#chair-reviewer-search').value='';reviewerOptions();
 }
 function renderDecision(p) {
+  $('#chair-decision-form').hidden=!mayDecide(p);
+  $('#chair-decision-handoff').hidden=mayDecide(p);
   $('#desk-decision').value=['accepted','rejected','revision'].includes(p.status)?p.status:'';
   $('#desk-presentation').value=p.final_presentation||'';$('#desk-session').value=p.assigned_session||'';
   $('#desk-note').value=p.decision_note||'';$('#desk-exception').value='';
   $('#chair-exception-panel').hidden=!isChief||!panelReady(p)||complete(p);$('#desk-exception').required=isChief&&panelReady(p)&&!complete(p);
-  $('#chair-decision-requirement').textContent=!panelReady(p)?'판정하려면 현재 제출본의 심사위원 2명을 먼저 구성해 주세요.':complete(p)?'2명의 심사가 모두 제출되었습니다. 의견을 검토하고 판정해 주세요.':(isChief?'2명의 심사 제출을 기다리고 있습니다. 완료 전 예외 판정은 저자에게 공개할 사유를 입력해야 합니다.':'AE는 2명의 심사 제출이 완료된 뒤 저자에게 판정·수정 요청을 공개할 수 있습니다.');
-  $('#chair-decision-submit').disabled=busy||!panelReady(p)||(!isChief&&!complete(p));
+  $('#chair-decision-requirement').textContent=!panelReady(p)?'판정하려면 현재 제출본의 심사위원 2명을 먼저 구성해 주세요.':complete(p)?'2명의 심사가 모두 제출되었습니다. 의견을 검토하고 판정해 주세요.':(isChief?'2명의 심사 제출을 기다리고 있습니다. 완료 전 예외 판정은 저자에게 공개할 사유를 입력해야 합니다.':'현재 제출본의 심사 2건이 완료된 뒤 저자에게 판정·수정 요청을 공개할 수 있습니다.');
+  $('#chair-decision-submit').disabled=busy||!mayDecide(p)||!panelReady(p)||(!isChief&&!complete(p));
   $('#chair-accepted-fields').hidden=p.status!=='accepted';
   $('#chair-decision-current').textContent=p.decision_published_at?`최근 공개 ${date(p.decision_published_at)} · ${memberName(p.decided_by)}`:'아직 공개한 판정이 없습니다.';
 }
@@ -189,7 +218,7 @@ async function openPaper(id,focus=true) {
   $('#chair-overview').hidden=true;$('#chair-detail').hidden=false;
   $('#chair-paper-number').textContent=`${p.id.slice(0,8).toUpperCase()} / ${TRACKS[p.track]||p.track}`;
   $('#chair-paper-title').textContent=p.title;$('#chair-paper-badges').innerHTML=badge(p.status)+`<span class="chair-badge">제출 ${esc(date(p.submitted_at))}</span>`;
-  $('#chair-next-step').textContent=p.status==='withdrawn'?`저자가 투고를 철회했습니다 · ${date(p.withdrawn_at)}${p.withdrawal_reason?' · 사유: '+p.withdrawal_reason:''}. 심사가 중단되었으며 위원장만 상태를 바꿀 수 있습니다.`:p.status==='revision'?'다음 단계 · 저자의 수정본 재제출 대기. 재제출 후 새 심사 배정으로 이어집니다.':p.status==='accepted'?'다음 단계 · 채택 원고의 최종본 제출·발표 편성을 확인하세요.':p.status==='rejected'?'판정 공개 완료 · 저자에게 판정과 심사의견이 공개되었습니다.':complete(p)?'다음 단계 · 2인의 심사의견을 검토하고 판정·수정 요청을 공개하세요.':!panelReady(p)?(isChief?'다음 단계 · 현재 제출본에 심사위원 2명을 배정하세요.':'다음 단계 · 심사위원장 배정과 2인의 심사 완료를 기다리고 있습니다.'):'다음 단계 · 2인의 심사 제출 대기. 최신 의견을 불러와 진행 상태를 확인하세요.';
+  $('#chair-next-step').textContent=p.status==='withdrawn'?`저자가 투고를 철회했습니다 · ${date(p.withdrawn_at)}${p.withdrawal_reason?' · 사유: '+p.withdrawal_reason:''}. 심사가 중단되었으며 위원장만 상태를 바꿀 수 있습니다.`:p.status==='revision'?'다음 단계 · 저자의 수정본 재제출 대기. 재제출 후 새 심사 배정으로 이어집니다.':p.status==='accepted'?'다음 단계 · 채택 원고의 최종본 제출·발표 편성을 확인하세요.':p.status==='rejected'?'판정 공개 완료 · 저자에게 판정과 심사의견이 공개되었습니다.':complete(p)?(mayDecide(p)?'다음 단계 · 2인의 심사의견을 검토하고 판정·수정 요청을 공개하세요.':'다음 단계 · 학술위원회 판정 대기. 2인의 의견 제출이 완료되었습니다.'):!panelReady(p)?(canAssign?'다음 단계 · 현재 제출본에 심사위원 2명을 배정하세요.':'다음 단계 · 분야별 심사위원 배정과 2인의 심사 완료를 기다리고 있습니다.'):'다음 단계 · 2인의 심사 제출 대기. 최신 의견을 불러와 진행 상태를 확인하세요.';
   $('#chair-paper-abstract').textContent=p.abstract;
   $('#chair-paper-authors').innerHTML='<ol class="chair-author-list">'+[...p.paper_authors].sort((a,b)=>a.sort_order-b.sort_order).map(a=>`<li><strong>${esc(a.full_name)}</strong> · ${esc(a.affiliation)}<br><span>${esc(a.email)}${a.note?' · '+esc(a.note):''}</span></li>`).join('')+'</ol>';
   $('#chair-contact').textContent=`연락 담당자: ${p.contact_name} · ${p.contact_email}`;
@@ -201,7 +230,7 @@ async function openPaper(id,focus=true) {
 async function run(action) {
   if(busy)return;busy=true;document.querySelectorAll('[data-chair-write],#chair-refresh,#chair-detail-refresh').forEach(b=>b.disabled=true);
   try {await action();}catch(error){if ($('#chair-publish-dialog').open) $('#chair-publish-dialog').close();notice(friendly(error),true);$('#chair-message').scrollIntoView({block:'center',behavior:'smooth'});}
-  finally {busy=false;document.querySelectorAll('[data-chair-write],#chair-refresh,#chair-detail-refresh').forEach(b=>b.disabled=false);$('#chair-decision-submit').disabled=!panelReady(selected())||(!isChief&&!complete(selected()));}
+  finally {busy=false;document.querySelectorAll('[data-chair-write],#chair-refresh,#chair-detail-refresh').forEach(b=>b.disabled=false);$('#chair-assignment-submit').disabled=$('#chair-reviewer').disabled;$('#chair-decision-submit').disabled=!mayDecide(selected())||!panelReady(selected())||(!isChief&&!complete(selected()));}
 }
 async function reloadDetail() {await load();if(selectedId)await openPaper(selectedId,false);}
 $('#chair-login').addEventListener('click',()=>{try { sessionStorage.setItem('co_rnbd_return_to','chair'); } catch { /* Fixed login query is the fallback. */ }});
@@ -210,6 +239,11 @@ $('#chair-status-filter').addEventListener('change',renderList);
 $('#chair-track-filter').addEventListener('change',renderList);
 $('#chair-reviewer-search').addEventListener('input',reviewerOptions);
 $('#chair-reviewer').addEventListener('change',reviewerInfo);
+$('#chair-roster-link').addEventListener('click',()=>{
+  $('#chair-back').click();
+  $('#committee-panel').open=true;
+  $('#committee-panel summary').focus();
+});
 $('#chair-replace').addEventListener('change',()=>{const replacing=Boolean($('#chair-replace').value);$('#chair-replace-reason-label').hidden=!replacing;$('#chair-replace-reason').required=replacing;});
 $('#chair-back').addEventListener('click',()=>{const previous=selectedId;selectedId=null;selectedPaper=null;detailRequest++;$('#chair-detail').hidden=true;$('#chair-overview').hidden=false;($(`[data-open="${previous}"]`)||$('#chair-search')).focus();});
 $('#chair-reset-filters').addEventListener('click',()=>{$('#chair-search').value='';$('#chair-status-filter').value='all';$('#chair-track-filter').value='all';renderList();$('#chair-search').focus();});
@@ -241,7 +275,7 @@ $('#desk-session').addEventListener('change',()=>{const value=$('#desk-session')
 $('#desk-presentation').addEventListener('change',()=>{const value=$('#desk-presentation').value,s=$('#desk-session').value;if((s.startsWith('oral')&&value!=='oral')||(s==='poster_1'&&value!=='poster'))$('#desk-session').value='';});
 $('#chair-decision-form').addEventListener('submit',event=>{
   event.preventDefault();if(busy)return;const p=selected(),accepted=$('#desk-decision').value==='accepted';
-  if(!isChief&&!complete(p)){notice('AE는 심사 2건이 모두 완료된 뒤 판정할 수 있습니다.',true);return;}
+  if(!mayDecide(p)||(!isChief&&!complete(p))){notice('담당 학술위원은 심사 2건이 모두 완료된 뒤 판정할 수 있습니다.',true);return;}
   if(!panelReady(p)){notice('현재 제출본에 심사위원 2명을 배정해야 판정할 수 있습니다.',true);return;}
   pendingDecision={p_paper_id:p.id,p_status:$('#desk-decision').value,p_note:$('#desk-note').value.trim(),p_presentation:accepted?$('#desk-presentation').value||null:null,p_session:accepted?$('#desk-session').value||null:null,p_exception_reason:!isChief||complete(p)?'':$('#desk-exception').value.trim(),p_expected_updated_at:p.updated_at,p_expected_reviews:currentReviews(p).slice().sort((a,b)=>a.id.localeCompare(b.id))};
   $('#chair-publish-paper').textContent=p.title;$('#chair-publish-status').textContent=STATUS[pendingDecision.p_status];$('#chair-publish-note').textContent=pendingDecision.p_note;$('#chair-publish-exception').textContent=pendingDecision.p_exception_reason?'예외 사유: '+pendingDecision.p_exception_reason:'';$('#chair-publish-dialog').showModal();
@@ -263,16 +297,17 @@ async function start() {
     if(auth.error&&!/Auth session missing/i.test(auth.error.message))throw auth.error;
     user=auth.data?.user;
     if(!user){$('#chair-access').hidden=false;notice('위원장 계정으로 로그인해 주세요.');return;}
-    const role=data(await client.from('staff_roles').select('role').eq('user_id',user.id).maybeSingle());
-    isChief=role?.role==='chair';
+    deskRole=data(await client.rpc('review_desk_role'));
+    isChief=deskRole==='chair';
+    canAssign=isChief||deskRole==='co_chair'||deskRole==='program_chair';
+    if(!deskRole){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정의 심사 관리 권한을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('공동위원장, 학술위원장, 분야 담당 학술위원이 이용할 수 있습니다.',true);return;}
     edition=await currentEdition(client);
-    committee=data(await client.from('review_committee').select('*').eq('edition_year',edition.year));
-    const isEditor=committee.some(c=>c.active&&c.committee_role==='associate_editor'&&c.email===user.email?.toLowerCase());
-    if(!isChief&&!isEditor){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정에는 위원장 권한이 없습니다. 투고·심사 화면에서 계정을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('심사위원장 또는 담당 분야 AE 계정만 이용할 수 있습니다.',true);return;}
-    client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){papers=[];members=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
+    client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){papers=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
     document.title=`원고 심사 관리 | ${edition.title}`;$('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     document.querySelectorAll('[data-chief-only]').forEach(el=>el.hidden=!isChief);
-    $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${isChief?'CHIEF EDITOR':'ASSOCIATE EDITOR'}`;
+    $('#committee-panel').hidden=!canAssign;
+    $('#committee-role').querySelector('[value=associate_editor]').disabled=!isChief;
+    $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${DESK_ROLES[deskRole]}`;
     $('#committee-track').innerHTML=ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
     $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
     await load();$('#chair-workspace').hidden=false;notice('현재 회차의 접수 원고를 불러왔습니다. 원고를 선택해 담당 분야의 심사 진행·판정을 확인하세요.');
