@@ -73,7 +73,7 @@ async function load() {
   papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));membersById=new Map(profiles.map(p=>[p.user_id,p]));renderList();
 }
 function renderCommittee() {
-  $('#committee-list').innerHTML=committee.map(c=>`<article class="chair-review"><strong>${esc(c.display_name)}</strong><p>${esc(TRACKS[c.track])} · ${c.committee_role==='associate_editor'?'분야 담당 학술위원 (AE)':'심사위원'}<br>${esc(c.email)} · ${c.active?'활성':'비활성'} · ${c.user_id?'계정 연결 완료':'계정 연결 대기'}</p>${isChief||c.committee_role==='reviewer'?`<button type="button" class="operations-button secondary" data-committee-toggle="${c.id}" data-chair-write>${c.active?'역할 비활성화':'역할 활성화'}</button>`:''}</article>`).join('')||'<p>등록된 분야별 위원이 없습니다. 위촉한 심사위원의 가입 이메일과 담당 분야를 등록하세요.</p>';
+  $('#committee-list').innerHTML=committee.map(c=>`<article class="chair-review"><strong>${esc(c.display_name)}</strong><p>${esc(TRACKS[c.track])} · ${c.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원'}<br>${esc(c.email)} · ${c.active?'활성':'비활성'} · ${c.user_id?'계정 연결 완료':'계정 연결 대기'}</p>${isChief||c.committee_role==='reviewer'?`<button type="button" class="operations-button secondary" data-committee-toggle="${c.id}" data-chair-write>${c.active?'역할 비활성화':'역할 활성화'}</button>`:''}</article>`).join('')||'<p>등록된 분야별 위원이 없습니다. 위촉한 심사위원의 가입 이메일과 담당 분야를 등록하세요.</p>';
 }
 function matches(p,status) {
   const pending=['submitted','under_review'].includes(p.status);

@@ -86,15 +86,17 @@ def open_desk(page, pid):
     expect(page.locator('#chair-workspace')).to_be_visible()
     page.locator(f'[data-open="{pid}"]').click()
     expect(page.locator('#chair-detail')).to_be_visible()
+    expect(page.locator('#chair-decision-section h3')).to_have_text('학술위원장 판정·저자 통보')
     expect(page.locator('#chair-message')).to_contain_text('최신')
 
 
 def assign(pid, assigning_role='chief'):
     page = PAGES[assigning_role]
     open_desk(page, pid)
-    for role in ['reviewer1', 'reviewer2']:
+    for count, role in enumerate(['reviewer1', 'reviewer2'], start=1):
         page.locator('#chair-reviewer').select_option(ACTORS[role]['id'])
         page.locator('#chair-assignment-form button[type=submit]').click()
+        expect(page.locator('#chair-review-progress')).to_contain_text(f'배정 {count}/2명')
         expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
 
 
