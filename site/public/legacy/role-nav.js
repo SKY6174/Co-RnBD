@@ -44,13 +44,13 @@ function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
     if (staffRole) pages.push('staff');
     groups.push({ label: COMMITTEE_ROLES[staffRole] || '분야 담당 학술위원', pages });
   }
-  if (sessionChair) groups.push({ label: '세션 운영', pages: ['sessionChair'] });
+  if (sessionChair) groups.push({ label: '세션 운영', pages: staffRole ? ['sessionChair'] : ['sessionChair', 'staff'] });
   return groups;
 }
 
 function subpagesFor({ staffRole, superAdmin, deskRole }) {
   const hasPool = ['chair', 'co_chair', 'program_chair'].includes(deskRole);
-  const handlesRegistrations = ['chair', 'secretariat'].includes(staffRole);
+  const handlesRegistrations = superAdmin || staffRole === 'secretariat';
   const academicLists = [
     ['./staff.html#submissions', '접수·판정 통계'],
     ['./staff.html#reviewers', '심사위원 활동'],
@@ -73,15 +73,14 @@ function subpagesFor({ staffRole, superAdmin, deskRole }) {
       ...(hasPool && staffRole ? academicLists : []),
     ],
     staff: [
-      ['./staff.html#registrations', '등록 현황'],
-      ...(!hasPool ? academicLists : []),
+      ...(staffRole ? [
+        ['./staff.html#registrations', handlesRegistrations ? '등록 현황(등록 확인)' : '등록 현황'],
+        ['./staff.html#members', '회원가입 현황'],
+        ['./staff.html#committee', '위원회 현황'],
+      ] : []),
       ['./staff.html#session_chairs', '좌장 현황'],
       ['./staff.html#session_attendance', '세션 참석 현황'],
-      ['./staff.html#committee', '위원회 현황'],
-      ...(handlesRegistrations ? [
-        ['./staff.html#members', '회원 가입 현황'],
-        ['./registration-desk.html', '등록 확인'],
-      ] : []),
+      ...(staffRole && !hasPool ? academicLists : []),
       ...(superAdmin ? [['./monitor.html', '참가·투고 종합 모니터링']] : []),
     ],
   };

@@ -55,41 +55,13 @@ async function loadPaperSettings() {
 }
 
 async function loadRegistrations() {
-  // 참가 설정과 참가 신청 목록을 병렬(Promise.all)로 동시에 조회
-  const [settingsResult, rowsResult] = await Promise.all([
-    client.from('conference_settings')
-      .select('registration_open,registration_deadline').eq('edition_year', edition.year).single(),
-    client.from('attendee_registrations')
-      .select('id,user_id,category,attendance_days,status,checked_in_at,created_at')
-      .eq('edition_year', edition.year).order('created_at', { ascending: false }),
-  ]);
-  const settings = requireData(settingsResult);
-  const rows = requireData(rowsResult);
+  const settings = requireData(await client.from('conference_settings')
+    .select('registration_open,registration_deadline').eq('edition_year', edition.year).single());
   $('#registration-open').checked = settings.registration_open;
   $('#registration-deadline').value = toInput(settings.registration_deadline);
   $('#registration-deadline-note').textContent = settings.registration_deadline
     ? `현재 ${settings.registration_open && Date.now() <= new Date(settings.registration_deadline).getTime() ? '접수 중' : '접수 종료'} · 마감: ${kstLongDateTimeFormatter.format(new Date(settings.registration_deadline))} KST.`
     : '신청을 열기 전에 마감 시각을 입력해 주세요.';
-  const users = rows.map((row) => row.user_id);
-  const profiles = users.length
-    ? requireData(await client.from('profiles').select('user_id,full_name,affiliation,email').in('user_id', users))
-    : [];
-  const profileMap = new Map(profiles.map((person) => [person.user_id, person]));
-  $('#registration-list').innerHTML = rows.length ? rows.map((row) => {
-    const person = profileMap.get(row.user_id) || {};
-    const actions = row.status === 'applied'
-      ? `<button type="button" class="operations-button" data-registration="${row.id}" data-action="confirm">참가 확정</button>`
-      : row.status === 'confirmed' && !row.checked_in_at
-        ? `<button type="button" class="operations-button" data-registration="${row.id}" data-action="checkin">현장 체크인</button>`
-        : '';
-    return `<article class="operations-item"><h3>${escapeHtml(person.full_name || '이름 미입력')}</h3>
-      <p>${escapeHtml(person.affiliation || '소속 미입력')} · ${escapeHtml(person.email || '')}</p>
-      <p>${escapeHtml(CATEGORIES[row.category])} · ${escapeHtml(row.attendance_days.join(', '))}</p>
-      <span class="operations-meta">${escapeHtml(STATES[row.status])}${row.checked_in_at ? ' · 체크인 완료' : ''}</span>
-      <div class="operations-actions">${actions}
-      ${row.status !== 'cancelled' && !row.checked_in_at ? `<button type="button" class="operations-button secondary" data-registration="${row.id}" data-action="cancel">신청 취소</button>` : ''}</div>
-    </article>`;
-  }).join('') : '<p class="operations-empty">접수된 참가 신청이 없습니다.</p>';
   await loadPresenterStatus();
 }
 
@@ -290,21 +262,6 @@ $('#registration-settings-form').addEventListener('submit', async (event) => {
     await loadRegistrations();
     notice($('#registration-open').checked ? '일반 참가 신청을 열었습니다.' : '일반 참가 신청을 닫았습니다.');
   } catch (error) { notice(error.message, true); }
-});
-
-$('#registration-list').addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-registration]');
-  if (!button) return;
-  const { registration: id, action } = button.dataset;
-  if (action === 'cancel' && !window.confirm('이 참가 신청을 취소할까요?')) return;
-  button.disabled = true;
-  try {
-    const change = action === 'checkin' ? { checked_in_at: new Date().toISOString() }
-      : { status: action === 'confirm' ? 'confirmed' : 'cancelled' };
-    requireData(await client.from('attendee_registrations').update(change).eq('id', id));
-    await loadRegistrations();
-    notice(action === 'confirm' ? '참가를 확정했습니다.' : action === 'checkin' ? '현장 체크인을 기록했습니다.' : '신청을 취소했습니다.');
-  } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
 $('#speaker-form').addEventListener('submit', async (event) => {
@@ -511,8 +468,8 @@ $('#session-chair-list').addEventListener('click', async (event) => {
   } catch (error) { notice(error.message, true); button.disabled = false; }
 });
 
-const STAFF_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
-const STAFF_LISTS = { registrations: '등록자', submissions: '논문 제출자', reviewers: '심사위원', session_chairs: '좌장', committee: '위원회', members: '회원 가입' };
+const STAFF_ROLES = { chair: '위원장', session_chair: '좌장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
+const STAFF_LISTS = { registrations: '등록자', submissions: '논문 제출자', reviewers: '심사위원', session_chairs: '좌장', committee: '위원회', members: '회원가입', registration_desk: '등록 확인', session_attendance: '세션 참석' };
 
 async function loadStaff() {
   const [staffResult, logResult, rosterResult] = await Promise.all([
@@ -538,7 +495,7 @@ async function loadStaff() {
     <span class="operations-meta">${row.active ? '조회 가능' : '권한 없음'}</span>
     ${row.active ? `<div class="operations-actions"><button type="button" class="operations-button secondary" data-revoke-staff="${row.id}">권한 회수</button></div>` : ''}</article>`).join('')
     : '<p class="operations-empty">부여한 운영진 권한이 없습니다.</p>';
-  $('#staff-log').innerHTML = log.length ? log.map((row) => `<p>${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.accessed_at)))} · ${escapeHtml(row.actor_email)} (${escapeHtml(STAFF_ROLES[row.staff_role] || '위원장')}) · ${escapeHtml(STAFF_LISTS[row.list_name] || row.list_name)} ${row.row_count}건</p>`).join('')
+  $('#staff-log').innerHTML = log.length ? log.map((row) => `<p>${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.accessed_at)))} · ${escapeHtml(row.actor_email)} (${escapeHtml(STAFF_ROLES[row.staff_role] || row.staff_role)}) · ${escapeHtml(STAFF_LISTS[row.list_name] || row.list_name)} ${row.row_count}건</p>`).join('')
     : '<p class="operations-empty">열람 기록이 없습니다.</p>';
 }
 

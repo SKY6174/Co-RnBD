@@ -30,6 +30,7 @@ begin
   insert into public.attendee_registrations (user_id, edition_year, category, attendance_days)
     values (att, 2026, 'faculty', array[date '2027-01-20']) returning id into reg;
   perform set_config('request.jwt.claim.sub', chair::text, true);
+  insert into fx values ('registration', reg);
   update public.attendee_registrations set status = 'confirmed' where id = reg;
   insert into public.registration_billing (registration_id, amount, status, payment_method, paid_at, verified, updated_by)
     values (reg, 200000, 'paid', 'transfer', now(), true, chair);
@@ -101,6 +102,7 @@ begin
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'sec')::text, true);
   assert (select staff_role from public.staff_my_access(2026)) = 'secretariat';
   select * into r from public.staff_list_registrations(2026) where email = 'st-attendee@example.test';
+  assert (r.desk ->> 'id')::uuid = (select v from fx where k = 'registration'), 'Missing secretariat controls';
   assert r.status = 'confirmed' and r.confirmed and r.payment_status = 'paid' and r.fee_amount = 200000 and r.payment_method = 'transfer'
     and r.paid_at is not null, 'Registration/payment status incomplete';
   select count(*) as submissions,
@@ -169,4 +171,60 @@ do $$ begin
   assert exists (select 1 from cron.job where jobname = 'staff-access-log-retention');
   raise notice 'PASS: access-log retention job registered';
 end $$;
+-- Signup access does not imply registration processing, including for a non-owner chair.
+do $$ begin
+  perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
+  perform public.chair_grant_staff(2026, 'st-member@example.test', 'organizing_member');
+end $$;
+set local role authenticated;
+do $$
+declare actor text; reg uuid := (select v from fx where k = 'registration');
+begin
+  foreach actor in array array['chair','member'] loop
+    perform set_config('request.jwt.claim.sub', (select v from fx where k = actor)::text, true);
+    assert exists (select 1 from public.staff_list_members(2026)), 'Signup list missing';
+    assert exists (select 1 from public.staff_list_registrations(2026) where desk is null);
+    begin perform public.registration_desk_list(2026); raise exception 'Desk data disclosed';
+    exception when others then assert sqlerrm = 'Registration desk access required', sqlerrm; end;
+    begin perform public.registration_desk_update(reg, 'cancel'); raise exception 'Desk write allowed';
+    exception when others then assert sqlerrm = 'Registration desk access required', sqlerrm; end;
+    update public.attendee_registrations set status = 'cancelled' where id = reg;
+    assert not found, 'Direct registration update allowed';
+  end loop;
+  perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
+  insert into public.attendee_registrations(user_id, edition_year, category, attendance_days)
+    values (auth.uid(), 2026, 'faculty', array[date '2027-01-20']);
+  begin
+    update public.attendee_registrations set status = 'confirmed' where user_id = auth.uid();
+    raise exception 'Self-confirmation allowed';
+  exception when insufficient_privilege then null; end;
+  raise notice 'PASS: signup and registration reads do not grant desk RPC or direct confirmation rights';
+end $$;
+reset role;
+-- A session assignment must not turn its holder into general staff.
+do $$
+declare own_id uuid := gen_random_uuid(); other_id uuid := gen_random_uuid();
+begin
+  perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
+  insert into public.program_sessions(id, title, session_type, edition_year)
+    values (own_id, '담당 세션', 'oral', 2026), (other_id, '다른 세션', 'oral', 2026);
+  insert into public.session_chairs(session_id, user_id)
+    values (own_id, (select v from fx where k = 'att')), (other_id, (select v from fx where k = 'member'));
+  insert into fx values ('other', other_id);
+end $$;
+set local role authenticated;
+do $$
+declare f text;
+begin
+  perform set_config('request.jwt.claim.sub', (select v from fx where k = 'att')::text, true);
+  assert (select session_title from public.staff_my_sessions(2026)) = '담당 세션';
+  foreach f in array array['staff_list_members','staff_list_committee','staff_list_registrations','staff_list_session_chairs','checkin_session_summary'] loop
+    begin execute format('select * from public.%I(2026)', f); raise exception 'Unexpected session chair access to %', f;
+    exception when others then assert sqlerrm in ('Member list access restricted','Staff list access required'), sqlerrm; end;
+  end loop;
+  begin perform public.checkin_chair_attendees((select v from fx where k = 'other')); raise exception 'Other session readable';
+  exception when others then assert sqlerrm = 'Assigned session chair required', sqlerrm; end;
+  raise notice 'PASS: session chairs see only assigned sessions, without committee access';
+end $$;
+reset role;
 rollback;

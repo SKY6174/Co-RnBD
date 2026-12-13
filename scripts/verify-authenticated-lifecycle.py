@@ -350,11 +350,14 @@ def business_flow(browser):
     denied('author', 'POST', '/rest/v1/attendee_registrations', {k: reg[k] for k in ['user_id', 'edition_year', 'category', 'attendance_days']})
     for kind in ['attendance', 'receipt', 'statement']:
         denied('author', 'POST', '/rest/v1/rpc/issue_registration_document', {'p_registration_id': rid, 'p_kind': kind})
-    fresh(chair, '/operations.html')
+    fresh(chair, '/registration-desk.html')
+    expect(chair).to_have_url(BASE + '/staff.html#registrations')
+    chair.once('dialog', lambda dialog: dialog.accept())
     chair.locator(f'[data-registration="{rid}"][data-action=confirm]').click()
-    expect(chair.locator('#operations-message')).to_contain_text('참가를 확정')
+    expect(chair.locator('#staff-loading')).to_contain_text('참가를 확정')
+    chair.once('dialog', lambda dialog: dialog.accept())
     chair.locator(f'[data-registration="{rid}"][data-action=checkin]').click()
-    expect(chair.locator('#operations-message')).to_contain_text('현장 체크인')
+    expect(chair.locator('#staff-loading')).to_contain_text('체크인을 기록')
     assert ok('author', 'GET', f'/rest/v1/attendee_registrations?id=eq.{rid}')[0]['checked_in_at']
     record('05-registration-create-update-duplicate-denial-confirm-checkin')
     fresh(chair, '/document-admin.html')

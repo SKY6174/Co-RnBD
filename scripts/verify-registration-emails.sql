@@ -22,7 +22,7 @@ begin
     (unverified, 're-unverified@example.test', 'authenticated', 'authenticated', null, '{}'),
     (early, 're-early@example.test', 'authenticated', 'authenticated', now(), '{}');
   update public.profiles set full_name = '홍 길동', affiliation = '로컬 검증 기관' where user_id in (chair, member, unverified, early);
-  insert into public.staff_roles (user_id, role) values (chair, 'chair');
+  insert into public.staff_roles (user_id, role, is_super_admin) values (chair, 'chair', true);
   update public.conference_settings set registration_open = true, registration_deadline = now() + interval '7 days' where edition_year = 2026;
   update app_private.review_email_config set enabled = false, registration_enabled = false;
   insert into fx values ('chair', chair), ('member', member), ('unverified', unverified), ('early', early);
@@ -58,7 +58,7 @@ begin
     values ((select v from fx where k = 'unverified'), 2026, 'other', array[date '2027-01-21']);
 
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
-  update public.attendee_registrations set status = 'confirmed' where id = reg;
+  perform public.registration_desk_update(reg, 'confirm');
 end $$;
 reset role;
 
