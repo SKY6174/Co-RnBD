@@ -91,6 +91,10 @@ project again when the verified target matches.
 
 - The primary checkout may be dirty or behind `origin/main`. Do not run `git switch main`,
   `git pull`, `git reset`, `git clean`, or checkout commands over unrelated work to begin a task.
+- Keep `Development/co-rnbd` as the single active Co-R&BD checkout at the Dropbox Development
+  root. When asked to update it, verify the current branch is `main`, inspect for local changes,
+  and use `git merge --ff-only --no-overwrite-ignore origin/main` after fetching and verifying
+  `origin`. Preserve local results and stop on any overwrite conflict.
 - For sequential work, reuse one available, clean Codex-managed worktree outside Dropbox. Verify
   that no other task uses it and that the prior branch is merged or its work is otherwise saved.
   Fetch `origin` there and start a `codex/<topic>` branch from `origin/main` in the same directory.
@@ -105,8 +109,9 @@ project again when the verified target matches.
   code, dependencies, and build-time settings match. Reuse the active production deployment
   when the complete change range qualifies for the existing Ignored Build Step.
   Before any authorized cleanup, use `git worktree list --porcelain` and inspect HEAD, tracked,
-  untracked, and ignored files. Preserve unmerged changes and artifacts. Remove an eligible
-  registered checkout with `git worktree remove` without force.
+  untracked, and ignored files. Preserve branch references and verify a recovery archive before
+  removing a registered checkout with `git worktree remove` without force. Move unregistered
+  Dropbox copies into the existing `Development/_archive` without materializing online-only files.
 - Keep commits focused and exclude `.env` files, credentials, generated temporary files, unrelated
   assets, and other people's edits. Review `git status`, `git diff --check`, and the staged diff
   before committing.
