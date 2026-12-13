@@ -119,7 +119,7 @@ def review(role, pid, recommendation, *, revised=False):
     page.locator(f'[data-action=review][data-id="{pid}"]').click()
     if revised:
         expect(page.locator('#review-state-notice')).to_contain_text('수정본 재심')
-        expect(page.locator('#review-file-links')).to_contain_text('투고·수정본 v2')
+        expect(page.locator('#review-file-links').get_by_role('button', name='최신 수정본 v2 · revision.pdf')).to_be_visible()
     page.locator('#review-comments').fill('합성 심사의견: 연구 결과와 검증 방법을 확인했습니다. ' + recommendation)
     page.locator('#review-recommendation').select_option(recommendation)
     page.locator('#review-conflict').check()

@@ -229,7 +229,24 @@ try:
         b = RECEIPTS['co-rnbd-review/' + r['id']]['body']
         assert '접수 확인' in b['subject'] and '접수 시각:' in b['text'] and ' KST' in b['text']
         assert 'https://co-rnbd.org/submission.html' in b['text']
-    record('thirty-workflow-events-owner-editor-review-notices-and-all-version-idempotent-retries')
+    record('thirty-workflow-events-including-two-direct-re-review-mails-with-chair-cc')
+    for first_attempt, expected in [
+        ('null', 'sending::["programchair@example.test"]'),
+        ('now()', 'cancelled:cc_recipient_role_changed:["cochair@example.test", "programchair@example.test"]'),
+    ]:
+        result = sql(f"""
+          begin;
+          update app_private.conference_staff set revoked_at = now() where staff_role = 'co_chair';
+          update app_private.review_email_outbox
+          set is_test = true, status = 'retry', next_attempt_at = now(), first_attempt_at = {first_attempt}
+          where id = '{revised[0]['id']}';
+          select app_private.process_review_email_queue();
+          select status || ':' || last_error || ':' || (payload->'cc')::text
+          from app_private.review_email_outbox where id = '{revised[0]['id']}';
+          rollback;
+        """)
+        assert expected in result, result
+    record('revoked-cc-removed-before-first-dispatch-and-stale-retry-cancelled')
     chief = sql("select id from auth.users where email='chief@example.test'")
     author = sql("select id from auth.users where email='author@example.test'")
     pid = sql("select id from public.papers where track='master_eng'")
