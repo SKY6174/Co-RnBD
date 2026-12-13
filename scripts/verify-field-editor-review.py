@@ -129,6 +129,8 @@ def publish(role, pid, status):
     print('Checking AE publication: ' + role + ' -> ' + status, flush=True)
     open_desk(page, pid)
     page.locator('#desk-decision').select_option(status)
+    if status == 'accepted':
+        page.locator('#desk-session').select_option('oral_1')
     page.locator('#desk-note').fill('합성 AE 판정: 검증 방법을 보완한 수정본을 제출해 주세요.' if status == 'revision' else '합성 AE 판정: 심사 의견을 검토하여 ' + status)
     page.locator('#chair-decision-submit').click()
     expect(page.locator('#chair-publish-dialog')).to_be_visible()
@@ -203,18 +205,67 @@ def flow(browser):
     chief = PAGES['chief']
     fresh(chief, '/chair.html')
     chief.locator('#committee-panel summary').click()
-    chief.locator('#committee-name').fill('화면 등록 테스트')
-    chief.locator('#committee-email').fill(ACTORS['outsider']['email'])
-    chief.locator('#committee-track').select_option('master_sci')
-    chief.locator('#committee-form button').click()
-    expect(chief.locator('#chair-message')).to_contain_text('위원 구성을 저장')
-    expect(chief.locator('#committee-list')).to_contain_text('계정 연결 완료')
+    chief.locator('#chair-program-panel summary').click()
+    program = chief.locator('#chair-program-stats')
+    expect(program.get_by_role('progressbar', name='구두 채택 목표')).to_have_attribute('value', '0')
+    expect(program.get_by_role('progressbar', name='포스터 채택 목표')).to_have_attribute('max', '30')
+    expect(program.locator('table tbody tr')).to_have_count(4)
+
+    add = chief.get_by_role('button', name='심사위원 추가')
+    dialog = chief.get_by_role('dialog', name='심사위원 추가')
+    add.click()
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('#committee-name')).to_be_focused()
+    chief.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
+    expect(add).to_be_focused()
+
+    add.click()
+    dialog.locator('#committee-name').fill('화면 등록 테스트')
+    dialog.locator('#committee-email').fill(ACTORS['outsider']['email'])
+    dialog.locator('#committee-track').select_option('master_sci')
     for width in [1440, 390]:
         chief.set_viewport_size({'width': width, 'height': 1000})
-        assert chief.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Roster overflow'
-        chief.screenshot(path=str(OUT / f'committee-{width}.png'), full_page=True)
+        assert dialog.evaluate('(el) => el.scrollWidth <= el.clientWidth'), 'Dialog overflow'
+        dialog.screenshot(path=str(OUT / f'committee-dialog-{width}.png'))
+
+    roster_write = lambda url: '/rest/v1/review_committee?on_conflict=' in url
+
+    def fail_roster_write(route):
+        if route.request.method != 'POST':
+            route.fallback()
+            return
+        route.fulfill(status=503, json={'message': '합성 저장 오류'}, headers={'access-control-allow-origin': BASE})
+
+    chief.route(roster_write, fail_roster_write)
+    dialog.get_by_role('button', name='등록·갱신').click()
+    expect(dialog.get_by_role('status')).to_contain_text('합성 저장 오류')
+    expect(dialog.locator('#committee-name')).to_have_value('화면 등록 테스트')
+    expect(dialog.locator('#committee-track')).to_have_value('master_sci')
+    chief.unroute(roster_write, fail_roster_write)
+
+    dialog.get_by_role('button', name='등록·갱신').click()
+    expect(dialog).to_be_hidden()
+    expect(add).to_be_focused()
+    expect(chief.locator('#chair-message')).to_contain_text('위원 구성을 저장')
+    row = chief.locator('#committee-table tbody tr').filter(has_text='화면 등록 테스트')
+    expect(row).to_contain_text(ACTORS['outsider']['email'])
+    expect(row).to_contain_text('계정 연결 완료')
+    row.get_by_role('button', name='화면 등록 테스트 비활성화').click()
+    expect(row.get_by_role('button', name='화면 등록 테스트 활성화', exact=True)).to_be_focused()
+    row.get_by_role('button', name='화면 등록 테스트 활성화', exact=True).click()
+    expect(row.get_by_role('button', name='화면 등록 테스트 비활성화')).to_be_focused()
+
+    for width in [1440, 390]:
+        chief.set_viewport_size({'width': width, 'height': 1000})
+        assert chief.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Desk overflow'
+        if width == 390:
+            table_region = chief.get_by_role('region', name='분야별 심사위원·판정 담당 명부')
+            assert table_region.evaluate('(el) => el.scrollWidth > el.clientWidth')
+        chief.locator('#committee-panel').screenshot(path=str(OUT / f'committee-{width}.png'))
+        chief.locator('#chair-program-panel').screenshot(path=str(OUT / f'program-{width}.png'))
     chief.set_viewport_size({'width': 1440, 'height': 1000})
-    record('committee-browser-save-and-desktop-mobile-layout')
+    record('roster-table-modal-retry-focus-mobile-and-zero-program-counts')
     pid = submit()
     assert ok('reviewer2', 'GET', f'/rest/v1/papers?id=eq.{pid}') == []
     assert ok('outsider', 'GET', f'/rest/v1/papers?id=eq.{pid}') == []
@@ -233,6 +284,9 @@ def flow(browser):
     expect(PAGES['cochair'].locator('#chair-roster-link')).to_be_visible()
     PAGES['cochair'].locator('#chair-roster-link').click()
     expect(PAGES['cochair'].locator('#committee-panel summary')).to_be_focused()
+    PAGES['cochair'].get_by_role('button', name='심사위원 추가').click()
+    expect(PAGES['cochair'].locator('#committee-role option[value=associate_editor]')).to_be_disabled()
+    PAGES['cochair'].get_by_role('button', name='취소', exact=True).click()
     params = {'p_paper_id': pid, 'p_reviewer_id': ACTORS['reviewer1']['id']}
     denied('cochair', 'POST', '/rest/v1/rpc/chair_assign_reviewer', params)
     denied('programchair', 'POST', '/rest/v1/rpc/chair_assign_reviewer', {**params, 'p_reviewer_id': ACTORS['outsider']['id']})
@@ -335,6 +389,11 @@ def flow(browser):
         author.screenshot(path=str(OUT / f'author-workspace-{width}.png'), full_page=True)
     author.set_viewport_size({'width': 1440, 'height': 1000})
     fresh(chief, '/chair.html')
+    chief.locator('#chair-program-panel summary').click()
+    expect(program.get_by_role('progressbar', name='구두 채택 목표')).to_have_attribute('value', '1')
+    expect(program.get_by_role('progressbar', name='구두 채택 목표')).to_have_attribute('max', '20')
+    expect(program.locator('.chair-program-sessions > div').filter(has_text='구두 1').locator('dd')).to_have_text('1편')
+    expect(program.get_by_role('row').filter(has_text='전문기술석사 (공학 분야)').locator('td')).to_have_text(['1', '1'])
     chief.locator('#chair-track-filter').select_option('master_eng')
     expect(chief.locator('[data-filter=all] strong')).to_have_text('1')
     chief.locator('#chair-search').fill('NO MATCH SYNTHETIC FILTER')
