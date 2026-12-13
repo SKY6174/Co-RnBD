@@ -1,5 +1,5 @@
 import { conferenceClient, conferenceConfig, currentEdition, renderConferenceContext, escapeHtml, requireData } from './conference-client.js';
-import { registrationNo, depositorName } from './member-documents.js';
+import { registrationNo, depositorName, one } from './member-documents.js';
 
 const $ = (selector) => document.querySelector(selector);
 const STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -43,7 +43,14 @@ function notice(text, error = false) {
   $('#registration-message').classList.toggle('error', error);
 }
 
+function showWaiver(waived) {
+  $('.registration-fee').hidden = waived;
+  $('#registration-transfer').hidden = waived;
+  $('#registration-waiver').hidden = !waived;
+}
+
 function showSignedOut() {
+  showWaiver(false);
   registration = null;
   $('#registration-account').textContent = '참가 신청에는 계정 로그인이 필요합니다.';
   $('#registration-sign-out-actions').hidden = true;
@@ -134,7 +141,7 @@ async function load() {
     client.from('profiles')
       .select('full_name,affiliation,email').eq('user_id', currentUser.id).single(),
     client.from('attendee_registrations')
-      .select('id,registration_serial,category,attendance_days,status,checked_in_at,created_at')
+      .select('id,registration_serial,category,attendance_days,status,checked_in_at,created_at,staff_registered,registration_billing(status)')
       .eq('edition_year', edition.year).eq('user_id', currentUser.id).maybeSingle(),
   ]);
   if (generation !== authGeneration || user?.id !== currentUser.id) return;
@@ -152,11 +159,18 @@ async function load() {
   $('#registration-category').querySelectorAll('option[value]:not([value=""]):not([value="presenter"])').forEach((option) => {
     option.disabled = presenterOnly;
   });
+  const payment = one(registration?.registration_billing)?.status;
+  const waived = registration?.status !== 'cancelled' && payment === 'waived';
+  showWaiver(waived);
   const current = $('#registration-current');
   current.hidden = !registration;
   if (registration) {
     const selectedDays = registration.attendance_days.map((day) => days.find((entry) => entry.value === day)?.label || day).join(' · ');
-    current.innerHTML = `<div class="operations-note"><strong>${escapeHtml(STATES[registration.status])}</strong><br>${escapeHtml(selectedDays)} · ${escapeHtml(CATEGORIES[registration.category])}<br><small>등록연번 <strong>${escapeHtml(registrationNo(registration))}</strong>${registration.status !== 'cancelled' ? ` · 개인 계좌이체 입금자명 <strong>${escapeHtml(depositorName(profile.full_name, registration))}</strong>` : ''}</small></div>`
+    const paymentNote = waived ? ' · <strong>등록비 면제</strong>'
+      : registration.status !== 'cancelled' && (!payment || payment === 'unpaid')
+        ? ` · 개인 계좌이체 입금자명 <strong>${escapeHtml(depositorName(profile.full_name, registration))}</strong>` : '';
+    const source = registration.staff_registered && registration.status !== 'cancelled' ? ' · 운영진 자동 등록' : '';
+    current.innerHTML = `<div class="operations-note"><strong>${escapeHtml(STATES[registration.status])}</strong>${source}<br>${escapeHtml(selectedDays)} · ${escapeHtml(CATEGORIES[registration.category])}<br><small>등록연번 <strong>${escapeHtml(registrationNo(registration))}</strong>${paymentNote}</small></div>`
       + (registration.status !== 'cancelled' && !registration.checked_in_at
         ? '<div class="operations-actions"><button id="cancel-registration" type="button" class="operations-button secondary">신청 취소</button></div>' : '');
     $('#cancel-registration')?.addEventListener('click', cancelRegistration);
@@ -176,6 +190,8 @@ async function load() {
   notice(presenterOnly && complete && registration?.status !== 'confirmed'
     ? `일반 참가 신청은 마감되었습니다. 채택 원고 발표자는 ${presenterDeadlineText}까지 '논문·사례 발표자'로 신청할 수 있습니다.`
     : !canApply ? '참가 신청은 현재 열려 있지 않습니다. 기존 신청 상태는 아래에서 확인할 수 있습니다.'
+    : registration?.staff_registered && registration.status === 'applied'
+      ? complete ? '운영진으로 자동 등록되었습니다. 참가 날짜와 구분을 확인해 주세요.' : '운영진으로 자동 등록되었습니다. 이름과 소속기관을 확인해 주세요.'
     : !complete ? '이름과 소속기관을 먼저 입력해 주세요.'
       : registration?.status === 'confirmed' ? '참가가 확정되었습니다.'
         : registration?.status === 'applied' ? '신청이 접수되었습니다. 사무국 확인을 기다려 주세요.'

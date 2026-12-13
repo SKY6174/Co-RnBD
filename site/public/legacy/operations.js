@@ -481,6 +481,7 @@ async function loadStaff() {
   $('#committee-roster').innerHTML = roster.length ? roster.map((row) => `<article class="operations-item">
     <h3>${escapeHtml(STAFF_ROLES[row.staff_role] || row.staff_role)} · ${escapeHtml(row.full_name)}${row.affiliation ? ` (${escapeHtml(row.affiliation)})` : ''}</h3>
     <p>${row.active ? `연결됨 · ${escapeHtml(row.linked_email)} · ${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.expires_at)))}까지`
+      : row.linked_email && row.expires_at ? `인증 대기 · ${escapeHtml(row.linked_email)}`
       : row.linked_email ? `권한 없음 (회수·만료) · 이전 연결 ${escapeHtml(row.linked_email)}`
       : row.invited_email ? `가입 대기 · ${escapeHtml(row.invited_email)}로 가입·인증하면 자동 연결` : '이메일 미등록 · 권한 없음'}</p>
     <form class="operations-actions" data-link-committee="${row.id}"><label>계정 이메일 <input type="email" name="email" required autocomplete="off" /></label>
@@ -491,9 +492,9 @@ async function loadStaff() {
   const log = requireData(logResult) || [];
   $('#staff-list').innerHTML = staff.length ? staff.map((row) => `<article class="operations-item">
     <h3>${escapeHtml(row.full_name || '이름 미입력')} · ${escapeHtml(STAFF_ROLES[row.staff_role] || row.staff_role)}</h3>
-    <p>${escapeHtml(row.email)} · ${row.active ? `${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.expires_at)))}까지` : row.revoked_at ? '회수됨' : '만료됨'}${row.last_access_at ? ` · 최근 열람 ${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.last_access_at)))}` : ''}</p>
+    <p>${escapeHtml(row.email)} · ${row.active ? `${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.expires_at)))}까지` : row.revoked_at ? '회수됨' : Date.parse(row.expires_at) > Date.now() ? '인증 대기' : '만료됨'}${row.last_access_at ? ` · 최근 열람 ${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.last_access_at)))}` : ''}</p>
     <span class="operations-meta">${row.active ? '조회 가능' : '권한 없음'}</span>
-    ${row.active ? `<div class="operations-actions"><button type="button" class="operations-button secondary" data-revoke-staff="${row.id}">권한 회수</button></div>` : ''}</article>`).join('')
+    ${!row.revoked_at && Date.parse(row.expires_at) > Date.now() ? `<div class="operations-actions"><button type="button" class="operations-button secondary" data-revoke-staff="${row.id}">권한 회수</button></div>` : ''}</article>`).join('')
     : '<p class="operations-empty">부여한 운영진 권한이 없습니다.</p>';
   $('#staff-log').innerHTML = log.length ? log.map((row) => `<p>${escapeHtml(kstLongDateTimeFormatter.format(new Date(row.accessed_at)))} · ${escapeHtml(row.actor_email)} (${escapeHtml(STAFF_ROLES[row.staff_role] || row.staff_role)}) · ${escapeHtml(STAFF_LISTS[row.list_name] || row.list_name)} ${row.row_count}건</p>`).join('')
     : '<p class="operations-empty">열람 기록이 없습니다.</p>';

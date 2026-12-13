@@ -115,8 +115,10 @@ begin
   raise notice 'PASS: secretariat sees registration status, fee amount, method and payment date, and the other three lists';
 
   assert not app_private.is_chair(), 'Staff grant gave chair power';
-  assert (select count(*) from public.attendee_registrations) = 0, 'Staff can read registrations directly';
-  raise notice 'PASS: the grant gives no chair power and no direct table access';
+  assert (select count(*) from public.attendee_registrations) = 1 and
+    exists(select 1 from public.attendee_registrations where user_id=auth.uid() and staff_registered),
+    'Staff must only read their own automatic registration directly';
+  raise notice 'PASS: the grant gives no chair power and no direct access to other registrations';
 
   begin perform * from public.staff_list_registrations(2027); raise exception 'Other year readable';
   exception when others then assert sqlerrm = 'Staff list access required', sqlerrm; end;
@@ -131,7 +133,7 @@ reset role;
 do $$ begin
   assert (select count(*) from app_private.staff_access_log where actor_email = 'st-secretariat@example.test' and staff_role = 'secretariat') = 4,
     'Expected 4 logged reads';
-  assert (select row_count from app_private.staff_access_log where list_name = 'registrations' and actor_email = 'st-secretariat@example.test') = 1;
+  assert (select row_count from app_private.staff_access_log where list_name = 'registrations' and actor_email = 'st-secretariat@example.test') = (select count(*) from public.attendee_registrations where edition_year=2026);
   raise notice 'PASS: each list read is logged with actor, role, list and row count';
 end $$;
 
@@ -140,7 +142,7 @@ do $$
 declare failed boolean := false;
 begin
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
-  assert (select count(*) from public.chair_staff_access_log(2026)) = 4, 'Chair cannot see the log';
+  assert (select count(*) from public.chair_staff_access_log(2026) where actor_email='st-secretariat@example.test') = 4, 'Chair cannot see the log';
   assert (select active from public.chair_list_staff(2026) where email = 'st-secretariat@example.test');
   perform public.chair_revoke_staff((select v from fx where k = 'grant'));
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'sec')::text, true);
@@ -192,8 +194,8 @@ begin
     assert not found, 'Direct registration update allowed';
   end loop;
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
-  insert into public.attendee_registrations(user_id, edition_year, category, attendance_days)
-    values (auth.uid(), 2026, 'faculty', array[date '2027-01-20']);
+  assert exists(select 1 from public.attendee_registrations where user_id=auth.uid()
+    and edition_year=2026 and staff_registered and status='applied');
   begin
     update public.attendee_registrations set status = 'confirmed' where user_id = auth.uid();
     raise exception 'Self-confirmation allowed';
