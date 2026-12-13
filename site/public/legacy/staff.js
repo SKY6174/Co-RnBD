@@ -14,6 +14,12 @@ const COMMITTEE = { reviewer: '심사위원', associate_editor: '분야위원장
 const ORG_ROLES = { co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
 const PROVIDERS = { email: '이메일', naver: '네이버', google: 'Google' };
 const MEMBER_ROLES = ['chair', 'secretariat'];
+const confirmingRegistrations = new Set();
+const REGISTRATION_CONFIRM_ERRORS = {
+  'Only pending registrations can be confirmed': '이미 처리된 신청입니다. 새로고침 후 확인해 주세요.',
+  'Registration desk access required': '위원장과 사무국만 참가를 확정할 수 있습니다.',
+  'Registration not found': '신청을 찾을 수 없습니다. 새로고침 후 확인해 주세요.',
+};
 const providerText = (row) => (row.providers || []).map((key) => PROVIDERS[key] || key).join(' · ') || '—';
 const ACCOUNT_STATES = { active: '연결됨', unverified: '인증 대기', pending: '가입 대기', no_email: '이메일 미등록' };
 const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '시연' };
@@ -40,6 +46,13 @@ function stage(row) {
   return row.reviewers_assigned ? 'reviewing' : 'waiting';
 }
 
+function registrationConfirmButton(row) {
+  if (!memberAccess || row.status !== 'applied' || !row.registration_serial) return '';
+  const serial = escapeHtml(row.registration_serial);
+  const disabled = confirmingRegistrations.has(row.registration_serial) ? ' disabled' : '';
+  return `<button type="button" class="operations-button secondary staff-confirm" data-confirm-registration="${serial}" aria-label="등록연번 ${serial} 참가 확정"${disabled}>참가 확정</button>`;
+}
+
 const LISTS = {
   registrations: {
     title: '등록 현황',
@@ -54,7 +67,7 @@ const LISTS = {
     ],
     columns: [
       ['등록자', (r) => r.full_name || '이름 미입력', (r) => detail(`등록연번 ${r.registration_serial || '—'}`, `등록번호 ${r.registration_no}`, r.affiliation, r.department, r.position_title, r.email)],
-      ['등록 상태', (r) => label(REG_STATES, r.status), null, (r) => r.status],
+      ['등록 상태', (r) => label(REG_STATES, r.status), null, (r) => r.status, registrationConfirmButton],
       ['참가 구분·일자', (r) => label(CATEGORIES, r.category), (r) => (r.attendance_days || []).map(day).join(', ')],
       ['납부', (r) => label(PAYMENT, r.payment_status), (r) => detail(won(r.fee_amount), METHODS[r.payment_method], dateTime(r.paid_at)), (r) => r.payment_status],
       ['체크인', (r) => dateTime(r.checked_in_at)],
@@ -262,10 +275,10 @@ function render() {
   const startIndex = (page - 1) * PAGE_SIZE;
   $('#staff-head').innerHTML = `<tr>${spec.columns.map(([title]) => `<th scope="col">${title}</th>`).join('')}</tr>`;
   $('#staff-body').innerHTML = visible.slice(startIndex, startIndex + PAGE_SIZE).map((row) => `<tr>${
-    spec.columns.map(([, main, sub, tone], index) => {
+    spec.columns.map(([, main, sub, tone, action], index) => {
       const extra = sub?.(row);
       const value = tone ? `<span class="staff-status" data-state="${escapeHtml(tone(row))}">${display(main(row))}</span>` : display(main(row));
-      const cell = `${value}${extra ? `<span class="staff-cell-detail">${escapeHtml(extra)}</span>` : ''}`;
+      const cell = `${value}${extra ? `<span class="staff-cell-detail">${escapeHtml(extra)}</span>` : ''}${action?.(row) || ''}`;
       return index === 0 ? `<th scope="row">${cell}</th>` : `<td>${cell}</td>`;
     }).join('')
   }</tr>`).join('') || `<tr><td colspan="${spec.columns.length}">${rows.length ? '검색 조건에 맞는 항목이 없습니다.' : '아직 등록된 항목이 없습니다.'}</td></tr>`;
@@ -324,6 +337,7 @@ async function load(list, refresh = false) {
     $('#staff-results').hidden = false;
     $('#staff-updated').textContent = `갱신 ${dateTime(new Date())} KST`;
     feedback.textContent = '';
+    return true;
   } catch (error) {
     if (controller.signal.aborted) return;
     feedback.classList.add('error');
@@ -355,6 +369,38 @@ $('#staff-reset').addEventListener('click', () => {
   $('#staff-filter-fields').querySelectorAll('select').forEach((input) => { input.selectedIndex = 0; });
   applyFilters();
   $('#staff-search').focus();
+});
+$('#staff-body').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-confirm-registration]');
+  if (!button || current !== 'registrations' || !memberAccess) return;
+  const serial = button.dataset.confirmRegistration;
+  const row = rows.find((item) => item.registration_serial === serial && item.status === 'applied');
+  if (!row || confirmingRegistrations.has(serial)) return;
+  const name = row.full_name || `등록연번 ${serial} 신청자`;
+  if (!window.confirm(`${name}님의 참가를 확정할까요?`)) return;
+
+  confirmingRegistrations.add(serial);
+  button.disabled = true;
+  try {
+    const registration = requireData(await client.rpc('registration_desk_list', { p_year: edition.year })
+      .select('id').eq('registration_serial', serial).eq('registration_no', row.registration_no).maybeSingle());
+    if (!registration) throw new Error('Registration not found');
+    requireData(await client.rpc('registration_desk_update', { p_id: registration.id, p_action: 'confirm' }));
+    const restoreFocus = document.activeElement === button || document.activeElement === document.body;
+    if (current === 'registrations' && await load('registrations', true)) {
+      $('#staff-loading').textContent = `${name}님의 참가를 확정했습니다.`;
+      if (restoreFocus && document.activeElement === document.body) $('#staff-refresh').focus({ preventScroll: true });
+    }
+  } catch (error) {
+    if (current !== 'registrations') return;
+    const feedback = $('#staff-loading');
+    feedback.classList.add('error');
+    feedback.textContent = REGISTRATION_CONFIRM_ERRORS[error.message] || '참가를 확정하지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+  } finally {
+    confirmingRegistrations.delete(serial);
+    const visibleButton = $(`#staff-body button[data-confirm-registration="${CSS.escape(serial)}"]`);
+    if (visibleButton) visibleButton.disabled = false;
+  }
 });
 $('#staff-prev').addEventListener('click', () => { page -= 1; render(); });
 $('#staff-next').addEventListener('click', () => { page += 1; render(); });
