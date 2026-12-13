@@ -74,14 +74,18 @@ async function load() {
   renderList();
   renderProgramStats();
 }
+const specialties = (entry) => (entry?.specialties || []).join(' · ');
 function renderCommittee() {
+  const active=committee.filter(entry=>entry.active && entry.committee_role==='reviewer');
+  const people=new Set(active.map(entry=>entry.email)).size;
+  $('#committee-count').textContent=`활성 심사위원 ${people}명 · 분야별 등록 ${active.length}건`;
   $('#committee-list').innerHTML=committee.map(entry=>{
     const name=esc(entry.display_name);
     const action=entry.active?'비활성화':'활성화';
     const canManage=isChief||entry.committee_role==='reviewer';
     return `<tr>
       <th scope="row"><strong>${name}</strong><small>${esc(entry.email)}</small></th>
-      <td>${esc(TRACKS[entry.track]||entry.track)}</td>
+      <td>${esc(TRACKS[entry.track]||entry.track)}${specialties(entry)?`<small>${esc(specialties(entry))}</small>`:''}</td>
       <td>${entry.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원'}</td>
       <td><span class="chair-badge${entry.active?' accepted':''}">${entry.active?'활성':'비활성'}</span></td>
       <td><span class="chair-badge${entry.user_id?'':' revision'}">${entry.user_id?'계정 연결 완료':'계정 연결 대기'}</span></td>
@@ -166,12 +170,12 @@ function reviewerOptions() {
   const fieldCommittee=committee.filter(c=>c.committee_role==='reviewer' && c.track===p.track && c.active && c.user_id);
   const eligible=fieldCommittee.filter(c=>c.user_id!==p.owner_id && !authorEmails.has(c.email)
     && !assigned.has(c.user_id) && !declaredConflict.has(c.user_id));
-  const available=eligible.filter(c=>!q || `${c.display_name} ${c.email} ${c.affiliation||''}`.toLocaleLowerCase().includes(q));
+  const available=eligible.filter(c=>!q || `${c.display_name} ${c.email} ${c.affiliation||''} ${specialties(c)}`.toLocaleLowerCase().includes(q));
   const chooser=$('#chair-reviewer');
   chooser.innerHTML='<option value="">심사위원을 선택하세요</option>'+available.map(c=>{
     const count=papers.filter(paper=>['submitted','under_review'].includes(paper.status)).flatMap(activeReviews)
       .filter(r=>r.reviewer_id===c.user_id && r.review_state!=='submitted').length;
-    return `<option value="${c.user_id}">${esc(c.display_name)} · ${esc(c.affiliation||'소속 미입력')} · 진행 ${count}편</option>`;
+    return `<option value="${c.user_id}">${esc(c.display_name)}${specialties(c)?` · ${esc(specialties(c))}`:''} · ${esc(c.affiliation||'소속 미입력')} · 진행 ${count}편</option>`;
   }).join('');
   if(available.some(c=>c.user_id===prior))chooser.value=prior;
   const help=$('#chair-reviewer-info');
@@ -186,8 +190,10 @@ function reviewerOptions() {
 }
 function reviewerInfo() {
   const info=$('#chair-reviewer-info');
-  const m=membersById.get($('#chair-reviewer').value);
-  info.textContent=m?`${m.email||''} · 전문 분야: ${(m.expertise_tracks||[]).map(t=>TRACKS[t]||t).join(', ')||'미입력'}`:info.dataset.empty;
+  const id=$('#chair-reviewer').value;
+  const entry=committee.find(c=>c.user_id===id && c.track===selected()?.track && c.committee_role==='reviewer' && c.active);
+  const expertise=specialties(entry) || (entry?.expertise_tracks||[]).map(t=>TRACKS[t]||t).join(', ');
+  info.textContent=entry?`${entry.email} · 전문 분야 ${expertise||'미입력'}`:info.dataset.empty;
 }
 function renderReviews(p) {
   const ordered=[...p.reviews].sort((a,b)=>new Date(b.assigned_at)-new Date(a.assigned_at));
@@ -431,6 +437,13 @@ committeeDialog.addEventListener('cancel',event=>{
 committeeForm.addEventListener('submit',async event=>{
   event.preventDefault();
   if(busy||!canAssign||!committeeDialog.open)return;
+  const fields=[...new Set($('#committee-specialties').value.split(/[,，]/).map(value=>value.trim()).filter(Boolean))];
+  if(fields.length>8 || fields.some(field=>[...field].length>40)){
+    committeeStatus.classList.add('error');
+    committeeStatus.textContent='전문 분야는 각 40자 이내로 최대 8개까지 입력해 주세요.';
+    $('#committee-specialties').focus();
+    return;
+  }
   committeeStatus.classList.remove('error');
   committeeStatus.textContent='저장 중입니다.';
   let saved=false;
@@ -439,6 +452,7 @@ committeeForm.addEventListener('submit',async event=>{
       data(await client.from('review_committee').upsert({
         edition_year:edition.year,
         track:$('#committee-track').value,
+        ...(fields.length ? {specialties:fields} : {}),
         committee_role:$('#committee-role').value,
         display_name:$('#committee-name').value.trim(),
         email:$('#committee-email').value.trim().toLowerCase(),
