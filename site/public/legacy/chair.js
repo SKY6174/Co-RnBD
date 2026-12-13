@@ -289,7 +289,7 @@ async function run(action) {
 }
 async function reloadDetail() {await load();if(selectedId)await openPaper(selectedId,false);}
 
-function connectTabs(list) {
+function connectTabs(list, onChange) {
   const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
   const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
   function show(id) {
@@ -300,6 +300,7 @@ function connectTabs(list) {
       tab.tabIndex = active ? 0 : -1;
       panels[index].hidden = !active;
     });
+    onChange?.(id);
   }
   list.addEventListener('click', event => {
     const tab = event.target.closest('[role="tab"]');
@@ -324,7 +325,22 @@ function connectTabs(list) {
   return show;
 }
 
-const showOverviewTab = connectTabs($('#chair-overview-tabs'));
+const overviewHashes = new Map([
+  ['chair-dashboard-tab', '#overview'],
+  ['chair-list-tab', '#submissions'],
+  ['chair-committee-tab', '#reviewers'],
+  ['chair-program-tab', '#presentations'],
+]);
+const showOverviewTab = connectTabs($('#chair-overview-tabs'), (id) => {
+  const hash = overviewHashes.get(id);
+  if (location.hash !== hash) history.replaceState(history.state, '', hash);
+});
+
+function openOverviewFromHash() {
+  const tab = [...overviewHashes].find(([, hash]) => hash === location.hash)?.[0];
+  if (!tab || document.getElementById(tab).hidden) return;
+  closePaper(tab);
+}
 const showPaperTab = connectTabs($('#chair-paper-tabs'));
 
 function closePaper(tab) {
@@ -474,7 +490,16 @@ async function start() {
     $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${DESK_ROLES[deskRole]}`;
     $('#committee-track').innerHTML='<option value="">분야를 선택하세요</option>'+ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
     $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
-    await load();$('#chair-workspace').hidden=false;notice('현재 회차의 접수 원고를 불러왔습니다. 원고를 선택해 담당 분야의 심사 진행·판정을 확인하세요.');
+    const [, staffAccess] = await Promise.all([
+      load(),
+      canAssign ? client.rpc('staff_my_access', { p_year: edition.year }) : null,
+    ]);
+    if (staffAccess?.data?.length) {
+      document.querySelectorAll('[data-chair-staff-list]').forEach(link => { link.hidden = false; });
+    }
+    openOverviewFromHash();
+    window.addEventListener('hashchange', openOverviewFromHash);
+    $('#chair-workspace').hidden=false;notice('현재 회차의 접수 원고를 불러왔습니다. 원고를 선택해 담당 분야의 심사 진행·판정을 확인하세요.');
   }catch(error){notice(friendly(error),true);}
 }
 start();
