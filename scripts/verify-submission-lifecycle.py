@@ -60,6 +60,11 @@ def prepare():
         fixtures['actors'][role] = {'id': actor['id'], 'email': email}
     chair_id = fixtures['actors']['chair']['id']
     sql(f"insert into public.staff_roles(user_id,role) values ('{chair_id}','chair');")
+    sql("""
+        insert into public.review_committee (edition_year, track, committee_role, display_name, email)
+        select 2026, 'master_eng', 'reviewer', split_part(email, '@', 1), email from auth.users
+        where email in ('lifecycle-reviewer@example.test', 'lifecycle-chair@example.test', 'lifecycle-outsider@example.test');
+    """)
     fixture_path.write_text(json.dumps(fixtures, ensure_ascii=False, indent=2))
     fixture_path.chmod(0o600)
     return fixtures

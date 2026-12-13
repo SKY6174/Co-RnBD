@@ -35,6 +35,10 @@ begin
 
   -- Chair requests a revision; then close new submissions to prove revisions use their own deadline.
   perform set_config('request.jwt.claim.sub', chair::text, true);
+  insert into public.review_committee (edition_year, track, committee_role, display_name, email)
+  select fixture.edition_year, fixture.track, 'reviewer', split_part(u.email, '@', 1), lower(u.email)
+  from public.papers fixture cross join auth.users u where fixture.id = paper and u.id in (rev1, rev2)
+  on conflict (edition_year, track, email, committee_role) do nothing;
   perform public.chair_assign_reviewer(paper, rev1, null, '');
   perform public.chair_assign_reviewer(paper, rev2, null, '');
   update public.papers set status = 'revision', decision_note = '로컬 검증 수정 요청', decision_exception_reason = '로컬 검증 예외 판정' where id = paper;
