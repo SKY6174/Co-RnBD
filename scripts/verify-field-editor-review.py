@@ -81,18 +81,20 @@ def fresh(page, path='/submission.html'):
     page.goto(BASE + path, wait_until='networkidle')
 
 
-def open_desk(page, pid):
+def open_desk(page, pid, tab='manuscript'):
     fresh(page, '/chair.html')
     expect(page.locator('#chair-workspace')).to_be_visible()
+    page.locator('#chair-list-tab').click()
     page.locator(f'[data-open="{pid}"]').click()
     expect(page.locator('#chair-detail')).to_be_visible()
     expect(page.locator('#chair-decision-section h3')).to_have_text('학술위원장 판정·저자 통보')
     expect(page.locator('#chair-message')).to_contain_text('최신')
+    page.locator(f'#chair-{tab}-tab').click()
 
 
 def assign(pid, assigning_role='chief'):
     page = PAGES[assigning_role]
-    open_desk(page, pid)
+    open_desk(page, pid, 'review')
     for count, role in enumerate(['reviewer1', 'reviewer2'], start=1):
         page.locator('#chair-reviewer').select_option(ACTORS[role]['id'])
         page.locator('#chair-assignment-form button[type=submit]').click()
@@ -130,7 +132,7 @@ def review(role, pid, recommendation, *, revised=False):
 def publish(role, pid, status):
     page = PAGES[role]
     print('Checking AE publication: ' + role + ' -> ' + status, flush=True)
-    open_desk(page, pid)
+    open_desk(page, pid, 'decision')
     page.locator('#desk-decision').select_option(status)
     if status == 'accepted':
         page.locator('#desk-session').select_option('oral_1')
@@ -207,12 +209,22 @@ def flow(browser):
         ok('chief', 'POST', '/rest/v1/review_committee', {'edition_year': 2026, 'track': editor_track, 'committee_role': 'associate_editor', 'display_name': '테스트AE ' + role, 'email': ACTORS[role]['email']})
     chief = PAGES['chief']
     fresh(chief, '/chair.html')
-    chief.locator('#committee-panel summary').click()
-    chief.locator('#chair-program-panel summary').click()
+    expect(chief.locator('#chair-dashboard')).to_be_visible()
+    expect(chief.locator('#chair-list-panel')).to_be_hidden()
+    chief.locator('#chair-dashboard-tab').focus()
+    chief.keyboard.press('ArrowRight')
+    expect(chief.locator('#chair-list-tab')).to_be_focused()
+    expect(chief.locator('#chair-list-panel')).to_be_visible()
+    expect(chief.locator('#chair-dashboard')).to_be_hidden()
+    chief.keyboard.press('End')
+    expect(chief.locator('#chair-program-tab')).to_be_focused()
     program = chief.locator('#chair-program-stats')
     expect(program.get_by_role('progressbar', name='구두 채택 목표')).to_have_attribute('value', '0')
     expect(program.get_by_role('progressbar', name='포스터 채택 목표')).to_have_attribute('max', '30')
     expect(program.locator('table tbody tr')).to_have_count(4)
+    chief.keyboard.press('ArrowLeft')
+    expect(chief.locator('#chair-committee-tab')).to_be_focused()
+    expect(program).to_be_hidden()
 
     add = chief.get_by_role('button', name='심사위원 추가')
     dialog = chief.get_by_role('dialog', name='심사위원 추가')
@@ -261,11 +273,13 @@ def flow(browser):
 
     for width in [1440, 390]:
         chief.set_viewport_size({'width': width, 'height': 1000})
+        chief.locator('#chair-committee-tab').click()
         assert chief.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Desk overflow'
         if width == 390:
             table_region = chief.get_by_role('region', name='분야별 심사위원·판정 담당 명부')
             assert table_region.evaluate('(el) => el.scrollWidth > el.clientWidth')
         chief.locator('#committee-panel').screenshot(path=str(OUT / f'committee-{width}.png'))
+        chief.locator('#chair-program-tab').click()
         chief.locator('#chair-program-panel').screenshot(path=str(OUT / f'program-{width}.png'))
     chief.set_viewport_size({'width': 1440, 'height': 1000})
     record('roster-table-modal-retry-focus-mobile-and-zero-program-counts')
@@ -286,11 +300,11 @@ def flow(browser):
         ok('cochair', 'PATCH', '/rest/v1/review_committee?id=eq.' + row['id'], {'active': False})
     fresh(PAGES['cochair'])
     expect(PAGES['cochair'].locator('#submission-chair-links')).to_be_visible()
-    open_desk(PAGES['cochair'], pid)
+    open_desk(PAGES['cochair'], pid, 'review')
     expect(PAGES['cochair'].locator('#chair-assignment-submit')).to_be_disabled()
     expect(PAGES['cochair'].locator('#chair-roster-link')).to_be_visible()
     PAGES['cochair'].locator('#chair-roster-link').click()
-    expect(PAGES['cochair'].locator('#committee-panel summary')).to_be_focused()
+    expect(PAGES['cochair'].locator('#chair-committee-tab')).to_be_focused()
     PAGES['cochair'].get_by_role('button', name='심사위원 추가').click()
     expect(PAGES['cochair'].locator('#committee-role option[value=associate_editor]')).to_be_disabled()
     PAGES['cochair'].get_by_role('button', name='취소', exact=True).click()
@@ -309,8 +323,9 @@ def flow(browser):
         'p_replace_review_id': current['reviews'][0]['id'], 'p_reason': '교체 후보는 다른 분야만 등록했습니다.'})
     assert paper(pid)['reviews'] == current['reviews']
     denied('cochair', 'PATCH', f'/rest/v1/papers?id=eq.{pid}', {'title': 'FORGED TITLE'})
-    open_desk(PAGES['cochair'], pid)
+    open_desk(PAGES['cochair'], pid, 'decision')
     expect(PAGES['cochair'].locator('#chair-decision-form')).to_be_hidden()
+    PAGES['cochair'].locator('#chair-review-tab').click()
     for width in [1440, 390]:
         PAGES['cochair'].set_viewport_size({'width': width, 'height': 1000})
         assert PAGES['cochair'].evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Review assignment overflow'
@@ -318,13 +333,15 @@ def flow(browser):
     # Reviewer access must not turn a different-field AE desk into an editorial desk.
     assert ok('reviewer2', 'GET', f'/rest/v1/papers?id=eq.{pid}')
     fresh(PAGES['reviewer2'], '/chair.html')
+    expect(PAGES['reviewer2'].locator('#chair-committee-tab')).to_be_hidden()
     expect(PAGES['reviewer2'].locator(f'[data-open="{pid}"]')).to_have_count(0)
     expect(PAGES['reviewer2'].locator('#chair-track-filter option[value=master_eng]')).to_have_count(0)
     denied('reviewer1', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
     denied('reviewer1', 'POST', '/rest/v1/rpc/chair_publish_decision', {**snapshot(pid), 'p_exception_reason': '위조 예외 판정 사유'})
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
-    open_desk(PAGES['reviewer1'], pid)
+    open_desk(PAGES['reviewer1'], pid, 'review')
     expect(PAGES['reviewer1'].locator('#chair-assignment-form')).to_be_hidden()
+    PAGES['reviewer1'].locator('#chair-decision-tab').click()
     expect(PAGES['reviewer1'].locator('#chair-decision-submit')).to_be_disabled()
     record('field-scope-and-write-boundaries-and-incomplete-decision-denials')
     review('reviewer1', pid, 'revise')
@@ -461,25 +478,48 @@ def flow(browser):
         author.screenshot(path=str(OUT / f'author-workspace-{width}.png'), full_page=True)
     author.set_viewport_size({'width': 1440, 'height': 1000})
     fresh(chief, '/chair.html')
-    chief.locator('#chair-program-panel summary').click()
+    chief.locator('#chair-program-tab').click()
     expect(program.get_by_role('progressbar', name='구두 채택 목표')).to_have_attribute('value', '1')
     expect(program.get_by_role('progressbar', name='구두 채택 목표')).to_have_attribute('max', '20')
     expect(program.locator('.chair-program-sessions > div').filter(has_text='구두 1').locator('dd')).to_have_text('1편')
     expect(program.get_by_role('row').filter(has_text='전문기술석사 (공학 분야)').locator('td')).to_have_text(['1', '1'])
+    chief.locator('#chair-list-tab').click()
     chief.locator('#chair-track-filter').select_option('master_eng')
+    chief.locator('#chair-dashboard-tab').click()
     expect(chief.locator('[data-filter=all] strong')).to_have_text('1')
+    chief.locator('#chair-list-tab').click()
     chief.locator('#chair-search').fill('NO MATCH SYNTHETIC FILTER')
     expect(chief.locator('#chair-empty')).to_be_visible()
     chief.locator('#chair-reset-filters').click()
     expect(chief.locator('#chair-rows tr')).to_have_count(2)
+    chief.locator('#chair-dashboard-tab').click()
+    chief.locator('#chair-priority-action').click()
+    expect(chief.locator('#chair-list-tab')).to_have_attribute('aria-selected', 'true')
+    chief.locator('#chair-dashboard-tab').click()
     chief.locator('[data-filter=accepted]').click()
-    expect(chief.locator('[data-filter=accepted]')).to_be_focused()
+    expect(chief.locator('#chair-search')).to_be_focused()
+    expect(chief.locator('#chair-status-filter')).to_have_value('accepted')
     expect(chief.locator('#chair-rows progress')).to_have_attribute('value','2')
     chief.locator(f'[data-open="{pid}"]').click()
     expect(chief.locator('#chair-next-step')).to_contain_text('채택 원고')
+    for width in [1440, 390]:
+        chief.set_viewport_size({'width': width, 'height': 1000})
+        titles = set()
+        for name in ['manuscript', 'review', 'decision', 'email']:
+            tab = chief.locator(f'#chair-{name}-tab')
+            tab.click()
+            expect(tab).to_have_attribute('aria-selected', 'true')
+            panel = chief.get_by_role('tabpanel')
+            expect(panel).to_have_count(1)
+            titles.add(panel.locator('.chair-view-heading h3').evaluate('(el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight].join()'))
+            assert chief.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Chair detail tab overflow'
+        assert len(titles) == 1
+        chief.locator('#chair-decision-tab').click()
+        chief.locator('#chair-detail').screenshot(path=str(OUT / f'chair-detail-tabs-{width}.png'))
     chief.locator('#chair-back').click()
     expect(chief.locator(f'[data-open="{pid}"]')).to_be_focused()
     chief.locator('#chair-reset-filters').click()
+    chief.locator('#chair-dashboard-tab').click()
     for width in [1440, 390]:
         chief.set_viewport_size({'width': width, 'height': 1000})
         assert chief.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Chair overview overflow'

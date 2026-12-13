@@ -102,12 +102,14 @@ def author_paper(page):
 def chair_paper(page):
     fresh(page, '/chair.html')
     expect(page.locator('#chair-workspace')).to_be_visible()
+    page.locator('#chair-list-tab').click()
     page.locator(f'[data-open="{PID}"]').click()
     expect(page.locator('#chair-detail')).to_be_visible()
     expect(page.locator('#chair-message')).to_contain_text('최신')
 
 
 def assign(page, role):
+    page.locator('#chair-review-tab').click()
     page.locator('#chair-reviewer').select_option(ACTORS[role]['id'])
     page.locator('#chair-assignment-form button[type=submit]').click()
     expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
@@ -127,6 +129,7 @@ def review(page, draft=False, recommendation='accept'):
 
 
 def publish(page, status):
+    page.locator('#chair-decision-tab').click()
     page.locator('#desk-decision').select_option(status)
     if status == 'accepted':
         page.locator('#desk-presentation').select_option('oral')
@@ -267,6 +270,7 @@ def business_flow(browser):
     assign(chair, 'reviewer-b')
     assert len([r for r in paper()['reviews'] if not r['revoked_at']]) == 2
     assert request('reviewer-a', 'GET', stored) == (200, v1.read_bytes())
+    chair.locator('#chair-manuscript-tab').click()
     with chair.expect_download() as download:
         chair.get_by_role('button', name='HWPX 내려받기').click()
     assert download.value.suggested_filename == v1.name
@@ -322,6 +326,7 @@ def business_flow(browser):
     assert code == 200 and content == final.read_bytes()
     denied('reviewer-a', 'GET', '/storage/v1/object/authenticated/paper-pdfs/' + file['storage_path'])
     chair_paper(chair)
+    chair.locator('#chair-decision-tab').click()
     chair.locator('#chair-final-confirm').check()
     chair.locator('#chair-final-form button').click()
     expect(chair.locator('#chair-message')).to_contain_text('최종본 v3 확인 완료')

@@ -62,7 +62,10 @@ with sync_playwright() as p:
                 expect(page.locator('#committee-add')).to_have_text('＋ 심사위원 추가')
                 expect(page.locator('#committee-dialog')).to_be_hidden()
                 expect(page.locator('#committee-table thead th')).to_have_count(6)
-                expect(page.locator('#chair-program-panel summary')).to_have_text('발표 편성·분야별 현황')
+                expect(page.locator('#chair-program-panel h2')).to_have_text('발표 편성·분야별 현황')
+                expect(page.locator('#chair-overview-tabs [role=tab]')).to_have_count(4)
+                expect(page.locator('#chair-paper-tabs [role=tab]')).to_have_count(4)
+                expect(page.locator('#chair-dashboard-tab')).to_have_attribute('aria-selected', 'true')
             if route == 'submission':
                 expect(page.locator('#workflow-title').locator('..').locator('..')).to_contain_text('투고부터 심사까지')
                 expect(page.locator('#submission-guide')).to_contain_text('등록한 분야별 심사위원 중 2명을 배정')
