@@ -22,7 +22,6 @@ const LEGACY_SLUGS = [
   "verify",
   "checkin",
   "checkin-scan",
-  "registration-desk",
 ] as const;
 
 // Supabase project origin for API, Auth, Storage and Realtime. Falls back to any
@@ -87,11 +86,18 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return ["/checkin-admin", "/checkin-admin.html"].map((source) => ({
-      source,
-      destination: "/checkin-scan.html?settings=1",
-      permanent: false,
-    }));
+    return [
+      ...["/checkin-admin", "/checkin-admin.html"].map((source) => ({
+        source,
+        destination: "/checkin-scan.html?settings=1",
+        permanent: false,
+      })),
+      ...["/registration-desk", "/registration-desk.html"].map((source) => ({
+        source,
+        destination: "/staff.html#registrations",
+        permanent: false,
+      })),
+    ];
   },
   async rewrites() {
     return [

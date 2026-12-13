@@ -109,7 +109,7 @@ function showResult(kind, row, extra = '') {
   if (kind === 'repeat' && row?.scanned_at) parts.push(`처음 스캔 ${TIME.format(new Date(row.scanned_at))}`);
   if (row?.checked_in_at && kind !== 'checked_in') parts.push(`체크인 ${DATE_TIME.format(new Date(row.checked_in_at))}`);
   if (kind === 'checked_in' && row?.checked_in_at) parts.push(`체크인 ${TIME.format(new Date(row.checked_in_at))}`);
-  if (kind === 'not_confirmed') parts.push('참가 등록 확인 화면에서 확정한 뒤 다시 스캔하세요.');
+  if (kind === 'not_confirmed') parts.push('운영 현황의 등록 현황에서 참가를 확정한 뒤 다시 스캔하세요.');
   if (extra && RESULTS[kind]) parts.push(extra);
   $('#scan-result-detail').textContent = parts.join(' · ');
 }
