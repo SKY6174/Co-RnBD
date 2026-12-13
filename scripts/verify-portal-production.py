@@ -37,11 +37,12 @@ with sync_playwright() as p:
     for table in ['papers', 'profiles', 'reviews', 'paper_files', 'paper_events', 'paper_final_checks', 'attendee_registrations']:
         denied = context.request.get(config['url'] + '/rest/v1/' + table + '?select=*&limit=1', headers=headers)
         assert denied.status in [401, 403], (table, denied.status)
-    for rpc, payload in [('chair_assign_reviewer', {'p_paper_id': None, 'p_reviewer_id': None}),
+    for rpc, payload in [('review_desk_role', {}), ('review_desk_pool_accounts', {}),
+                         ('chair_assign_reviewer', {'p_paper_id': None, 'p_reviewer_id': None}),
                          ('chair_publish_decision', {'p_paper_id': None, 'p_status': 'accepted', 'p_note': '', 'p_presentation': None, 'p_session': None, 'p_exception_reason': '', 'p_expected_updated_at': None, 'p_expected_reviews': []})]:
         denied = context.request.post(config['url'] + '/rest/v1/rpc/' + rpc, headers=headers, data=json.dumps(payload))
         assert denied.status in [401, 403], (rpc, denied.status)
-    checks.append('Anonymous access to seven private tables and both chair RPCs denied')
+    checks.append('Anonymous access to seven private tables and four review RPCs denied')
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('request', lambda request: config_requests.append(request.url) if request.url.endswith('/api/config') else None)
@@ -55,11 +56,12 @@ with sync_playwright() as p:
             expect(page.locator(ready)).to_be_visible()
             expect(page.locator(private)).to_be_hidden()
             if route == 'chair':
-                expect(page.locator('#chair-assignment-form')).to_contain_text('심사위원 2명 필수')
+                expect(page.locator('#chair-assignment-form')).to_contain_text('등록된 심사위원 중 2명을 배정')
+                expect(page.locator('#chair-decision-section h3')).to_have_text('학술위원장 판정·저자 통보')
                 expect(page.locator('#chair-decision-submit')).to_be_disabled()
             if route == 'submission':
                 expect(page.locator('#workflow-title').locator('..').locator('..')).to_contain_text('투고부터 심사까지')
-                expect(page.locator('main')).to_contain_text('원고별로 심사위원 2명을 배정')
+                expect(page.locator('#submission-guide')).to_contain_text('등록한 분야별 심사위원 중 2명을 배정')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (route, width)
             page.screenshot(path=str(OUT / f'production-{route}-{width}.png'), full_page=True)
     assert len(config_requests) == 1, len(config_requests)
