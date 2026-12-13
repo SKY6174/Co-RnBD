@@ -39,7 +39,7 @@ begin
   select id into main_paper from public.papers where track='master_eng' and status='accepted' and id<>fixture;
   assert main_paper is not null;
   select count(*) into n from app_private.review_email_outbox where paper_id=main_paper and kind='author_resubmission_receipt';
-  update public.papers set status='revision',decision_note='Synthetic receipt revision request' where id=main_paper;
+  update public.papers set status='revision',decision_note='Synthetic receipt revision request',final_presentation=null,assigned_session=null where id=main_paper;
   perform set_config('request.jwt.claim.sub',author_id::text,true);
   update public.papers set abstract=abstract||' receipt revision draft' where id=main_paper;
   assert (select count(*) from app_private.review_email_outbox where paper_id=main_paper and kind='author_resubmission_receipt')=n,'Revision draft produced receipt';

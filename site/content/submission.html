@@ -92,7 +92,7 @@
                 <div class="author-table-wrap"><table class="author-table"><thead><tr><th scope="col">이름</th><th scope="col">소속</th><th scope="col">이메일</th><th scope="col">비고</th><th scope="col">관리</th></tr></thead><tbody id="paper-authors"></tbody></table></div>
                 <button id="add-author" type="button" class="portal-button secondary">저자 추가</button>
               </fieldset>
-              <label class="file-label"><span id="paper-file-label">원고 파일</span><small id="paper-file-help">HWPX 또는 PDF · 20 MB 이하 · 제출 시 필수</small><input id="paper-file" type="file" accept=".hwpx,application/hwp+zip,.pdf,application/pdf" aria-describedby="paper-file-help" /></label>
+              <label class="file-label"><span id="paper-file-label">원고 파일</span><small id="paper-file-help">HWPX 또는 PDF · 20 MB 이하 · 제출 시 필수</small><input id="paper-file" type="file" accept=".hwpx,application/hwp+zip,.pdf,application/pdf" aria-labelledby="paper-file-label" aria-describedby="paper-file-help" /></label>
               <div class="form-hint-blocks" aria-label="제출 체크포인트">
                 <div class="form-hint-block"><span>CONTACT</span><strong>연락 담당자 자동 입력</strong><p>제출 계정 정보로 먼저 채워지며 필요 시 수정할 수 있습니다.</p></div>
                 <div class="form-hint-block"><span>SECURITY</span><strong>기업 기밀·미공개 정보 제외</strong><p>자료집 또는 웹 공개는 추후 별도 동의를 받아 진행합니다.</p></div>
@@ -111,7 +111,7 @@
               <input type="hidden" id="final-paper-id" />
               <p id="final-status" class="field-help"></p>
               <p class="form-alert" role="note">같은 접수번호에 새 <strong>최종본 PDF</strong>를 추가합니다. 최초 제출 파일과 수정본은 파일 이력에서 확인할 수 있습니다.</p>
-              <label class="file-label">최종본 PDF<small id="final-file-help">PDF · 20 MB 이하</small><input id="final-file" type="file" accept="application/pdf,.pdf" aria-describedby="final-file-help final-status" required /></label>
+              <label class="file-label"><span id="final-file-label">최종본 PDF</span><small id="final-file-help">PDF · 20 MB 이하</small><input id="final-file" type="file" accept="application/pdf,.pdf" aria-labelledby="final-file-label" aria-describedby="final-file-help final-status" required /></label>
               <div class="form-actions"><button id="final-submit" type="submit" class="portal-button">최종본 업로드</button></div>
               <fieldset class="committee-fields" id="consent-fieldset"><legend>자료집 공개 여부</legend>
                 <p class="field-help">CFP에 따라 공개에 동의한 최종본만 자료집(온라인 공개 포함)에 수록합니다. 동의하지 않아도 채택과 발표는 그대로 유지됩니다. 채택 상태인 동안 바꿀 수 있습니다.</p>

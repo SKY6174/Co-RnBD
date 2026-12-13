@@ -431,6 +431,8 @@
 }
 #paper-file-links strong { flex-basis:100%; }
 #paper-file-links button { min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.decision-summary { word-break:keep-all; overflow-wrap:anywhere; }
+.decision-steps li + li { margin-top:4px; }
 .decision-summary .text-action { display:inline-block; margin-top:8px; }
 @media (max-width:640px) {
   .author-followup { padding:14px; }

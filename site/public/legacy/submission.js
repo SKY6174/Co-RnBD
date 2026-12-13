@@ -580,8 +580,8 @@ async function openAuthor(paperId = '') {
     feedbackPanel.hidden=!feedback.length&&!decided;
     const decisionSummary = decided ? `
       <div class="decision-summary decision-${esc(paper.status)}">
-        <span class="portal-kicker">DECISION</span>
-        <h3>학술위원회 판정 ${esc(DECISION_LABELS[paper.status])}</h3>
+        <span class="portal-kicker">학술위원회 판정</span>
+        <h3>${esc(DECISION_LABELS[paper.status])}</h3>
         ${paper.decision_note ? `<p class="chair-prose">${esc(paper.decision_note)}</p>` : ''}
         ${paper.decision_exception_reason ? `<p class="field-help">예외 판정 사유 ${esc(paper.decision_exception_reason)}</p>` : ''}
         ${paper.decision_published_at ? `<p class="field-help">공개 ${esc(kstMediumDateTimeFormatter.format(new Date(paper.decision_published_at)))}</p>` : ''}
