@@ -302,6 +302,7 @@
 .staff-table tr:last-child > td, .staff-table tbody tr:last-child > th { border-bottom: 0; }
 .staff-cell-detail { display: block; min-width: 0; margin-top: .18rem; color: var(--staff-muted); font-size: .75rem; font-weight: 400; overflow-wrap: anywhere; }
 .staff-status { display: inline-block; padding: .2rem .55rem; border-radius: 2rem; background: #edf1ef; color: #354d42; font-size: .75rem; font-weight: 800; white-space: nowrap; }
+.operations-button.staff-confirm { display: flex; min-height: 44px; width: max-content; margin-top: .35rem; padding-inline: .7rem; }
 .staff-status:is([data-state="confirmed"], [data-state="active"], [data-state="accepted"], [data-state="paid"], [data-state="decided"]) { background: #e0f2e6; color: #18563c; }
 .staff-status:is([data-state="applied"], [data-state="pending"], [data-state="unverified"], [data-state="waiting"], [data-state="unpaid"], [data-state="revision"]) { background: #f9edd8; color: #734511; }
 .staff-status:is([data-state="reviewing"], [data-state="deciding"], [data-state="under_review"], [data-state="submitted"]) { background: #e8edfb; color: #334883; }
