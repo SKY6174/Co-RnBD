@@ -99,6 +99,25 @@ begin
   if n <> 8 then raise exception 'expected 8 feedback events, got %', n; end if;
 end $$;
 
+-- Resend reports primary and CC outcomes on the same notification ID.
+insert into fx select k, gen_random_uuid() from unnest(array['g','pg']) k;
+insert into app_private.review_email_outbox (id, event_key, recipient_email, kind, payload, status, provider_id)
+values ((select v from fx where k='g'), 'fb:g', 'reviewer@example.test', 'reviewer_assignment',
+        '{"version":9,"cc":["cc-chair@example.test"]}', 'sent', (select v::text from fx where k='pg'));
+
+do $$
+begin
+  assert pg_temp.fb('cc-unknown','email.complained','g','{"recipient":"unknown@example.test"}') = 'ignored';
+  assert pg_temp.fb('cc-missing','email.complained','g') = 'ignored';
+  assert pg_temp.fb('cc-bounce','email.bounced','g','{"recipient":"cc-chair@example.test","bounceType":"Permanent"}') = 'recorded';
+  assert pg_temp.fb('cc-bounce','email.bounced','g','{"recipient":"cc-chair@example.test","bounceType":"Permanent"}') = 'duplicate';
+  assert exists (select 1 from app_private.email_suppressions where email='cc-chair@example.test' and reason='bounce');
+  assert not exists (select 1 from app_private.email_suppressions where email in ('reviewer@example.test', 'unknown@example.test'));
+  assert (select delivery_state is null from app_private.review_email_outbox where event_key='fb:g');
+  assert pg_temp.fb('cc-primary','email.delivered','g','{"recipient":"reviewer@example.test"}') = 'recorded';
+  assert (select delivery_state from app_private.review_email_outbox where event_key='fb:g') = 'delivered';
+end $$;
+
 -- anon may call the RPC (token-gated) but cannot read the private tables
 set local role anon;
 do $$
