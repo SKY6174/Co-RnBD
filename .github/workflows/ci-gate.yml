@@ -31,6 +31,8 @@ jobs:
         run: node .github/scripts/build-scope.mjs github
       - name: Verify conservative build selection
         run: node --test .github/scripts/build-scope.test.mjs
+      - name: Check linked worktree command syntax
+        run: sh -n scripts/sync-worktree.sh
       - name: Read pinned Supabase CLI version
         if: steps.scope.outputs.app == 'true'
         id: supabase-version
