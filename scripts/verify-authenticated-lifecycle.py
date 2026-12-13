@@ -288,13 +288,13 @@ def business_flow(browser):
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
     revised = paper()
-    assert revised['status'] == 'submitted' and len(revised['paper_files']) == 2
+    assert revised['status'] == 'under_review' and len(revised['paper_files']) == 2
+    assert {r['reviewer_id'] for r in revised['reviews'] if r['manuscript_submitted_at'] == revised['submitted_at']} == {
+        ACTORS[role]['id'] for role in ['reviewer-a', 'reviewer-b']
+    }
     revision = next(file for file in revised['paper_files'] if file['version'] == 2)
     assert revision['storage_path'].endswith('.pdf')
     assert request('author', 'GET', '/storage/v1/object/authenticated/paper-pdfs/' + revision['storage_path']) == (200, v2.read_bytes())
-    chair_paper(chair)
-    assign(chair, 'reviewer-a')
-    assign(chair, 'reviewer-b')
     review(a)
     review(b)
     chair_paper(chair)

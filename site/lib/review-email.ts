@@ -20,10 +20,11 @@ const CATEGORIES: Record<string, string> = { student: '학생·졸업생', facul
 const REGISTRATION_PAGE = 'https://co-rnbd.org/registration.html';
 
 type MailEvent = {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8; eventId: string; kind: 'reviewer_assignment' | 'decision' | 'review_submitted' | 'paper_submitted' | 'paper_resubmitted' | 'author_submission_receipt' | 'author_resubmission_receipt' | RegistrationKind | 'announcement' | 'consent_notice';
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; eventId: string; kind: 'reviewer_assignment' | 'decision' | 'review_submitted' | 'paper_submitted' | 'paper_resubmitted' | 'author_submission_receipt' | 'author_resubmission_receipt' | RegistrationKind | 'announcement' | 'consent_notice';
   recipient: string; recipientName: string; paperId: string; paperTitle: string;
   conferenceTitle: string; editionYear: number; track: string;
   replyTo?: typeof OFFICE_REPLY_TO | typeof CHAIR_REPLY_TO;
+  cc?: string[];
   registrationId?: string; registrationStatus?: string; category?: string; attendanceDays?: string[];
   subject?: string; body?: string; promotional?: boolean; consentedAt?: string; unsubscribeToken?: string;
   action?: 'granted' | 'withdrawn'; source?: 'mypage' | 'registration' | 'unsubscribe_link'; processedAt?: string;
@@ -47,13 +48,19 @@ export function parseMailEvent(value: unknown): MailEvent | null {
   // office@ stays valid for rows queued before role-based replies; chair@ only for editorial kinds.
   if (e.replyTo !== undefined && e.replyTo !== OFFICE_REPLY_TO
     && !(e.replyTo === CHAIR_REPLY_TO && CHAIR_KINDS.has(String(e.kind)))) return null;
+  const reReview = e.kind === 'reviewer_assignment' && e.version === 9;
+  if (reReview) {
+    if (!Array.isArray(e.cc) || e.cc.length > 49 || !e.cc.every(address => text(address, 254, 3) && EMAIL.test(address))) return null;
+    const copies = new Set(e.cc.map(address => address.toLowerCase()));
+    if (copies.size !== e.cc.length || copies.has(String(e.recipient).toLowerCase())) return null;
+  } else if (e.cc !== undefined) return null;
   if (Object.hasOwn(REGISTRATION_KINDS, String(e.kind))) return parseRegistrationEvent(e);
   if (e.kind === 'announcement') return parseAnnouncementEvent(e);
   if (e.kind === 'consent_notice') return parseConsentNotice(e);
   const paperSubmission = e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted';
   const authorReceipt = e.kind === 'author_submission_receipt' || e.kind === 'author_resubmission_receipt';
   const expectedVersion = authorReceipt ? 4 : paperSubmission ? 3 : e.kind === 'review_submitted' ? 2 : 1;
-  const validVersion = e.version === expectedVersion || (e.kind === 'decision' && e.version === 8);
+  const validVersion = e.version === expectedVersion || (e.kind === 'decision' && e.version === 8) || reReview;
   if (!validVersion || !text(e.eventId, 36, 36) || !UUID.test(e.eventId)
     || !text(e.paperId, 36, 36) || !UUID.test(e.paperId)
     || !['reviewer_assignment', 'decision', 'review_submitted', 'paper_submitted', 'paper_resubmitted', 'author_submission_receipt', 'author_resubmission_receipt'].includes(String(e.kind))
@@ -91,7 +98,8 @@ export function renderMail(e: MailEvent) {
   if (e.kind === 'review_submitted') return renderReviewSubmitted(e);
   if (e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted') return renderPaperSubmitted(e);
   const assigned = e.kind === 'reviewer_assignment';
-  const heading = assigned ? '논문 심사 배정 요청' : DECISIONS[e.decision!];
+  const reReview = assigned && e.version === 9;
+  const heading = reReview ? '수정본 재심 요청' : assigned ? '논문 심사 배정 요청' : DECISIONS[e.decision!];
   const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`.replace(/[\r\n]/g, ' ');
   const legacyInstruction = assigned
     ? '논문 심사가 배정되었습니다. 포털에 로그인한 뒤 ‘심사 배정’에서 원고를 확인해 주세요. 저자·소속·과제의 이해관계를 확인하고, 이해관계가 있으면 사유와 함께 배정을 거절해 주세요.'
@@ -101,10 +109,13 @@ export function renderMail(e: MailEvent) {
         ? '원고가 채택되었습니다. 최종본 제출 단계와 후속 안내는 포털에서 확인해 주세요.'
         : '심사 결과 원고가 반려되었습니다. 공개된 판정 사유와 심사의견은 포털에서 확인해 주세요.';
   const updatedDecision = e.version === 8 && e.kind === 'decision';
-  const instruction = updatedDecision ? AUTHOR_DECISION_INSTRUCTIONS[e.decision!] : legacyInstruction;
+  const instruction = reReview
+    ? '수정본이 접수되어 재심이 배정되었습니다. 포털에 로그인한 뒤 ‘심사 배정’에서 최신 수정본과 이전 버전을 확인하고, 보완 사항의 반영 여부와 채택·추가 수정·반려 권고를 입력해 주세요. 최종 판정은 학술위원회에서 확정합니다.'
+    : updatedDecision ? AUTHOR_DECISION_INSTRUCTIONS[e.decision!] : legacyInstruction;
   const portalNotice = updatedDecision
     ? '원고 파일과 상세 심사의견은 투고 계정으로 포털에서 확인해 주세요.'
-    : 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요.';
+    : reReview ? '수정본과 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요.'
+      : 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요.';
   const lines = [e.test ? '이 메일은 자동 발송 연결 확인용 테스트입니다. 실제 원고 배정·판정·수정 요청이 아니며 조치하지 않으셔도 됩니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, heading, `원고: ${e.paperTitle}`,
     `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`, instruction,

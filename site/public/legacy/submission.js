@@ -624,7 +624,7 @@ async function openAuthor(paperId = '') {
   (feedbackPanel.hidden ? $('#paper-form') : feedbackPanel).scrollIntoView({ block: 'start' });
 }
 
-function showFiles(files, container, elementId) {
+function showFiles(files, container, elementId, latestIsRevision = false) {
   document.getElementById(elementId)?.remove();
   if (!files.length) return;
   const list = document.createElement('div');
@@ -632,8 +632,10 @@ function showFiles(files, container, elementId) {
   list.className = 'file-list';
   const isAuthorView = elementId === 'paper-file-links';
   const title = isAuthorView ? '파일 이력' : '업로드된 원고 파일';
-  list.innerHTML = `<strong>${title}</strong>${files.map(file => {
-    const stage = file.file_stage === 'final' ? '최종본' : isAuthorView ? '투고·수정본' : '투고본';
+  list.innerHTML = `<strong>${title}</strong>${files.map((file, index) => {
+    let stage = isAuthorView ? '투고·수정본' : '투고본';
+    if (file.file_stage === 'final') stage = '최종본';
+    else if (latestIsRevision && index === 0) stage = '최신 수정본';
     return `<button type="button" data-file="${esc(file.storage_path)}" data-filename="${esc(file.original_name)}">${stage} v${file.version} · ${esc(file.original_name)}</button>`;
   }).join('')}`;
   if (isAuthorView) $('#paper-receipt').after(list);
@@ -691,6 +693,7 @@ async function openReview(paperId) {
   if (!review) return;
   const declined = review.review_state === 'declined';
   const assigned = !declined && review.papers?.status === 'under_review';
+  const isReReview = reReviewIds.has(review.id);
   const editable = assigned && reviewOpenFor(review);
   $('#review-id').value = review.id;
   $('#review-title').textContent = review.papers?.title || '배정 거절 내역';
@@ -701,11 +704,14 @@ async function openReview(paperId) {
   $('#review-decline-reason').value = review.decline_reason || '';
   $('#review-decline-panel').open = false;
   $('#review-decline-panel').hidden = !assigned;
-  $('#review-state-notice').textContent = declined
+  const reviewNotice = declined
     ? `배정 거절 사유: ${review.decline_reason}`
     : editable ? `현재 상태: ${REVIEW_STATES[review.review_state] || '심사 대기'}. 임시저장한 의견은 판정에 반영되지 않습니다.`
       : assigned ? `심사 입력 단계가 닫혀 있습니다. ${formatKst(reviewDeadlineFor(review))}.`
         : `현재 상태: ${REVIEW_STATES[review.review_state] || '심사 대기'}. 위원장 판정 후에는 수정할 수 없습니다.`;
+  $('#review-state-notice').textContent = assigned && isReReview
+    ? '수정본 재심입니다. 아래에서 최신 수정본을 열어 보완 사항을 확인해 주세요. ' + reviewNotice
+    : reviewNotice;
   $('#review-form').querySelectorAll('#review-conflict,#review-recommendation,#review-comments,[data-review-action]').forEach((field) => { field.disabled = !editable; });
   $('[data-review-action="draft"]').disabled = !editable || review.review_state === 'submitted';
   if (declined) {
@@ -721,7 +727,7 @@ async function openReview(paperId) {
     const files = check(filesResult);
     $('#review-authors').textContent = `저자·소속 확인: ${authors.map((author) => `${author.full_name} (${author.affiliation})`).join(', ') || '저자 정보 없음'}`;
     $('#review-authors').hidden = false;
-    showFiles(files, $('#review-form'), 'review-file-links');
+    showFiles(files, $('#review-form'), 'review-file-links', isReReview);
   }
   $('#review-form').hidden = false;
   $('#review-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
