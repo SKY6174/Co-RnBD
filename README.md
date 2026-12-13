@@ -34,7 +34,9 @@ npm run dev
 
 동기화 명령은 기존 설치와 빌드 파일을 보존합니다. 잠금 파일과 설치가 일치하면 `node_modules`를 재사용하고, 앱 소스·의존성·빌드 설정이 마지막 검증 때와 같으면 기존 빌드를 재사용합니다. Vercel의 문서·로컬 작업 도구 전용 변경은 기존 운영 배포를 사용합니다. 스크린샷과 로컬 검증 자료는 작업용 임시 경로에 둡니다.
 
-기존 Dropbox 폴더를 정리할 때는 `git worktree list --porcelain`으로 등록 여부를 확인합니다. 브랜치의 병합 상태와 커밋되지 않은 파일, Git에서 제외된 결과물도 점검합니다. 정리하기로 한 등록 워크트리는 `git worktree remove`로 제거합니다. 동기화된 폴더의 로컬 사용량은 Finder에 표시되는 클라우드 보관 상태에 따라 다를 수 있습니다.
+Dropbox의 `Development` 최상위에서는 `co-rnbd`를 기본 체크아웃으로 사용합니다. 이 폴더에서 `main`을 확인하고 `git status --short --branch`로 로컬 작업을 확인한 뒤, `git fetch origin main`과 `git merge --ff-only --no-overwrite-ignore origin/main`으로 최신 병합본을 반영합니다. 덮어쓰기 충돌이 발생하면 원래 파일을 보존한 상태에서 해결합니다.
+
+이전 폴더는 `git worktree list --porcelain`으로 등록 여부를 확인합니다. 등록 워크트리는 브랜치 참조를 보존하고 복구용 아카이브를 검증한 뒤 `git worktree remove`로 정리합니다. 등록이 없는 Dropbox 사본은 기존 `Development/_archive` 아래로 이동해 보존합니다. 온라인 전용 항목도 같은 Dropbox 영역 안에서 이동할 수 있습니다.
 
 ## 서비스 연결
 
