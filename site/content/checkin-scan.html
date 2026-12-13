@@ -1,18 +1,24 @@
 <a class="skip-link" href="#main">본문으로 바로가기</a>
 <!--site-header-->
 <main id="main" class="operations-main staff-main ops-desk"><div class="shell">
-  <div class="operations-intro ops-hero"><p id="scan-edition-label" class="section-index">TVET CO-R&amp;BD / QR SCAN</p><h1>현장 QR 스캔</h1><p>참가자의 개인 QR을 스캐너로 찍으면 체크인과 위치별 참석 통계에 바로 반영됩니다. 위원장과 사무국만 사용할 수 있습니다.</p></div>
+  <div class="operations-intro ops-hero"><p id="scan-edition-label" class="section-index">TVET CO-R&amp;BD / QR SCAN</p><h1>QR 스캔</h1><p>본인 계정으로 로그인한 사무국 직원은 맡은 세션·장소를 선택하고 스마트폰 카메라로 참가자의 개인 QR을 스캔하세요.</p></div>
   <p id="scan-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</p>
-  <div class="operations-actions" id="scan-guest" hidden><a class="operations-button" id="scan-login" href="./submission.html?returnTo=checkin-scan">운영진 로그인</a><a class="operations-button secondary" href="./mypage.html">마이페이지에서 내 QR 보기</a></div>
+  <div class="operations-actions" id="scan-guest" hidden><a class="operations-button" id="scan-login" href="./submission.html?returnTo=checkin-scan">운영진 로그인</a><a class="operations-button secondary" href="./mypage.html">마이페이지에서 나의 QR 보기</a></div>
   <div id="scan-workspace" class="scan-workspace" hidden>
     <section class="operations-card scan-station" aria-labelledby="scan-form-title">
       <span class="operations-kicker">SCAN STATION</span><h2 id="scan-form-title">스캔하기</h2>
       <form id="scan-form" class="scan-form" autocomplete="off">
-        <label>스캔 위치 <select id="scan-point" required><option value="">위치를 선택하세요</option></select></label>
+        <label>세션·스캔 위치 <select id="scan-point" required><option value="">세션·위치를 선택하세요</option></select></label>
         <label>참가자 QR <input id="scan-input" type="text" lang="en" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="스캐너로 QR을 찍으세요" aria-describedby="scan-help" /></label>
         <button id="scan-submit" class="operations-button" type="submit">기록</button>
       </form>
-      <p id="scan-help" class="operations-meta">USB·블루투스 QR 스캐너는 입력칸에 커서가 있을 때 자동으로 기록됩니다(한/영 상태와 관계없이 인식). 휴대폰 기본 카메라로 참가자 QR을 찍어도 이 화면이 열려 마지막으로 고른 위치에 기록됩니다. 스캔 위치는 <a href="./checkin-admin.html">현장 QR 관리</a>에서 추가합니다.</p>
+      <div class="scan-camera">
+        <button id="scan-camera-toggle" class="operations-button" type="button" aria-expanded="false" aria-controls="scan-camera-video" disabled>카메라로 스캔</button>
+        <p id="scan-camera-status" class="operations-meta" role="status"></p>
+        <video id="scan-camera-video" playsinline muted hidden></video>
+      </div>
+      <p><a id="scan-attendance-link" href="./staff.html#session_attendance">세션 참석 현황</a></p>
+      <p id="scan-help" class="operations-meta">USB·블루투스 스캐너는 입력칸에 커서가 있을 때 자동 기록합니다. 스마트폰에서는 ‘카메라로 스캔’을 누르면 읽은 QR이 바로 기록됩니다. 기본 카메라에서 QR 링크를 열었으면 장소를 확인하고 ‘기록’을 누르세요. 스캔할 세션은 아래 설정에서 추가합니다.</p>
     </section>
     <section id="scan-result" class="operations-card scan-result" aria-live="assertive" aria-atomic="true" aria-labelledby="scan-result-title">
       <span id="scan-result-kicker" class="operations-kicker">READY</span>
@@ -20,6 +26,30 @@
       <p id="scan-result-name" class="scan-result-name"></p>
       <p id="scan-result-detail" class="operations-meta"></p>
     </section>
+    <details id="scan-settings" class="operations-card scan-settings">
+      <summary>스캔 위치 설정</summary>
+      <p id="qr-message" class="operations-note" role="status" hidden></p>
+      <div class="operations-actions"><button id="qr-refresh" class="operations-button secondary" type="button">설정 새로고침</button><span id="qr-updated" class="operations-meta"></span></div>
+    <section id="qr-form-card" class="operations-card" aria-labelledby="qr-form-title">
+      <span class="operations-kicker">SCAN STATION</span><h2 id="qr-form-title">스캔 위치 추가</h2>
+      <p class="operations-meta">프로그램 세션을 연결하면 이름과 실명이 표시되고 담당 좌장도 참석 명단을 볼 수 있습니다. 사용 시간을 정하면 그 시간에만 기록됩니다.</p>
+      <form id="qr-form" class="operations-form-grid">
+        <input id="qr-id" type="hidden" />
+        <label>구분 <select id="qr-kind" required><option value="session">세션</option><option value="entrance">공용 입구</option><option value="place">장소</option></select></label>
+        <label id="qr-session-field">프로그램 세션 <select id="qr-session" required><option value="">프로그램 세션 선택</option></select></label>
+        <label>스캔 화면 표시 이름 <input id="qr-label" maxlength="80" required placeholder="예: A실 · 구두발표 1" /></label>
+        <label>사용 시작 (KST, 선택) <input id="qr-from" type="datetime-local" /></label>
+        <label>사용 종료 (KST, 선택) <input id="qr-until" type="datetime-local" /></label>
+        <label class="inline-check wide"><input id="qr-active" type="checkbox" checked /> 사용 중 (끄면 이 위치로 스캔해도 기록되지 않습니다)</label>
+        <div class="operations-actions wide"><button id="qr-submit" class="operations-button" type="submit">위치 추가</button><button id="qr-cancel" class="operations-button secondary" type="button" hidden>수정 취소</button></div>
+      </form>
+    </section>
+    <section id="qr-list-card" class="operations-card" aria-labelledby="qr-list-title">
+      <span class="operations-kicker">STATIONS</span><h2 id="qr-list-title">스캔 위치와 통계</h2>
+      <p class="operations-meta">같은 위치에 찍힌 참가자는 한 번씩 집계합니다. 참석자 이름은 운영 현황에서 확인할 수 있습니다.</p>
+      <div id="qr-list" class="qr-list"></div>
+    </section>
+    </details>
     <section class="operations-card" aria-labelledby="scan-log-title">
       <div class="scan-log-head"><div><span class="operations-kicker">THIS DEVICE</span><h2 id="scan-log-title">최근 스캔</h2></div><dl id="scan-tally" class="qr-counts"></dl></div>
       <ol id="scan-log" class="scan-log"><li class="operations-empty">이 화면에서 아직 스캔하지 않았습니다.</li></ol>

@@ -21,10 +21,10 @@
       <a href="#submissions" id="staff-academic-link" hidden>학술 현황</a>
       <a href="./chair.html" id="staff-review-link" hidden>원고 심사 관리 <span aria-hidden="true">↗</span></a>
       <a href="#session_chairs" data-list="session_chairs">좌장 현황</a>
+      <a href="#session_attendance" data-list="session_attendance">세션 참석 현황</a>
       <a href="#committee" data-list="committee">위원회 현황</a>
       <a href="#members" data-list="members" id="staff-members-link" hidden>회원 가입 현황</a>
       <a href="./registration-desk.html" id="staff-desk-link" hidden>등록 확인 <span aria-hidden="true">↗</span></a>
-      <a href="./checkin-admin.html" id="staff-checkin-link" hidden>현장 QR 관리 <span aria-hidden="true">↗</span></a>
     </nav>
     <nav id="staff-academic-nav" class="staff-menu staff-academic-menu" aria-label="학술 현황 하위 메뉴" hidden>
       <a href="#submissions" data-list="submissions">접수·판정 통계</a>
@@ -38,6 +38,10 @@
           <span id="staff-updated"></span>
           <button id="staff-refresh" type="button" class="operations-button secondary">새로고침</button>
         </div>
+      </div>
+      <div id="staff-session-controls" class="staff-filters" hidden>
+        <label>참석 명단을 볼 세션 <select id="staff-session-point"></select></label>
+        <a id="staff-scan-link" class="operations-button secondary" href="./checkin-scan.html" hidden>QR 스캔 <span aria-hidden="true">↗</span></a>
       </div>
       <p id="staff-loading" class="staff-feedback" role="status"></p>
       <div id="staff-results" hidden>

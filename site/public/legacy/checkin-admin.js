@@ -1,20 +1,21 @@
-import { conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
+import { escapeHtml, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
-const ADMIN_ROLES = ['chair', 'secretariat'];
 const KINDS = { entrance: '입구', session: '세션', place: '장소' };
 const ERRORS = {
-  'Check-in admin access required': '위원장과 사무국만 현장 QR을 관리할 수 있습니다.',
+  'Check-in admin access required': '위원장과 사무국만 스캔 위치를 설정할 수 있습니다.',
   'Check-in point has scans': '이미 스캔 기록이 있는 위치는 삭제할 수 없습니다. 사용 중지로 바꿔 주세요.',
   'Only the current edition can be changed': '현재 회차의 스캔 위치만 변경할 수 있습니다.',
+  'Choose a program session in this edition': '현재 회차의 프로그램 세션을 선택해 주세요.',
 };
 const DATE_TIME = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Seoul' });
 const INPUT_PARTS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const NARROW = window.matchMedia('(max-width: 1000px)');
 const dateTime = (value) => value ? DATE_TIME.format(new Date(value)) : '';
 let client;
 let edition;
 let points = [];
+let sessions = [];
+let updateScanner;
 
 function notice(text, error = false) {
   const box = $('#qr-message');
@@ -31,10 +32,6 @@ function toInput(value) {
   return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`;
 }
 const fromInput = (value) => value ? new Date(`${value}:00+09:00`).toISOString() : null;
-
-function stat(label, value) {
-  return `<div class="monitor-stat"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></div>`;
-}
 
 function windowText(row) {
   if (!row.valid_from && !row.valid_until) return '사용 시간 제한 없음';
@@ -58,43 +55,62 @@ function render() {
         <p class="operations-meta">${escapeHtml(KINDS[row.kind] || row.kind)} · ${escapeHtml(windowText(row))}</p>
         <dl class="qr-counts"><div><dt>스캔 인원</dt><dd>${row.scanned}</dd></div><div><dt>이 위치에서 체크인</dt><dd>${row.checked_in}</dd></div><div><dt>최근 스캔</dt><dd>${escapeHtml(dateTime(row.last_scan_at) || '—')}</dd></div></dl>
         <div class="operations-actions qr-actions">
-          ${stateKey === 'confirmed' ? `<a class="operations-button" href="./checkin-scan.html?p=${row.id}">이 위치로 스캔</a>` : ''}
+          ${stateKey === 'confirmed' ? `<a class="operations-button" href="./checkin-scan.html?p=${row.id}">이 세션·위치에서 스캔</a>` : ''}
           <button type="button" class="operations-button secondary" data-action="edit">수정</button>
           <button type="button" class="operations-button secondary" data-action="toggle">${row.active ? '사용 중지' : '다시 사용'}</button>
           ${row.scanned ? '' : '<button type="button" class="operations-button secondary" data-action="delete">삭제</button>'}
         </div>
       </div>
     </article>`;
-  }).join('') : '<p class="operations-empty">아직 만든 스캔 위치가 없습니다. 먼저 입구 위치를 추가해 주세요.</p>';
+  }).join('') : '<p class="operations-empty">아직 만든 스캔 위치가 없습니다. 세션에 연결할 스캔 위치를 추가해 주세요.</p>';
 }
 
 async function refresh() {
   $('#qr-refresh').disabled = true;
   try {
-    const [list, summary] = await Promise.all([
+    const [list, program] = await Promise.all([
       client.rpc('checkin_points_list', { p_year: edition.year }),
-      client.rpc('checkin_summary', { p_year: edition.year }),
+      client.rpc('checkin_session_summary', { p_year: edition.year }),
     ]);
     points = requireData(list) || [];
-    const total = requireData(summary)?.[0] || { confirmed: 0, checked_in: 0, qr_checked_in: 0 };
-    $('#qr-summary').innerHTML = [
-      stat('참가 확정', total.confirmed),
-      stat('체크인', total.checked_in),
-      stat('QR 스캔 체크인', total.qr_checked_in),
-      stat('데스크 체크인', Math.max(total.checked_in - total.qr_checked_in, 0)),
-      stat('스캔 위치', points.length),
-    ].join('');
+    sessions = (requireData(program) || []).filter(row => row.session_id);
+    renderSessions($('#qr-id').value);
     render();
+    updateScanner(points);
     $('#qr-updated').textContent = `갱신 ${dateTime(new Date())} KST`;
     notice('');
   } catch (error) { notice(errorText(error), true); }
   finally { $('#qr-refresh').disabled = false; }
 }
 
+const nameFor = (session) => [session.room, session.title].filter(Boolean).join(' · ');
+
+function renderSessions(pointId) {
+  const select = $('#qr-session');
+  const linked = sessions.find(row => row.point_id === pointId)?.session_id;
+  const selected = linked || select.value;
+  select.replaceChildren(new Option(pointId && !linked ? '프로그램 세션 연결 (선택)' : '프로그램 세션 선택', ''));
+  sessions.filter(row => !row.point_id || row.point_id === pointId).forEach((row) => {
+    const label = [dateTime(row.starts_at), nameFor(row)].filter(Boolean).join(' · ');
+    select.add(new Option(label, row.session_id));
+  });
+  select.value = selected || '';
+  select.disabled = Boolean(linked);
+  updateSessionField();
+}
+
+function updateSessionField() {
+  const isSession = $('#qr-kind').value === 'session';
+  $('#qr-session-field').hidden = !isSession;
+  $('#qr-session').required = isSession && !$('#qr-id').value;
+}
+
 function resetForm() {
   $('#qr-form').reset();
   $('#qr-id').value = '';
   $('#qr-active').checked = true;
+  renderSessions('');
+  $('#qr-kind').disabled = false;
   $('#qr-form-title').textContent = '스캔 위치 추가';
   $('#qr-submit').textContent = '위치 추가';
   $('#qr-cancel').hidden = true;
@@ -102,9 +118,10 @@ function resetForm() {
 
 async function save(row, overrides = {}) {
   const value = { ...row, ...overrides };
-  requireData(await client.rpc('checkin_point_save', {
+  requireData(await client.rpc('checkin_point_save_for_session', {
     p_year: edition.year, p_id: value.id || null, p_kind: value.kind, p_label: value.label,
     p_active: value.active, p_valid_from: value.valid_from, p_valid_until: value.valid_until,
+    p_session_id: value.session_id || null,
   }));
 }
 
@@ -120,10 +137,10 @@ $('#qr-form').addEventListener('submit', async (event) => {
     await save({
       id: $('#qr-id').value, kind: $('#qr-kind').value, label: $('#qr-label').value.trim(),
       active: $('#qr-active').checked, valid_from: from, valid_until: until,
+      session_id: $('#qr-kind').value === 'session' ? $('#qr-session').value : null,
     });
     resetForm();
     await refresh();
-    if (NARROW.matches) location.hash = 'qr-list-card';
     notice(editing ? '스캔 위치를 수정했습니다.' : '스캔 위치를 추가했습니다. QR 스캔 화면에서 이 위치를 고를 수 있습니다.');
   } catch (error) { notice(errorText(error), true); }
   finally { button.disabled = false; }
@@ -149,39 +166,33 @@ $('#qr-list').addEventListener('click', async (event) => {
     $('#qr-form-title').textContent = '스캔 위치 수정';
     $('#qr-submit').textContent = '수정 저장';
     $('#qr-cancel').hidden = false;
-    if (NARROW.matches) location.hash = 'qr-form-card';
-    setTimeout(() => $('#qr-label').focus(), 50);
+    $('#qr-session').value = '';
+    renderSessions(row.id);
+    $('#qr-kind').disabled = Boolean($('#qr-session').value);
+    $('#qr-label').focus();
     return;
   }
   if (action === 'delete' && !window.confirm(`'${row.label}' 스캔 위치를 삭제할까요?`)) return;
   button.disabled = true;
   try {
-    if (action === 'toggle') await save(row, { active: !row.active });
+    if (action === 'toggle') await save(row, { active: !row.active, session_id: sessions.find(session => session.point_id === row.id)?.session_id });
     else requireData(await client.rpc('checkin_point_delete', { p_year: edition.year, p_id: row.id }));
     await refresh();
     notice(action === 'delete' ? '스캔 위치를 삭제했습니다.' : row.active ? '이 위치의 스캔을 중지했습니다.' : '이 위치를 다시 사용합니다.');
   } catch (error) { notice(errorText(error), true); button.disabled = false; }
 });
 
-async function start() {
-  try {
-    client = await conferenceClient();
-    const auth = await client.auth.getUser();
-    if (!auth.data?.user) {
-      notice('위원장 또는 사무국 계정으로 로그인해 주세요.', true);
-      $('#qr-login').hidden = false;
-      return;
-    }
-    edition = await currentEdition(client);
-    const access = requireData(await client.rpc('staff_my_access', { p_year: edition.year }))?.[0];
-    if (!ADMIN_ROLES.includes(access?.staff_role)) {
-      notice('위원장과 사무국만 현장 QR을 관리할 수 있습니다.', true);
-      return;
-    }
-    $('#qr-edition-label').textContent = `TVET CO-R&BD ${edition.year} / ON-SITE CHECK-IN`;
-    $('#qr-workspace').hidden = false;
-    await refresh();
-  } catch (error) { notice(errorText(error), true); }
-}
+$('#qr-kind').addEventListener('change', updateSessionField);
+$('#qr-session').addEventListener('change', (event) => {
+  const session = sessions.find(item => item.session_id === event.target.value);
+  if (session) $('#qr-label').value = [...nameFor(session)].slice(0, 80).join('');
+});
 
-start();
+export function bindScanSettings(scanClient, scanEdition, onRefresh, open) {
+  client = scanClient;
+  edition = scanEdition;
+  updateScanner = onRefresh;
+  const details = $('#scan-settings');
+  details.addEventListener('toggle', () => { if (details.open) refresh(); });
+  if (open) details.open = true;
+}

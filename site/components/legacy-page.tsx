@@ -1,4 +1,5 @@
 import Script from "next/script";
+import { CheckinCamera } from "@/components/checkin-camera";
 import { EditorialInteractions } from "@/components/editorial-interactions";
 import { HomeViews } from "@/components/home-views";
 import { PageViews } from "@/components/page-views";
@@ -9,7 +10,7 @@ type LegacyPageProps = { pageId: PageId };
 // Pages whose data-page-view sections become one-at-a-time views on narrow screens.
 const VIEW_PAGES: ReadonlySet<PageId> = new Set<PageId>([
   "cfp", "privacy", "terms", "registration", "mypage", "submission",
-  "operations", "monitor", "document-admin", "checkin-admin", "staff",
+  "operations", "monitor", "document-admin", "staff",
 ]);
 
 export function LegacyPage({ pageId }: LegacyPageProps) {
@@ -19,6 +20,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
     <>
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
       {pageId === "index" ? <HomeViews /> : null}
+      {pageId === "checkin-scan" ? <CheckinCamera /> : null}
       {VIEW_PAGES.has(pageId) ? <PageViews /> : null}
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}

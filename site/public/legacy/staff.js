@@ -161,6 +161,28 @@ const LISTS = {
       ['공개', (r) => r.is_published ? '공개' : '비공개'],
     ],
   },
+  session_attendance: {
+    title: '세션 참석 현황',
+    description: '입구에서 개인 QR을 스캔한 참석자를 세션별로 확인합니다.',
+    rpc: 'checkin_session_attendees',
+    search: '등록연번, 이름, 소속',
+    columns: [
+      ['참석자', (row) => row.full_name, (row) => row.affiliation],
+      ['등록연번', (row) => row.registration_serial],
+      ['스캔 시각 (KST)', (row) => dateTime(row.scanned_at)],
+    ],
+    summary() {
+      const total = sessionPoints.reduce((sum, point) => sum + point.scanned, 0);
+      return metrics([
+        ['스캔 준비 세션', count(sessionPoints, (row) => row.point_id), '개', '스캔 위치가 연결된 세션'],
+        ['세션 참석 합계', total, '명', '여러 세션에 참석하면 세션마다 집계'],
+      ]) + breakdowns(breakdown(
+        '세션별 참석 인원', '한 세션에서 한 사람을 한 번씩 집계합니다.',
+        sessionPoints.map((point) => [sessionName(point), point.scanned]),
+        Math.max(1, ...sessionPoints.map((point) => point.scanned)), '명',
+      ));
+    },
+  },
   members: {
     title: '회원 가입 현황',
     description: '사이트 회원의 가입 방식(이메일·네이버·Google)과 인증·로그인 여부를 확인합니다. 위원장과 사무국만 볼 수 있습니다.',
@@ -292,6 +314,28 @@ function render() {
   $('#staff-table-wrap').scrollTop = 0;
 }
 
+let sessionPoints = [];
+const sessionName = (row) => row.label || detail(row.room, row.title);
+
+async function readPages(rpc, args, signal) {
+  const rows = [];
+  for (let offset = 0; ; offset += BATCH_SIZE) {
+    const batch = requireData(await client.rpc(rpc, args).range(offset, offset + BATCH_SIZE - 1).abortSignal(signal)) || [];
+    rows.push(...batch);
+    if (batch.length < BATCH_SIZE) return rows;
+  }
+}
+
+function renderSessionControls(preferred) {
+  const field = $('#staff-session-point');
+  const configured = sessionPoints.filter((row) => row.point_id);
+  field.replaceChildren(...configured.map((row) => new Option(detail(dateTime(row.starts_at), sessionName(row)), row.point_id)));
+  if (!configured.length) field.add(new Option('스캔 위치가 연결된 세션이 없습니다.', ''));
+  field.disabled = !configured.length;
+  field.value = configured.some((row) => row.point_id === preferred) ? preferred : configured[0]?.point_id || '';
+  const scanLink = $('#staff-scan-link');
+  scanLink.href = field.value ? `./checkin-scan.html?p=${field.value}` : './checkin-scan.html?settings=1';
+}
 async function load(list, refresh = false) {
   if (!refresh && list === current) return;
   request?.abort();
@@ -326,19 +370,26 @@ async function load(list, refresh = false) {
     reviewLink.href = `./chair.html#${list}`;
     reviewLink.textContent = list === 'reviewers' ? '심사위원 풀' : '접수 원고';
   }
+  const isSessionReport = list === 'session_attendance';
+  $('#staff-session-controls').hidden = !isSessionReport;
+  $('#staff-scan-link').hidden = !memberAccess;
   $('#staff-list-title').textContent = spec.title;
   $('#staff-list-description').textContent = spec.description;
   $('#staff-search').placeholder = spec.search;
   feedback.textContent = '현황을 불러오는 중입니다.';
   feedback.classList.remove('error');
   try {
-    const data = [];
-    for (let offset = 0; ; offset += BATCH_SIZE) {
-      const batch = requireData(await client.rpc(spec.rpc, { p_year: edition.year })
-        .range(offset, offset + BATCH_SIZE - 1).abortSignal(controller.signal)) || [];
-      data.push(...batch);
-      if (batch.length < BATCH_SIZE) break;
+    const args = { p_year: edition.year };
+    if (isSessionReport) {
+      const summary = await readPages('checkin_session_summary', args, controller.signal);
+      if (controller.signal.aborted) return;
+      const field = $('#staff-session-point');
+      const preferred = field.value || new URLSearchParams(location.search).get('p');
+      sessionPoints = summary;
+      renderSessionControls(preferred);
+      args.p_point = field.value;
     }
+    const data = isSessionReport && !args.p_point ? [] : await readPages(spec.rpc, args, controller.signal);
     if (controller.signal.aborted) return;
     rows = data;
     renderFilters();
@@ -370,6 +421,7 @@ function openSelectedList() {
 }
 
 $('#staff-refresh').addEventListener('click', () => load(current, true));
+$('#staff-session-point').addEventListener('change', () => load('session_attendance', true));
 function applyFilters() {
   page = 1;
   render();
@@ -467,7 +519,6 @@ async function start() {
     $('#staff-review-link').hidden = !reviewManagement;
     memberAccess = MEMBER_ROLES.includes(access.staff_role);
     $('#staff-members-link').hidden = !memberAccess;
-    $('#staff-checkin-link').hidden = !memberAccess;
     $('#staff-desk-link').hidden = !memberAccess;
     if (access.staff_role === 'chair') {
       const { data } = await client.from('staff_roles').select('is_super_admin').eq('user_id', user.id).maybeSingle();

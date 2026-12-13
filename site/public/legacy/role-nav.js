@@ -76,12 +76,11 @@ function subpagesFor({ staffRole, superAdmin, deskRole }) {
       ['./staff.html#registrations', '등록 현황'],
       ...(!hasPool ? academicLists : []),
       ['./staff.html#session_chairs', '좌장 현황'],
+      ['./staff.html#session_attendance', '세션 참석 현황'],
       ['./staff.html#committee', '위원회 현황'],
       ...(handlesRegistrations ? [
         ['./staff.html#members', '회원 가입 현황'],
         ['./registration-desk.html', '등록 확인'],
-        ['./checkin-admin.html', '현장 QR 관리'],
-        ['./checkin-scan.html', 'QR 스캔'],
       ] : []),
       ...(superAdmin ? [['./monitor.html', '참가·투고 종합 모니터링']] : []),
     ],
