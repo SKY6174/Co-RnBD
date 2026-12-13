@@ -101,6 +101,7 @@
   gap:12px;
   padding:20px 26px;
   min-height:56px;
+  scroll-margin-block-start:120px;
   border-radius:inherit;
   list-style:none;
   color:#163d32;
@@ -248,12 +249,12 @@
   .chair-roster-scroll-hint { display:block; }
 }
 @media(max-width:640px) {
-  .chair-disclosure { padding:0; }
   .chair-disclosure summary { padding:16px; }
   .chair-disclosure[open] summary { border-radius:15px 15px 0 0; }
   .chair-disclosure-body { padding:14px 16px 18px; }
   .chair-program-targets { gap:8px; }
   .chair-program-target { padding:12px; }
+  .chair-program-figure { flex-direction:column; }
   .chair-program-breakdown, .committee-form-selects { grid-template-columns:minmax(0, 1fr); }
   .chair-program-tracks :is(th, td) { padding:10px 8px; }
 }
