@@ -27,13 +27,13 @@
       <section id="committee-panel" class="chair-card" role="tabpanel" aria-labelledby="chair-committee-tab" tabindex="0" hidden>
         <header class="chair-view-heading"><h2>분야별 심사위원 풀·판정 담당 구성</h2></header>
         <div class="chair-section-head chair-committee-toolbar">
-          <p class="operations-meta">가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</p>
+          <p class="operations-meta"><strong id="committee-count"></strong> 가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</p>
           <div class="operations-actions"><a class="operations-button secondary" href="./staff.html#reviewers" data-chair-staff-list hidden>심사위원 활동</a><button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button></div>
         </div>
         <div class="chair-data-scroll" tabindex="0" role="region" aria-labelledby="committee-table-caption">
           <table id="committee-table" class="chair-data-table chair-roster-table">
             <caption id="committee-table-caption" class="sr-only">분야별 심사위원·판정 담당 명부</caption>
-            <thead><tr><th scope="col">이름·가입 이메일</th><th scope="col">담당 분야</th><th scope="col">역할</th><th scope="col">상태</th><th scope="col">계정 연결</th><th scope="col">관리</th></tr></thead>
+            <thead><tr><th scope="col">이름·가입 이메일</th><th scope="col">담당 분야·전문 분야</th><th scope="col">역할</th><th scope="col">상태</th><th scope="col">계정 연결</th><th scope="col">관리</th></tr></thead>
             <tbody id="committee-list"></tbody>
           </table>
         </div>
@@ -57,7 +57,7 @@
       <section id="chair-review-section" class="chair-card" role="tabpanel" aria-labelledby="chair-review-tab" tabindex="0" hidden><header class="chair-view-heading"><h3>심사 배정과 의견</h3><span id="chair-review-progress" class="chair-badge"></span></header><div id="chair-reviews"></div>
         <form id="chair-assignment-form" class="chair-form">
           <h4>심사위원 배정</h4><p class="operations-meta">원고 분야에 등록된 심사위원 중 2명을 배정합니다. 소속·공동 과제 등 이해관계를 확인한 후 배정해 주세요.</p><p id="chair-assignment-status" class="operations-note" aria-live="polite"></p>
-          <label>분야별 심사위원 검색<input id="chair-reviewer-search" type="search" placeholder="이름, 이메일, 소속" /></label>
+          <label>분야별 심사위원 검색<input id="chair-reviewer-search" type="search" placeholder="이름, 이메일, 소속, 전문 분야" /></label>
           <label>심사위원 선택<select id="chair-reviewer" aria-describedby="chair-reviewer-info" required><option value="">심사위원을 선택하세요</option></select></label><p id="chair-reviewer-info" class="operations-meta" aria-live="polite"></p><button id="chair-roster-link" class="chair-reset" type="button" hidden>심사위원 풀 구성으로 이동</button>
           <label>배정 방식<select id="chair-replace"><option value="">추가 배정</option></select></label>
           <label id="chair-replace-reason-label" hidden>교체 사유<input id="chair-replace-reason" minlength="5" maxlength="1000" placeholder="교체 사유를 5자 이상 입력하세요" /></label>
@@ -90,6 +90,7 @@
     <form id="committee-form" class="chair-form" action="/chair.html" method="post">
       <label for="committee-name">표시 이름<input id="committee-name" name="display_name" required maxlength="120" autocomplete="name" autofocus /></label>
       <label for="committee-email">가입 이메일<input id="committee-email" name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" /></label>
+      <label for="committee-specialties">세부 전문 분야 (선택)<input id="committee-specialties" name="specialties" placeholder="예) 기계, AX" maxlength="334" /><small>쉼표로 구분해 최대 8개까지 입력하세요. 비워 두면 기존 전문 분야를 유지합니다.</small></label>
       <div class="committee-form-selects">
         <label for="committee-track">담당 분야<select id="committee-track" name="track" required></select></label>
         <label for="committee-role">담당 역할<select id="committee-role" name="committee_role"><option value="reviewer">심사위원</option><option value="associate_editor">분야 담당 학술위원</option></select></label>

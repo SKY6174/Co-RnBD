@@ -84,7 +84,8 @@ const LISTS = {
     ],
     columns: [
       ['등록자', (r) => r.full_name || '이름 미입력', (r) => detail(`등록연번 ${r.registration_serial || '—'}`, `등록번호 ${r.registration_no}`, r.affiliation, r.department, r.position_title, r.email)],
-      ['등록 상태', (r) => label(REG_STATES, r.status), null, (r) => r.status],
+      ['등록 상태', (r) => label(REG_STATES, r.status),
+        (r) => detail(ROLES[r.appointment], r.staff_registered ? '운영진 자동 등록' : ''), (r) => r.status],
       ['참가 구분·일자', (r) => label(CATEGORIES, r.category), (r) => (r.attendance_days || []).map(day).join(', ')],
       ['납부', (r) => label(PAYMENT, r.payment_status), (r) => detail(won(r.fee_amount), METHODS[r.payment_method], dateTime(r.paid_at)), (r) => r.payment_status],
       ['체크인', (r) => dateTime(r.checked_in_at)],
@@ -96,7 +97,7 @@ const LISTS = {
       const paid = active.filter((r) => r.payment_status === 'paid');
       const paidAmount = paid.reduce((sum, r) => sum + (r.fee_amount || 0), 0);
       return metrics([
-        ['유효 등록', active.length, '명', `취소 ${count(rows, (r) => r.status === 'cancelled')}명`],
+        ['유효 등록', active.length, '명', `운영진 자동 등록 ${count(active, (r) => r.staff_registered)}명 포함 · 취소 ${count(rows, (r) => r.status === 'cancelled')}명`],
         ['확인 대기', count(active, (r) => r.status === 'applied'), '명', '신청 접수'],
         ['참가 확정', confirmed.length, '명', `발표자 ${count(confirmed, (r) => r.category === 'presenter')}명`],
         ['체크인', count(confirmed, (r) => r.checked_in_at), '명', '확정 인원 기준'],
