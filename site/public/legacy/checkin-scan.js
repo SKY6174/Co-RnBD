@@ -10,6 +10,7 @@ const CATEGORIES = { student: '학생·졸업생', faculty: '교원·연구자',
 const TIME = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', timeStyle: 'medium' });
 const DATE_TIME = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' });
 const RESULTS = {
+  ready: { tone: 'warn', kicker: 'READY', title: '담당 세션을 확인하고 기록을 눌러 주세요.' },
   checked_in: { tone: 'ok', kicker: 'CHECKED IN', title: '체크인되었습니다.' },
   counted: { tone: 'ok', kicker: 'COUNTED', title: '이미 체크인한 참가자 · 이 위치 참석으로 집계했습니다.' },
   repeat: { tone: 'warn', kicker: 'ALREADY SCANNED', title: '이 위치에서 이미 스캔한 참가자입니다.' },
@@ -230,7 +231,7 @@ async function start() {
     renderLog();
     if (urlToken) {
       $('#scan-input').value = urlToken;
-      showResult('', null, '촬영한 QR을 읽었습니다. 담당 세션을 확인하고 기록을 눌러 주세요.');
+      showResult('ready', null, '촬영한 QR을 읽었습니다.');
       ($('#scan-point').value ? $('#scan-submit') : $('#scan-point')).focus();
     } else if (points.some(usable)) $('#scan-input').focus();
   } catch (error) { notice(ERRORS[error?.message] || error?.message || '화면을 불러오지 못했습니다.', true); }
