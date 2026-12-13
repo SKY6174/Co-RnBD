@@ -259,7 +259,7 @@ async function openPaper(id,focus=true) {
     renderEmailStatus(mailResult);
   } catch(error) {
     if(request!==detailRequest)return;
-    selectedId=null;$('#chair-overview').hidden=false;
+    closePaper('chair-list-tab');
     throw error;
   }
   if(request!==detailRequest)return;
@@ -275,7 +275,10 @@ async function openPaper(id,focus=true) {
   $('#chair-paper-authors').innerHTML='<ol class="chair-author-list">'+[...p.paper_authors].sort((a,b)=>a.sort_order-b.sort_order).map(a=>`<li><strong>${esc(a.full_name)}</strong> · ${esc(a.affiliation)}<br><span>${esc(a.email)}${a.note?' · '+esc(a.note):''}</span></li>`).join('')+'</ol>';
   $('#chair-contact').textContent=`연락 담당자: ${p.contact_name} · ${p.contact_email}`;
   renderReviews(p);renderDecision(p);renderFiles(p);
-  if(focus)$('#chair-paper-title').focus();
+  if(focus){
+    showPaperTab('chair-manuscript-tab');
+    $('#chair-paper-title').focus();
+  }
   $('#chair-events').innerHTML=events.map(e=>`<li><strong>${esc(ACTION[e.action]||e.action)}</strong><time datetime="${esc(e.created_at)}">${esc(date(e.created_at))} · ${esc(e.actor_label)}</time><p>${esc(eventDetail(e))}</p></li>`).join('')||'<li>아직 기록된 처리 이력이 없습니다.</li>';
   notice('최신 원고와 심사 의견을 불러왔습니다.');
 }
@@ -285,6 +288,64 @@ async function run(action) {
   finally {busy=false;document.querySelectorAll('[data-chair-write],#chair-refresh,#chair-detail-refresh').forEach(b=>b.disabled=false);$('#chair-assignment-submit').disabled=$('#chair-reviewer').disabled;$('#chair-decision-submit').disabled=!mayDecide(selected())||!panelReady(selected())||(!isChief&&!complete(selected()));}
 }
 async function reloadDetail() {await load();if(selectedId)await openPaper(selectedId,false);}
+
+function connectTabs(list) {
+  const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+  const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+  function show(id) {
+    if (!tabs.some(tab => tab.id === id && !tab.hidden)) return;
+    tabs.forEach((tab, index) => {
+      const active = tab.id === id;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panels[index].hidden = !active;
+    });
+  }
+  list.addEventListener('click', event => {
+    const tab = event.target.closest('[role="tab"]');
+    if (tab) show(tab.id);
+  });
+  list.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const available = tabs.filter(tab => !tab.hidden);
+    const current = available.indexOf(event.target);
+    if (current < 0) return;
+    event.preventDefault();
+    let next;
+    if (event.key === 'Home') next = available[0];
+    else if (event.key === 'End') next = available.at(-1);
+    else {
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      next = available[(current + step + available.length) % available.length];
+    }
+    show(next.id);
+    next.focus();
+  });
+  return show;
+}
+
+const showOverviewTab = connectTabs($('#chair-overview-tabs'));
+const showPaperTab = connectTabs($('#chair-paper-tabs'));
+
+function closePaper(tab) {
+  const previous = selectedId;
+  selectedId = null;
+  selectedPaper = null;
+  detailRequest++;
+  $('#chair-detail').hidden = true;
+  $('#chair-overview').hidden = false;
+  showOverviewTab(tab);
+  return previous;
+}
+
+function showFilteredPapers(filter) {
+  $('#chair-search').value = '';
+  $('#chair-status-filter').value = filter;
+  renderList();
+  showOverviewTab('chair-list-tab');
+  $('#chair-search').focus();
+}
+
 $('#chair-login').addEventListener('click',()=>{try { sessionStorage.setItem('co_rnbd_return_to','chair'); } catch { /* Fixed login query is the fallback. */ }});
 $('#chair-search').addEventListener('input',renderList);
 $('#chair-status-filter').addEventListener('change',renderList);
@@ -292,16 +353,18 @@ $('#chair-track-filter').addEventListener('change',renderList);
 $('#chair-reviewer-search').addEventListener('input',reviewerOptions);
 $('#chair-reviewer').addEventListener('change',reviewerInfo);
 $('#chair-roster-link').addEventListener('click',()=>{
-  $('#chair-back').click();
-  $('#committee-panel').open=true;
-  $('#committee-panel summary').focus();
+  closePaper('chair-committee-tab');
+  $('#chair-committee-tab').focus();
 });
 $('#chair-replace').addEventListener('change',()=>{const replacing=Boolean($('#chair-replace').value);$('#chair-replace-reason-label').hidden=!replacing;$('#chair-replace-reason').required=replacing;});
-$('#chair-back').addEventListener('click',()=>{const previous=selectedId;selectedId=null;selectedPaper=null;detailRequest++;$('#chair-detail').hidden=true;$('#chair-overview').hidden=false;($(`[data-open="${previous}"]`)||$('#chair-search')).focus();});
+$('#chair-back').addEventListener('click',()=>{
+  const previous = closePaper('chair-list-tab');
+  ($(`[data-open="${previous}"]`) || $('#chair-search')).focus();
+});
 $('#chair-reset-filters').addEventListener('click',()=>{$('#chair-search').value='';$('#chair-status-filter').value='all';$('#chair-track-filter').value='all';renderList();$('#chair-search').focus();});
-$('#chair-priority-action').addEventListener('click',()=>{$('#chair-search').value='';$('#chair-status-filter').value=priorityFilter;renderList();$('#chair-search').focus();});
+$('#chair-priority-action').addEventListener('click',()=>showFilteredPapers(priorityFilter));
 document.querySelectorAll('#chair-refresh,#chair-detail-refresh').forEach(button=>button.addEventListener('click',()=>run(async()=>{await reloadDetail();notice('최신 원고와 심사 의견을 불러왔습니다.');})));
-$('#chair-stats').addEventListener('click',event=>{const el=event.target.closest('[data-filter]');if(el){$('#chair-status-filter').value=el.dataset.filter;renderList();}});
+$('#chair-stats').addEventListener('click',event=>{const el=event.target.closest('[data-filter]');if(el)showFilteredPapers(el.dataset.filter);});
 $('#chair-rows').addEventListener('click',event=>{const el=event.target.closest('[data-open]');if(el)run(()=>openPaper(el.dataset.open));});
 $('#chair-files').addEventListener('click', (event) => {
   const button = event.target.closest('[data-file]');
@@ -406,7 +469,7 @@ async function start() {
     client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){papers=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
     document.title=`원고 심사 관리 | ${edition.title}`;$('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     document.querySelectorAll('[data-chief-only]').forEach(el=>el.hidden=!isChief);
-    $('#committee-panel').hidden=!canAssign;
+    $('#chair-committee-tab').hidden=!canAssign;
     $('#committee-role').querySelector('[value=associate_editor]').disabled=!isChief;
     $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${DESK_ROLES[deskRole]}`;
     $('#committee-track').innerHTML='<option value="">분야를 선택하세요</option>'+ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');

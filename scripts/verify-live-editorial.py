@@ -122,6 +122,7 @@ def fresh(role,path='/submission.html'):
 
 def desk(role):
     page = fresh(role,'/chair.html')
+    page.locator('#chair-list-tab').click()
     page.locator('[data-open="'+STATE['paper_id']+'"]').click()
     expect(page.locator('#chair-detail')).to_be_visible()
     expect(page.locator('#chair-message')).to_contain_text('최신')
@@ -182,6 +183,7 @@ def assign(cycle):
         p=paper()
         if any(r['reviewer_id']==ACTORS[role]['id'] for r in current_reviews(p)): continue
         page=desk('chief')
+        page.locator('#chair-review-tab').click()
         page.locator('#chair-reviewer').select_option(ACTORS[role]['id'])
         page.locator('#chair-assignment-form button[type=submit]').click()
         expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
@@ -216,7 +218,9 @@ def publish(status):
     p=paper()
     if p['status']!=status:
         page=desk('reviewer1')
+        page.locator('#chair-review-tab').click()
         expect(page.locator('#chair-assignment-form')).to_be_hidden()
+        page.locator('#chair-decision-tab').click()
         expect(page.locator('#chair-decision-submit')).to_be_enabled()
         page.locator('#desk-decision').select_option(status)
         page.locator('#desk-note').fill('[E2E TEST '+STATE['run_id']+'] '+('시스템 검증을 위해 같은 원고에 수정 PDF를 재제출해 주세요.' if status=='revision' else '두 명의 재심 의견을 확인하여 시스템 테스트 원고를 최종 채택합니다. 실제 학술 원고 채택을 의미하지 않습니다.'))
@@ -249,7 +253,7 @@ def resubmit():
 def inspect():
     p=paper();assert p['status']=='accepted' and len(p['files'])==2 and len(p['reviews'])==4
     assert len(current_reviews(p))==2
-    page=desk('chief');expect(page.locator('#chair-reviews .history')).to_have_count(2);snap(page,'08-chief-history')
+    page=desk('chief');page.locator('#chair-review-tab').click();expect(page.locator('#chair-reviews .history')).to_have_count(2);snap(page,'08-chief-history')
     wrong=fresh('reviewer2','/chair.html')
     if wrong.locator('[data-open="'+p['id']+'"]').count():
         issue='AE desk includes an assigned review outside the AE field'
@@ -264,6 +268,7 @@ def audit():
     page=desk('reviewer1')
     response=page.request.get(BASE+'/legacy/chair.js')
     assert response.status==200 and hashlib.sha256(response.body()).digest()==hashlib.sha256((ROOT/'site/public/legacy/chair.js').read_bytes()).digest(), 'Production code is not the reviewed fix'
+    page.locator('#chair-review-tab').click()
     expect(page.locator('#chair-assignment-form')).to_be_hidden()
     snap(page,'09-fixed-AE1-desk')
     outside=fresh('reviewer2','/chair.html')

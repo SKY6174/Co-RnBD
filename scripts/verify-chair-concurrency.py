@@ -119,9 +119,11 @@ reopen()
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='chrome',headless=True)
     chair=m.login(browser,'chair');chair.goto(m.BASE+'/chair.html');expect(chair.locator('#chair-workspace')).to_be_visible()
+    chair.locator('#chair-list-tab').click()
     chair.locator(f'[data-open="{PID}"]').click();expect(chair.locator('#chair-detail')).to_be_visible()
     chair.set_viewport_size({'width':390,'height':844})
     code,_=call('outsider','PATCH',f'/rest/v1/reviews?id=eq.{RID}',{'comments':'위원장이 최신 심사를 다시 확인해야 하는 브라우저 회귀 검증입니다.'});assert code==200
+    chair.locator('#chair-decision-tab').click()
     chair.locator('#desk-decision').select_option('accepted');chair.locator('#desk-note').fill('심사 변경 감지와 재확인 검증입니다.')
     chair.locator('#chair-decision-form button[type=submit]').click();chair.locator('#chair-publish-confirm').click()
     expect(chair.locator('#chair-message')).to_contain_text('심사 내용이 변경')

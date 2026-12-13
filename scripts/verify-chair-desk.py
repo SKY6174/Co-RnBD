@@ -28,11 +28,13 @@ def state(pid):
 def fresh_chair(page,pid):
     page.goto(m.BASE+'/chair.html',wait_until='domcontentloaded')
     expect(page.locator('#chair-workspace')).to_be_visible()
+    page.locator('#chair-list-tab').click()
     page.locator(f'[data-open="{pid}"]').click()
     expect(page.locator('#chair-detail')).to_be_visible()
     expect(page.locator('#chair-events')).not_to_contain_text('불러오고')
 
 def assign(page,user_id,replace=None):
+    page.locator('#chair-review-tab').click()
     page.locator('#chair-reviewer').select_option(user_id)
     if replace:
         page.locator('#chair-replace').select_option(replace)
@@ -43,6 +45,7 @@ def assign(page,user_id,replace=None):
     expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
 
 def publish(page,status,note,exception=''):
+    page.locator('#chair-decision-tab').click()
     page.locator('#desk-decision').select_option(status)
     if status=='accepted':
         page.locator('#desk-session').select_option('oral_1')
@@ -175,10 +178,12 @@ with sync_playwright() as p:
         with chair.expect_popup() as pop:
             chair.locator('#chair-files [data-file]').first.click()
         pop.value.wait_for_load_state('domcontentloaded');assert '/storage/v1/object/sign/' in pop.value.url;pop.value.close()
+        chair.locator('#chair-decision-tab').click()
         chair.locator('#chair-final-confirm').check();chair.locator('#chair-final-form button').click();expect(chair.locator('#chair-message')).to_contain_text('v3 확인 완료')
         s=state(pid);old_final=s['final_check']['file_id'];assert s['final_check']['checked_by']==m.FIXTURES['actors']['chair']['id']
         author.locator('#final-file').set_input_files(str(m.OUT/'final-v3.pdf'));author.locator('#final-form button[type=submit]').click();expect(author.locator('#message')).to_contain_text('최종 PDF를 업로드')
         fresh_chair(chair,pid);expect(chair.locator('#chair-final-status')).to_contain_text('v4 확인 대기')
+        chair.locator('#chair-decision-tab').click()
         code,_=m.call('chair','PATCH',f'/rest/v1/paper_final_checks?paper_id=eq.{pid}',{'file_id':old_final});assert code>=400
         chair.locator('#chair-final-confirm').check();chair.locator('#chair-final-form button').click();expect(chair.locator('#chair-message')).to_contain_text('v4 확인 완료')
         m.reload(author);author.locator(f'[data-action=author][data-id="{pid}"]').click();expect(author.locator('#final-status')).to_contain_text('v4 위원장 확인 완료')

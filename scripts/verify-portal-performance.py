@@ -30,6 +30,7 @@ with sync_playwright() as p:
         else:
             route.continue_()
     page.route('**/rest/v1/papers?*', fail_detail)
+    page.locator('#chair-list-tab').click()
     page.locator(f'[data-open="{paper_id}"]').click()
     expect(page.locator('#chair-message')).to_contain_text('검증용 상세 조회 실패')
     expect(page.locator('#chair-overview')).to_be_visible()
