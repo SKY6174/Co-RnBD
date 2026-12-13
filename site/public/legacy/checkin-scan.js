@@ -91,6 +91,7 @@ function renderPoints(selected) {
 }
 
 function setAttendanceLink() {
+  $('#scan-camera-toggle').disabled = !$('#scan-point').value;
   const point = points.find(row => row.id === $('#scan-point').value && row.kind === 'session');
   $('#scan-attendance-link').href = point ? `./staff.html?p=${point.id}#session_attendance` : './staff.html#session_attendance';
 }
@@ -150,6 +151,10 @@ function submitInput() {
     $('#scan-input').value = '';
     return;
   }
+  enqueueScan(token);
+}
+
+function enqueueScan(token) {
   const point = $('#scan-point').value;
   if (!point) {
     showResult('', null, '담당 세션을 선택한 뒤 기록을 눌러 주세요.');
@@ -182,6 +187,11 @@ let typing;
 $('#scan-input').addEventListener('input', () => {
   clearTimeout(typing);
   typing = setTimeout(() => { if (parseToken($('#scan-input').value)) submitInput(); }, 180);
+});
+$('#scan-form').addEventListener('checkin-camera-read', (event) => {
+  const token = parseToken(event.detail);
+  if (token) enqueueScan(token);
+  else showResult('invalid', null, 'Co-R&BD 개인 참가 QR인지 확인하세요.');
 });
 $('#scan-form').addEventListener('submit', (event) => {
   event.preventDefault();

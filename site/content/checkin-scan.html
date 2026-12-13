@@ -1,7 +1,7 @@
 <a class="skip-link" href="#main">본문으로 바로가기</a>
 <!--site-header-->
 <main id="main" class="operations-main staff-main ops-desk"><div class="shell">
-  <div class="operations-intro ops-hero"><p id="scan-edition-label" class="section-index">TVET CO-R&amp;BD / QR SCAN</p><h1>QR 스캔</h1><p>각 실 입구에서 담당 세션을 선택하고 참가자의 개인 QR을 스캔하세요.</p></div>
+  <div class="operations-intro ops-hero"><p id="scan-edition-label" class="section-index">TVET CO-R&amp;BD / QR SCAN</p><h1>QR 스캔</h1><p>본인 계정으로 로그인한 사무국 직원은 맡은 세션·장소를 선택하고 스마트폰 카메라로 참가자의 개인 QR을 스캔하세요.</p></div>
   <p id="scan-message" class="operations-note" role="status" aria-live="polite">권한을 확인하는 중입니다.</p>
   <div class="operations-actions" id="scan-guest" hidden><a class="operations-button" id="scan-login" href="./submission.html?returnTo=checkin-scan">운영진 로그인</a><a class="operations-button secondary" href="./mypage.html">마이페이지에서 나의 QR 보기</a></div>
   <div id="scan-workspace" class="scan-workspace" hidden>
@@ -12,8 +12,13 @@
         <label>참가자 QR <input id="scan-input" type="text" lang="en" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="스캐너로 QR을 찍으세요" aria-describedby="scan-help" /></label>
         <button id="scan-submit" class="operations-button" type="submit">기록</button>
       </form>
+      <div class="scan-camera">
+        <button id="scan-camera-toggle" class="operations-button" type="button" aria-expanded="false" aria-controls="scan-camera-video" disabled>카메라로 스캔</button>
+        <p id="scan-camera-status" class="operations-meta" role="status"></p>
+        <video id="scan-camera-video" playsinline muted hidden></video>
+      </div>
       <p><a id="scan-attendance-link" href="./staff.html#session_attendance">세션 참석 현황</a></p>
-      <p id="scan-help" class="operations-meta">USB·블루투스 스캐너는 입력칸에 커서가 있을 때 자동 기록합니다. 휴대폰 기본 카메라로 열었으면 세션을 확인하고 ‘기록’을 누르세요. 스캔할 세션은 아래 설정에서 추가합니다.</p>
+      <p id="scan-help" class="operations-meta">USB·블루투스 스캐너는 입력칸에 커서가 있을 때 자동 기록합니다. 스마트폰에서는 ‘카메라로 스캔’을 누르면 읽은 QR이 바로 기록됩니다. 기본 카메라에서 QR 링크를 열었으면 장소를 확인하고 ‘기록’을 누르세요. 스캔할 세션은 아래 설정에서 추가합니다.</p>
     </section>
     <section id="scan-result" class="operations-card scan-result" aria-live="assertive" aria-atomic="true" aria-labelledby="scan-result-title">
       <span id="scan-result-kicker" class="operations-kicker">READY</span>

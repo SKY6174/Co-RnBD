@@ -88,14 +88,14 @@ const nameFor = (session) => [session.room, session.title].filter(Boolean).join(
 function renderSessions(pointId) {
   const select = $('#qr-session');
   const linked = sessions.find(row => row.point_id === pointId)?.session_id;
-  const selected = pointId ? linked : select.value;
-  select.replaceChildren(new Option(pointId && !linked ? '연결된 프로그램 세션 없음' : '프로그램 세션 선택', ''));
+  const selected = linked || select.value;
+  select.replaceChildren(new Option(pointId && !linked ? '프로그램 세션 연결 (선택)' : '프로그램 세션 선택', ''));
   sessions.filter(row => !row.point_id || row.point_id === pointId).forEach((row) => {
     const label = [dateTime(row.starts_at), nameFor(row)].filter(Boolean).join(' · ');
     select.add(new Option(label, row.session_id));
   });
   select.value = selected || '';
-  select.disabled = Boolean(pointId);
+  select.disabled = Boolean(linked);
   updateSessionField();
 }
 
@@ -166,6 +166,7 @@ $('#qr-list').addEventListener('click', async (event) => {
     $('#qr-form-title').textContent = '스캔 위치 수정';
     $('#qr-submit').textContent = '수정 저장';
     $('#qr-cancel').hidden = false;
+    $('#qr-session').value = '';
     renderSessions(row.id);
     $('#qr-kind').disabled = Boolean($('#qr-session').value);
     $('#qr-label').focus();

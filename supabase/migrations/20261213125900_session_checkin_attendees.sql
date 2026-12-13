@@ -22,12 +22,12 @@ begin
   if p_id is not null then
     select p.session_id into previous_session from app_private.checkin_points p
     where p.id = p_id and p.edition_year = p_year for update;
-    if found and previous_session is distinct from p_session_id then
+    if found and previous_session is not null and previous_session is distinct from p_session_id then
       raise exception 'The program session of an existing point cannot be changed';
     end if;
   end if;
   saved := public.checkin_point_save(p_year, p_id, p_kind, p_label, p_active, p_valid_from, p_valid_until);
-  if p_id is null and p_session_id is not null then
+  if previous_session is null and p_session_id is not null then
     update app_private.checkin_points set session_id = p_session_id where id = saved;
   end if;
   return saved;
@@ -112,5 +112,17 @@ revoke all on function public.checkin_point_save_for_session(integer, uuid, text
 grant execute on function public.checkin_point_save_for_session(integer, uuid, text, text, boolean, timestamptz, timestamptz, uuid),
   public.checkin_session_summary(integer), public.checkin_session_attendees(integer, uuid), public.checkin_chair_attendees(uuid)
   to authenticated;
+
+-- 2026 entrance stations designated by the conference organizer. Program publication is independent.
+insert into app_private.checkin_points (edition_year, kind, label)
+select e.year, 'session', v.label
+from public.conference_editions e
+cross join (values ('세션1'), ('세션2'), ('세션3'), ('세션4'), ('포스터'), ('만찬')) v(label)
+where e.year = 2026 and e.status = 'current'
+  and not exists (
+    select 1 from app_private.checkin_points p
+    where p.edition_year = e.year and p.kind = 'session'
+      and regexp_replace(p.label, '[[:space:]]+', '', 'g') = v.label
+  );
 
 notify pgrst, 'reload schema';

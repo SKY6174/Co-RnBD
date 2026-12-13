@@ -1,4 +1,5 @@
 import Script from "next/script";
+import { CheckinCamera } from "@/components/checkin-camera";
 import { EditorialInteractions } from "@/components/editorial-interactions";
 import { HomeViews } from "@/components/home-views";
 import { PageViews } from "@/components/page-views";
@@ -19,6 +20,7 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
     <>
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
       {pageId === "index" ? <HomeViews /> : null}
+      {pageId === "checkin-scan" ? <CheckinCamera /> : null}
       {VIEW_PAGES.has(pageId) ? <PageViews /> : null}
       {pageId === "index" || pageId === "cfp" ? <EditorialInteractions /> : null}
       {pageId === "program" ? <EditorialInteractions redirectToCurrentEdition={false} /> : null}
