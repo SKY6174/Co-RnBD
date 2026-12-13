@@ -70,10 +70,63 @@ async function load() {
   const roster=committee;
   for(const c of roster)if(c.user_id&&!profiles.some(p=>p.user_id===c.user_id))profiles.push({user_id:c.user_id,full_name:c.display_name,email:c.email,affiliation:c.affiliation,expertise_tracks:c.expertise_tracks || roster.filter(row=>row.user_id===c.user_id&&row.active).map(row=>row.track)});
   renderCommittee();
-  papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));membersById=new Map(profiles.map(p=>[p.user_id,p]));renderList();
+  papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));membersById=new Map(profiles.map(p=>[p.user_id,p]));
+  renderList();
+  renderProgramStats();
 }
 function renderCommittee() {
-  $('#committee-list').innerHTML=committee.map(c=>`<article class="chair-review"><strong>${esc(c.display_name)}</strong><p>${esc(TRACKS[c.track])} · ${c.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원'}<br>${esc(c.email)} · ${c.active?'활성':'비활성'} · ${c.user_id?'계정 연결 완료':'계정 연결 대기'}</p>${isChief||c.committee_role==='reviewer'?`<button type="button" class="operations-button secondary" data-committee-toggle="${c.id}" data-chair-write>${c.active?'역할 비활성화':'역할 활성화'}</button>`:''}</article>`).join('')||'<p>등록된 분야별 위원이 없습니다. 위촉한 심사위원의 가입 이메일과 담당 분야를 등록하세요.</p>';
+  $('#committee-list').innerHTML=committee.map(entry=>{
+    const name=esc(entry.display_name);
+    const action=entry.active?'비활성화':'활성화';
+    const canManage=isChief||entry.committee_role==='reviewer';
+    return `<tr>
+      <th scope="row"><strong>${name}</strong><small>${esc(entry.email)}</small></th>
+      <td>${esc(TRACKS[entry.track]||entry.track)}</td>
+      <td>${entry.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원'}</td>
+      <td><span class="chair-badge${entry.active?' accepted':''}">${entry.active?'활성':'비활성'}</span></td>
+      <td><span class="chair-badge${entry.user_id?'':' revision'}">${entry.user_id?'계정 연결 완료':'계정 연결 대기'}</span></td>
+      <td>${canManage?`<button type="button" class="chair-open" data-committee-toggle="${entry.id}" data-chair-write aria-label="${name} ${action}">${action}</button>`:'—'}</td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="6" class="chair-roster-empty">등록된 분야별 위원이 없습니다.</td></tr>';
+}
+function renderProgramStats() {
+  const accepted=papers.filter(paper=>paper.status==='accepted');
+  const targets=[['oral','구두 채택',20],['poster','포스터 채택',30]];
+  const sessions=[['oral_1','구두 1'],['oral_2','구두 2'],['oral_3','구두 3'],['poster_1','포스터 1']];
+  const tracks=Object.entries(TRACKS).filter(([key])=>
+    ACTIVE_TRACKS.some(([active])=>active===key)||papers.some(paper=>paper.track===key)
+  );
+  $('#chair-program-stats').innerHTML=`
+    <div class="chair-program-targets">${targets.map(([key,label,target])=>{
+      const count=accepted.filter(paper=>paper.final_presentation===key).length;
+      return `<div class="chair-program-target chair-program-target-${key}">
+        <h3>${label}</h3>
+        <div class="chair-program-figure"><strong>${count}<small>편</small></strong><span>최소 ${target}편 목표</span></div>
+        <progress class="chair-program-progress" aria-label="${label} 목표" max="${target}" value="${Math.min(count,target)}"></progress>
+      </div>`;
+    }).join('')}</div>
+    <div class="chair-program-breakdown">
+      <section aria-labelledby="chair-session-title">
+        <h3 id="chair-session-title">세션별 편성</h3>
+        <dl class="chair-program-sessions">${sessions.map(([key,label])=>{
+          const count=accepted.filter(paper=>paper.assigned_session===key).length;
+          return `<div><dt>${label}</dt><dd>${count}<small>편</small></dd></div>`;
+        }).join('')}</dl>
+      </section>
+      <section aria-labelledby="chair-track-title">
+        <h3 id="chair-track-title">분야별 접수·채택</h3>
+        <div class="chair-program-tracks">
+          <table class="chair-data-table" aria-labelledby="chair-track-title">
+            <thead><tr><th scope="col">분야</th><th scope="col">접수</th><th scope="col">채택</th></tr></thead>
+            <tbody>${tracks.map(([key,label])=>{
+              const received=papers.filter(paper=>paper.track===key).length;
+              const selected=accepted.filter(paper=>paper.track===key).length;
+              return `<tr><th scope="row">${esc(label)}</th><td>${received}</td><td>${selected}</td></tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>
+      </section>
+    </div>`;
 }
 function matches(p,status) {
   const pending=['submitted','under_review'].includes(p.status);
@@ -93,9 +146,6 @@ function renderList() {
   priorityFilter=canAssign&&unassigned?'unassigned':ready?'ready':isChief&&finals?'final_pending':reviewing?'reviewing':unassigned?'unassigned':'all';
   $('#chair-priority-text').textContent=priorityFilter==='unassigned'?(canAssign?`${unassigned}편에 심사위원 배정이 필요합니다. 현재 제출본마다 2명을 구성해 주세요.`:`${unassigned}편이 심사위원 배정을 기다리고 있습니다. 공동위원장 또는 학술위원장이 배정하면 심사가 시작됩니다.`):priorityFilter==='ready'?`${ready}편의 2인 심사가 완료되었습니다. 학술위원장 또는 분야 담당 학술위원이 판정합니다.`:priorityFilter==='final_pending'?`${finals}편의 최신 최종 PDF가 확인을 기다리고 있습니다.`:priorityFilter==='reviewing'?`${reviewing}편의 심사가 진행 중입니다. 현재 제출본의 의견 제출 현황을 확인하세요.`:scoped.length?'공개된 판정과 원고 진행 상태를 확인하세요.':'접수된 원고가 아직 없습니다. 제출이 완료되면 이곳에서 업무를 시작할 수 있습니다.';
   $('#chair-priority-action').textContent=(FILTERS.find(([key])=>key===priorityFilter)?.[1]||'전체 원고')+' 보기 →';
-  const accepted=papers.filter(p=>p.status==='accepted');
-  const sessionCounts=['oral_1','oral_2','oral_3','poster_1'].map(key=>`${key.replace('oral_','Oral ').replace('poster_','Poster ')}: ${accepted.filter(p=>p.assigned_session===key).length}편`);
-  $('#chair-program-stats').innerHTML=`<p class="chair-prose">구두 채택 ${accepted.filter(p=>p.final_presentation==='oral').length}편 / 최소 20편 목표 · 포스터 채택 ${accepted.filter(p=>p.final_presentation==='poster').length}편 / 최소 30편 목표<br>${sessionCounts.join(' · ')}</p><ul class="chair-author-list">${Object.entries(TRACKS).filter(([key])=>papers.some(p=>p.track===key)).map(([key,label])=>`<li>${label} · 접수 ${papers.filter(p=>p.track===key).length}편 / 채택 ${accepted.filter(p=>p.track===key).length}편</li>`).join('')}</ul>`;
   const list=papers.filter(p=>matches(p,filter) && (track==='all'||p.track===track) && (!search || [p.id,p.title,...p.paper_authors.flatMap(a=>[a.full_name,a.affiliation])].join(' ').toLocaleLowerCase().includes(search)));
   clearTimeout(countTimer);countTimer=setTimeout(()=>{$('#chair-count').textContent=`${list.length}편 표시 · 전체 접수 ${papers.length}편 · 작성 중인 초안 제외`;},180);
   $('#chair-empty').hidden=list.length>0;$('#chair-table').hidden=list.length===0;
@@ -214,7 +264,9 @@ async function openPaper(id,focus=true) {
   }
   if(request!==detailRequest)return;
   selectedPaper=p;
-  papers=papers.map(paper=>paper.id===id?p:paper);renderList();
+  papers=papers.map(paper=>paper.id===id?p:paper);
+  renderList();
+  renderProgramStats();
   $('#chair-overview').hidden=true;$('#chair-detail').hidden=false;
   $('#chair-paper-number').textContent=`${p.id.slice(0,8).toUpperCase()} / ${TRACKS[p.track]||p.track}`;
   $('#chair-paper-title').textContent=p.title;$('#chair-paper-badges').innerHTML=badge(p.status)+`<span class="chair-badge">제출 ${esc(date(p.submitted_at))}</span>`;
@@ -283,14 +335,63 @@ $('#chair-decision-form').addEventListener('submit',event=>{
 $('#chair-publish-cancel').addEventListener('click',()=>{$('#chair-publish-dialog').close();pendingDecision=null;});
 $('#chair-publish-confirm').addEventListener('click',()=>run(async()=>{if(!pendingDecision)return;data(await client.rpc('chair_publish_decision',pendingDecision));pendingDecision=null;$('#chair-publish-dialog').close();await reloadDetail();notice('판정을 확정하고 저자 포털에 공개했습니다. 이메일 알림 처리 상태를 확인해 주세요.');}));
 $('#chair-final-form').addEventListener('submit',event=>{event.preventDefault();run(async()=>{const p=selected(),file=latestFinal(p);data(await client.from('paper_final_checks').upsert({paper_id:p.id,file_id:file.id,checked_by:user.id},{onConflict:'paper_id'}).select('paper_id').single());await reloadDetail();notice(`최종본 v${file.version} 확인 완료를 기록했습니다.`);});});
-$('#committee-form').addEventListener('submit',event=>{event.preventDefault();run(async()=>{
-  data(await client.from('review_committee').upsert({edition_year:edition.year,track:$('#committee-track').value,committee_role:$('#committee-role').value,display_name:$('#committee-name').value.trim(),email:$('#committee-email').value.trim().toLowerCase(),active:true},{onConflict:'edition_year,track,email,committee_role'}));
-  await load();notice('분야별 위원 구성을 저장했습니다.');
-});});
-$('#committee-list').addEventListener('click',event=>{const el=event.target.closest('[data-committee-toggle]');if(!el)return;run(async()=>{
-  const c=committee.find(c=>c.id===el.dataset.committeeToggle);if(!c)return;
-  data(await client.from('review_committee').update({active:!c.active}).eq('id',c.id).select('id').single());await load();notice('위원 역할 상태를 변경했습니다.');
-});});
+const committeeDialog=$('#committee-dialog');
+const committeeForm=$('#committee-form');
+const committeeStatus=$('#committee-form-status');
+$('#committee-add').addEventListener('click',()=>{
+  if(busy||!canAssign)return;
+  committeeForm.reset();
+  committeeStatus.textContent='';
+  committeeStatus.classList.remove('error');
+  committeeDialog.showModal();
+});
+$('#committee-cancel').addEventListener('click',()=>committeeDialog.close());
+committeeDialog.addEventListener('cancel',event=>{
+  if(busy)event.preventDefault();
+});
+committeeForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(busy||!canAssign||!committeeDialog.open)return;
+  committeeStatus.classList.remove('error');
+  committeeStatus.textContent='저장 중입니다.';
+  let saved=false;
+  await run(async()=>{
+    try {
+      data(await client.from('review_committee').upsert({
+        edition_year:edition.year,
+        track:$('#committee-track').value,
+        committee_role:$('#committee-role').value,
+        display_name:$('#committee-name').value.trim(),
+        email:$('#committee-email').value.trim().toLowerCase(),
+        active:true,
+      },{onConflict:'edition_year,track,email,committee_role'}));
+    } catch(error) {
+      committeeStatus.classList.add('error');
+      committeeStatus.textContent=friendly(error);
+      return;
+    }
+    saved=true;
+    try {
+      await load();
+      notice('분야별 위원 구성을 저장했습니다.');
+    } catch {
+      notice('위원 구성을 저장했습니다. 새로고침으로 명부를 다시 불러와 주세요.',true);
+    }
+  });
+  if(saved)committeeDialog.close();
+});
+$('#committee-list').addEventListener('click',async event=>{
+  const button=event.target.closest('[data-committee-toggle]');
+  if(!button||busy)return;
+  const entry=committee.find(item=>item.id===button.dataset.committeeToggle);
+  if(!entry)return;
+  await run(async()=>{
+    data(await client.from('review_committee').update({active:!entry.active}).eq('id',entry.id).select('id').single());
+    await load();
+    notice('위원 역할 상태를 변경했습니다.');
+  });
+  $(`[data-committee-toggle="${entry.id}"]`)?.focus({preventScroll:true});
+});
 async function start() {
   try {
     client=await conferenceClient();const auth=await client.auth.getUser();
@@ -308,7 +409,7 @@ async function start() {
     $('#committee-panel').hidden=!canAssign;
     $('#committee-role').querySelector('[value=associate_editor]').disabled=!isChief;
     $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${DESK_ROLES[deskRole]}`;
-    $('#committee-track').innerHTML=ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
+    $('#committee-track').innerHTML='<option value="">분야를 선택하세요</option>'+ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
     $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
     await load();$('#chair-workspace').hidden=false;notice('현재 회차의 접수 원고를 불러왔습니다. 원고를 선택해 담당 분야의 심사 진행·판정을 확인하세요.');
   }catch(error){notice(friendly(error),true);}

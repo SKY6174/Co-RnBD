@@ -8,19 +8,27 @@
     <section id="chair-overview" aria-label="접수 현황">
       <section class="chair-priority" aria-labelledby="chair-priority-title"><div><span class="operations-kicker">PRIORITY DESK</span><h2 id="chair-priority-title">지금 확인할 업무</h2><p id="chair-priority-text">원고 현황을 확인하고 있습니다.</p></div><button id="chair-priority-action" type="button" class="operations-button">원고 확인하기 →</button></section>
       <div id="chair-stats" class="chair-stats"></div>
-      <details id="committee-panel" class="chair-card" hidden>
+      <details id="committee-panel" class="chair-card chair-disclosure" hidden>
         <summary>분야별 심사위원 풀·판정 담당 구성</summary>
-        <p id="committee-help" class="operations-meta">공동위원장과 학술위원장이 분야별 심사위원을 등록합니다. 가입 이메일 인증이 완료되면 배정 후보로 표시됩니다. 시스템 위원장은 분야별 판정을 맡을 학술위원을 지정할 수 있습니다.</p>
-        <form id="committee-form" class="chair-form" action="/chair.html" method="post" aria-describedby="committee-help">
-          <label for="committee-name">표시 이름 (필수)</label><input id="committee-name" name="display_name" required maxlength="120" autocomplete="name" />
-          <label for="committee-email">가입 이메일 (필수)</label><input id="committee-email" name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" />
-          <label for="committee-track">담당 분야 (필수)</label><select id="committee-track" name="track" required></select>
-          <label for="committee-role">담당 역할 (필수)</label><select id="committee-role" name="committee_role"><option value="reviewer">심사위원</option><option value="associate_editor">분야 담당 학술위원</option></select>
-          <button type="submit" class="operations-button" data-chair-write>위원 등록·갱신</button>
-        </form>
-        <div id="committee-list" aria-live="polite"></div>
+        <div class="chair-disclosure-body">
+          <div class="chair-section-head chair-committee-toolbar">
+            <p class="operations-meta">가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</p>
+            <button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button>
+          </div>
+          <div class="chair-data-scroll" tabindex="0" role="region" aria-labelledby="committee-table-caption">
+            <table id="committee-table" class="chair-data-table chair-roster-table">
+              <caption id="committee-table-caption" class="sr-only">분야별 심사위원·판정 담당 명부</caption>
+              <thead><tr><th scope="col">이름·가입 이메일</th><th scope="col">담당 분야</th><th scope="col">역할</th><th scope="col">상태</th><th scope="col">계정 연결</th><th scope="col">관리</th></tr></thead>
+              <tbody id="committee-list"></tbody>
+            </table>
+          </div>
+          <p class="operations-meta chair-roster-scroll-hint">좌우로 스크롤하면 나머지 열을 볼 수 있습니다.</p>
+        </div>
       </details>
-      <details class="chair-card"><summary>발표 편성·분야별 현황</summary><div id="chair-program-stats"></div></details>
+      <details id="chair-program-panel" class="chair-card chair-disclosure">
+        <summary>발표 편성·분야별 현황</summary>
+        <div id="chair-program-stats" class="chair-disclosure-body"></div>
+      </details>
       <section class="chair-card" aria-labelledby="chair-list-title">
         <div class="chair-section-head"><div><span class="operations-kicker">MANUSCRIPTS</span><h2 id="chair-list-title">접수 원고</h2></div><button id="chair-refresh" class="operations-button secondary" type="button">새로고침</button></div>
         <div class="chair-filter-heading"><span>원고를 빠르게 찾아보세요</span><button id="chair-reset-filters" class="chair-reset" type="button">필터 초기화</button></div><div class="chair-filters"><label>원고 검색<input id="chair-search" type="search" aria-controls="chair-table" placeholder="접수번호, 제목, 저자, 소속" /></label><label>진행 상태<select id="chair-status-filter"><option value="all">전체 접수</option><option value="unassigned">배정 필요</option><option value="reviewing">심사 중</option><option value="ready">판정 대기</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option><option value="final_pending">최종본 확인 대기</option></select></label><label>모집 분야<select id="chair-track-filter"><option value="all">전체 분야</option></select></label></div>
@@ -67,5 +75,23 @@
       </div>
     </section>
   </div>
+  <dialog id="committee-dialog" class="chair-dialog committee-dialog" aria-labelledby="committee-dialog-title">
+    <h1 id="committee-dialog-title">심사위원 추가</h1>
+    <form id="committee-form" class="chair-form" action="/chair.html" method="post">
+      <label for="committee-name">표시 이름<input id="committee-name" name="display_name" required maxlength="120" autocomplete="name" autofocus /></label>
+      <label for="committee-email">가입 이메일<input id="committee-email" name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" /></label>
+      <div class="committee-form-selects">
+        <label for="committee-track">담당 분야<select id="committee-track" name="track" required></select></label>
+        <label for="committee-role">담당 역할<select id="committee-role" name="committee_role"><option value="reviewer">심사위원</option><option value="associate_editor">분야 담당 학술위원</option></select></label>
+      </div>
+      <footer class="committee-dialog-footer">
+        <p id="committee-form-status" class="committee-form-status" role="status"></p>
+        <div class="operations-actions">
+          <button id="committee-cancel" class="operations-button secondary" type="button" data-chair-write>취소</button>
+          <button id="committee-save" class="operations-button" type="submit" data-chair-write>등록·갱신</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="chair-publish-dialog" class="chair-dialog" aria-labelledby="chair-publish-title"><h2 id="chair-publish-title">이 판정을 저자에게 공개할까요?</h2><p id="chair-publish-paper"></p><strong id="chair-publish-status"></strong><p id="chair-publish-note" class="chair-prose"></p><p id="chair-publish-exception" class="chair-prose"></p><p>포털에 즉시 공개하고 투고 계정의 인증된 이메일로 판정·수정 요청을 알립니다. 메일 실패 시 자동 재시도하며 처리 상태를 원고에서 확인할 수 있습니다.</p><div class="operations-actions"><button type="button" id="chair-publish-cancel" class="operations-button secondary">돌아가기</button><button type="button" id="chair-publish-confirm" class="operations-button" data-chair-write>확정하고 공개</button></div></dialog>
 </main>

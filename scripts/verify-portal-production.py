@@ -59,6 +59,10 @@ with sync_playwright() as p:
                 expect(page.locator('#chair-assignment-form')).to_contain_text('등록된 심사위원 중 2명을 배정')
                 expect(page.locator('#chair-decision-section h3')).to_have_text('학술위원장 판정·저자 통보')
                 expect(page.locator('#chair-decision-submit')).to_be_disabled()
+                expect(page.locator('#committee-add')).to_have_text('＋ 심사위원 추가')
+                expect(page.locator('#committee-dialog')).to_be_hidden()
+                expect(page.locator('#committee-table thead th')).to_have_count(6)
+                expect(page.locator('#chair-program-panel summary')).to_have_text('발표 편성·분야별 현황')
             if route == 'submission':
                 expect(page.locator('#workflow-title').locator('..').locator('..')).to_contain_text('투고부터 심사까지')
                 expect(page.locator('#submission-guide')).to_contain_text('등록한 분야별 심사위원 중 2명을 배정')
