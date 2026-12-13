@@ -133,6 +133,14 @@ try:
     assert '<script>' not in body['html'] and '<img src=x' not in body['html']
     assert '&lt;script&gt;' in body['html'] and '&lt;img' in body['html']
     assert '실제 원고 배정·판정·수정 요청이 아니며' in body['text']
+    assert '수정 PDF를 올려' in body['text']
+    for state, expected in [('revision', '새 HWPX 또는 PDF'), ('accepted', '새 최종본 PDF')]:
+        v8 = {**event, 'version': 8, 'eventId': str(uuid.uuid4()), 'decision': state}
+        assert hook(v8)[0] == 200
+        decision_body = RECEIPTS['co-rnbd-review/' + v8['eventId']]['body']
+        for content in ('text', 'html'):
+            assert expected in decision_body[content] and '최초 제출 파일' in decision_body[content]
+    assert hook({**v8, 'kind': 'reviewer_assignment'})[0] == 400
     v2 = {**event, 'version': 2, 'eventId': str(uuid.uuid4()), 'kind': 'review_submitted', 'reviewId': str(uuid.uuid4()), 'reviewFingerprint': '0' * 32, 'note': ''}
     assert hook({**v2, 'version': 1})[0] == 400
     assert hook({**v2, 'note': 'PRIVATE REVIEW CONTENT'})[0] == 400
@@ -154,7 +162,7 @@ try:
         b = RECEIPTS['co-rnbd-review/' + v4['eventId']]['body']
         assert '2026-11-08 00:00:00 KST' in b['text'] and '&lt;script&gt;' in b['html']
         assert 'https://co-rnbd.org/submission.html' in b['text']
-    record('v1-v2-v3-v4-hook-auth-input-limits-header-injection-HTML-escaping-provider-idempotency')
+    record('hook-auth-legacy-and-v8-mail-compatibility-input-limits-and-provider-idempotency')
     assert child.wait(timeout=240) == 0, 'Editorial browser workflow failed'
     for _ in range(20):
         if sql("select count(*) from app_private.review_email_outbox where status in ('queued','sending','retry')") == '0':
@@ -163,14 +171,18 @@ try:
     STOP.set()
     worker.join(timeout=5)
     assert not ERRORS, ERRORS
-    rows = json.loads(sql("select json_agg(json_build_object('kind',kind,'status',status,'recipient',recipient_email,'attempts',attempts,'id',id,'review_id',review_id,'track',payload->>'track')) from app_private.review_email_outbox"))
+    rows = json.loads(sql("select json_agg(json_build_object('kind',kind,'status',status,'recipient',recipient_email,'attempts',attempts,'id',id,'review_id',review_id,'track',payload->>'track','version',payload->>'version','decision',payload->>'decision')) from app_private.review_email_outbox"))
     assert len(rows) == 30, rows
     assert all(r['status'] == 'sent' for r in rows), rows
     assert sum(r['kind'] == 'reviewer_assignment' for r in rows) == 6
     assert {r['recipient'] for r in rows if r['kind'] == 'reviewer_assignment'} == {'reviewer1@example.test', 'reviewer2@example.test'}
     assert {r['recipient'] for r in rows if r['kind'] == 'decision'} == {'author@example.test'}
+    assert {r['version'] for r in rows if r['kind'] == 'decision'} == {'8'}
+    for row in (r for r in rows if r['kind'] == 'decision' and r['decision'] in ['revision', 'accepted']):
+        decision_body = RECEIPTS['co-rnbd-review/' + row['id']]['body']
+        assert '같은 접수번호' in decision_body['text'] and '최초 제출 파일' in decision_body['text']
     assert sum(r['attempts'] > 1 for r in rows) == 4 and LOST_RESPONSES == {1, 2, 3, 4}
-    assert len(RECEIPTS) == 36 and len(REQUESTS) == 41
+    assert len(RECEIPTS) == 38 and len(REQUESTS) == 43
     assert all('reviewer1' not in r['body']['text'] and 'reviewer2' not in r['body']['text'] for r in RECEIPTS.values() if r['body']['to'] == ['author@example.test'])
     submitted = [r for r in rows if r['kind'] == 'review_submitted']
     assert len(submitted) == 12

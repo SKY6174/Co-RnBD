@@ -65,11 +65,20 @@ end $$;
 reset role;
 
 -- Revision requested and resubmitted; a new reviewer is assigned to the revised manuscript.
-do $$ begin
+do $$
+declare
+  paper uuid := (select v from fx where k = 'paper');
+  author uuid := (select v from fx where k = 'author');
+  path text := author::text || '/' || paper::text || '/submission/revision.pdf';
+begin
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
   update public.papers set status = 'revision', decision_note = '로컬 수정 요청', decision_exception_reason = '로컬 검증 예외 판정'
     where id = (select v from fx where k = 'paper');
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'author')::text, true);
+  insert into storage.objects (bucket_id, name, owner_id, created_at, metadata)
+    values ('paper-pdfs', path, author::text, clock_timestamp(), '{"mimetype":"application/pdf","size":100}');
+  insert into public.paper_files (paper_id, storage_path, original_name, version, uploaded_by, file_stage)
+    values (paper, path, 'revision.pdf', 2, author, 'submission');
   update public.papers set status = 'submitted' where id = (select v from fx where k = 'paper');
   perform set_config('request.jwt.claim.sub', (select v from fx where k = 'chair')::text, true);
   -- Same transaction keeps submitted_at, so the first two assignments stay current; replace one with r3.

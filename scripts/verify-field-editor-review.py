@@ -267,6 +267,10 @@ def flow(browser):
     chief.set_viewport_size({'width': 1440, 'height': 1000})
     record('roster-table-modal-retry-focus-mobile-and-zero-program-counts')
     pid = submit()
+    original = paper(pid)['paper_files'][0]
+    original_path = '/storage/v1/object/authenticated/paper-pdfs/' + original['storage_path']
+    original_bytes = (OUT / 'synthetic.pdf').read_bytes()
+    assert ok('author', 'GET', original_path) == original_bytes
     assert ok('reviewer2', 'GET', f'/rest/v1/papers?id=eq.{pid}') == []
     assert ok('outsider', 'GET', f'/rest/v1/papers?id=eq.{pid}') == []
     denied('outsider', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
@@ -328,6 +332,12 @@ def flow(browser):
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
     denied('cochair', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
     publish('programchair', pid, 'revision')
+    code, error = request('author', 'PATCH', '/rest/v1/papers?id=eq.' + pid, {'status': 'submitted'})
+    assert code == 400 and 'A new revision manuscript is required' in error
+    assert paper(pid)['status'] == 'revision'
+    status, removed = request('author', 'DELETE', '/storage/v1/object/paper-pdfs', {'prefixes': [original['storage_path']]})
+    assert status >= 400 or removed == []
+    assert ok('author', 'GET', original_path) == original_bytes
     assert {r['kind'] for r in ok('cochair', 'POST', '/rest/v1/rpc/review_email_status', {'p_id': pid})} == {'reviewer_assignment'}
     feedback = ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid})
     assert len(feedback) == 2 and all(set(r) == {'recommendation', 'comments'} for r in feedback)
@@ -339,10 +349,33 @@ def flow(browser):
     expect(author.locator('#author-filter')).to_have_value('revision')
     expect(author.locator('#my-papers .paper-steps [aria-current=step]')).to_have_text('판정')
     author.locator(f'[data-action=author][data-id="{pid}"]').click()
+    expect(author.locator('#author-followup-guide')).to_be_visible()
+    expect(author.locator('#author-followup-guide')).to_contain_text('최초 제출 파일과 이전 버전')
     expect(author.locator('#author-review-feedback')).to_contain_text('합성 심사의견')
-    author.locator('#paper-file').set_input_files(str(OUT / 'synthetic.pdf'))
+    expect(author.locator('#author-review-feedback')).to_contain_text('새 HWPX 또는 PDF')
+    expect(author.locator('#author-review-feedback')).to_contain_text('최초 제출 파일과 이전 버전은 보존')
+    expect(author.locator('#paper-file-links')).to_contain_text('투고·수정본 v1')
+    expect(author.locator('[data-save=submitted]')).to_have_text('수정본 재제출')
+    overwrite = author.request.put(API + '/storage/v1/object/paper-pdfs/' + original['storage_path'],
+                                   headers={'apikey': KEY, 'Authorization': 'Bearer ' + TOKENS['author'],
+                                            'Content-Type': 'application/pdf', 'x-upsert': 'true'},
+                                   data=(OUT / 'revision.pdf').read_bytes())
+    assert overwrite.status >= 400
+    for width in [1440, 390]:
+        author.set_viewport_size({'width': width, 'height': 1000})
+        assert author.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Author revision overflow'
+        author.locator('#author-review-feedback').screenshot(path=str(OUT / f'author-revision-{width}.png'))
+    author.set_viewport_size({'width': 1440, 'height': 1000})
     author.locator('[data-save=submitted]').click()
-    expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
+    expect(author.locator('#message')).to_contain_text('수정한 HWPX 또는 PDF 파일을 선택')
+    author.locator('#paper-file').set_input_files(str(OUT / 'revision.pdf'))
+    author.locator('[data-save=submitted]').click()
+    expect(author.locator('#message')).to_contain_text('수정한 원고가 제출되었습니다')
+    revised_files = sorted(paper(pid)['paper_files'], key=lambda file: file['version'])
+    assert revised_files[0] == original and revised_files[1]['version'] == 2
+    revised_path = '/storage/v1/object/authenticated/paper-pdfs/' + revised_files[1]['storage_path']
+    assert ok('author', 'GET', revised_path) == (OUT / 'revision.pdf').read_bytes()
+    assert ok('author', 'GET', original_path) == original_bytes
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
     record('revision-notification-anonymous-feedback-stale-snapshot-resubmit')
     assign(pid, 'programchair')
@@ -351,6 +384,25 @@ def flow(browser):
     publish('reviewer1', pid, 'accepted')
     assert len(paper(pid)['reviews']) == 4
     assert len(ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid})) == 2
+    fresh(author)
+    author.locator(f'[data-action=author][data-id="{pid}"]').click()
+    expect(author.locator('#author-review-feedback')).to_contain_text('최종본 PDF')
+    expect(author.locator('#final-status')).to_contain_text('현재 최종본 제출이 닫혀 있습니다')
+    expect(author.locator('#final-file')).to_be_disabled()
+    ok('chief', 'PATCH', '/rest/v1/conference_settings?edition_year=eq.2026', {'final_uploads_open': True, 'final_deadline': None})
+    fresh(author)
+    author.locator(f'[data-action=author][data-id="{pid}"]').click()
+    expect(author.get_by_role('link', name='최종본 첨부로 이동')).to_be_visible()
+    author.locator('#final-file').set_input_files(str(OUT / 'final.pdf'))
+    author.locator('#final-submit').click()
+    expect(author.locator('#message')).to_contain_text('최종 PDF를 업로드했습니다')
+    expect(author.locator('#paper-file-links')).to_contain_text('최종본 v3')
+    expect(author.locator('#paper-file-links')).to_contain_text('투고·수정본 v1')
+    final = next(file for file in paper(pid)['paper_files'] if file['file_stage'] == 'final')
+    assert ok('author', 'GET', '/storage/v1/object/authenticated/paper-pdfs/' + final['storage_path']) == (OUT / 'final.pdf').read_bytes()
+    assert ok('author', 'GET', revised_path) == (OUT / 'revision.pdf').read_bytes()
+    assert ok('author', 'GET', original_path) == original_bytes
+    record('author-final-instructions-and-all-three-file-versions-preserved')
     editor = PAGES['reviewer1']
     for width in [1440, 390]:
         editor.set_viewport_size({'width': width, 'height': 1000})
@@ -454,9 +506,10 @@ try:
         sql += ("insert into app_private.conference_staff (user_id, edition_year, staff_role, granted_by, expires_at) "
                 f"values ('{ACTORS[role]['id']}', 2026, '{appointment}', '{chief_id}', now() + interval '1 day');")
     subprocess.run(['docker', 'exec', '-i', 'supabase_db_' + META['project'], 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], input=sql, text=True, check=True)
-    doc = pymupdf.open()
-    doc.new_page().insert_text((60, 70), 'SYNTHETIC EDITORIAL TEST ONLY. No participant data.')
-    doc.save(OUT / 'synthetic.pdf')
+    for filename, stamp in [('synthetic.pdf', 'ORIGINAL'), ('revision.pdf', 'REVISION'), ('final.pdf', 'FINAL')]:
+        with pymupdf.open() as doc:
+            doc.new_page().insert_text((60, 70), f'SYNTHETIC EDITORIAL TEST ONLY. {stamp}.')
+            doc.save(OUT / filename)
     env = {k: v for k, v in os.environ.items() if not k.startswith(('SUPABASE_', 'PG', 'S3_', 'OPENAI_'))}
     env.update(SUPABASE_URL=API, SUPABASE_PUBLISHABLE_KEY=KEY, NAVER_OAUTH_ENABLED='false')
     with (OUT / 'editorial-server.log').open('w') as log:

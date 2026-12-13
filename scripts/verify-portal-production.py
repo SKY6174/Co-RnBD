@@ -66,6 +66,8 @@ with sync_playwright() as p:
             if route == 'submission':
                 expect(page.locator('#workflow-title').locator('..').locator('..')).to_contain_text('투고부터 심사까지')
                 expect(page.locator('#submission-guide')).to_contain_text('등록한 분야별 심사위원 중 2명을 배정')
+                expect(page.locator('#submission-guide')).to_contain_text('최초 제출 파일과 이전 버전은 보존됩니다')
+                expect(page.locator('#submission-guide')).to_contain_text('같은 접수번호에 새 HWPX 또는 PDF')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (route, width)
             page.screenshot(path=str(OUT / f'production-{route}-{width}.png'), full_page=True)
     assert len(config_requests) == 1, len(config_requests)

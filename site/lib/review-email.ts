@@ -20,7 +20,7 @@ const CATEGORIES: Record<string, string> = { student: '학생·졸업생', facul
 const REGISTRATION_PAGE = 'https://co-rnbd.org/registration.html';
 
 type MailEvent = {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7; eventId: string; kind: 'reviewer_assignment' | 'decision' | 'review_submitted' | 'paper_submitted' | 'paper_resubmitted' | 'author_submission_receipt' | 'author_resubmission_receipt' | RegistrationKind | 'announcement' | 'consent_notice';
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8; eventId: string; kind: 'reviewer_assignment' | 'decision' | 'review_submitted' | 'paper_submitted' | 'paper_resubmitted' | 'author_submission_receipt' | 'author_resubmission_receipt' | RegistrationKind | 'announcement' | 'consent_notice';
   recipient: string; recipientName: string; paperId: string; paperTitle: string;
   conferenceTitle: string; editionYear: number; track: string;
   replyTo?: typeof OFFICE_REPLY_TO | typeof CHAIR_REPLY_TO;
@@ -52,7 +52,9 @@ export function parseMailEvent(value: unknown): MailEvent | null {
   if (e.kind === 'consent_notice') return parseConsentNotice(e);
   const paperSubmission = e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted';
   const authorReceipt = e.kind === 'author_submission_receipt' || e.kind === 'author_resubmission_receipt';
-  if (e.version !== (authorReceipt ? 4 : paperSubmission ? 3 : e.kind === 'review_submitted' ? 2 : 1) || !text(e.eventId, 36, 36) || !UUID.test(e.eventId)
+  const expectedVersion = authorReceipt ? 4 : paperSubmission ? 3 : e.kind === 'review_submitted' ? 2 : 1;
+  const validVersion = e.version === expectedVersion || (e.kind === 'decision' && e.version === 8);
+  if (!validVersion || !text(e.eventId, 36, 36) || !UUID.test(e.eventId)
     || !text(e.paperId, 36, 36) || !UUID.test(e.paperId)
     || !['reviewer_assignment', 'decision', 'review_submitted', 'paper_submitted', 'paper_resubmitted', 'author_submission_receipt', 'author_resubmission_receipt'].includes(String(e.kind))
     || !text(e.recipient, 254, 3) || !EMAIL.test(e.recipient)
@@ -74,7 +76,13 @@ export function parseMailEvent(value: unknown): MailEvent | null {
 const AUTO_NOTE = '이 주소는 자동 발송용입니다. 문의는 ' + OFFICE_REPLY_TO + '로 보내 주세요.';
 const receiptNumber = (e: MailEvent) => `${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`;
 
-// Keep version 1 rendering stable across retries; a future format uses a new version.
+const AUTHOR_DECISION_INSTRUCTIONS: Record<string, string> = {
+  revision: '투고 계정으로 로그인해 내 원고에서 판정 사유와 심사의견을 확인해 주세요. 보완 사항을 반영한 새 HWPX 또는 PDF를 같은 접수번호의 원고에 올리고 수정본 재제출을 누르세요. 최초 제출 파일과 이전 버전은 보존되며, 재제출한 수정본은 다시 심사합니다.',
+  accepted: '투고 계정으로 로그인해 내 원고의 채택 원고를 여세요. 최종본 제출 단계가 열리면 같은 접수번호에 새 최종본 PDF를 업로드해 주세요. 최초 제출 파일과 수정본이 보존됩니다. 포털에서 최종본 마감과 발표자 등록 절차를 확인해 주세요.',
+  rejected: '심사 결과 원고가 반려되었습니다. 투고 계정으로 로그인해 내 원고에서 판정 사유와 공개된 심사의견을 확인해 주세요.',
+};
+
+// Keep version 1 rendering stable across retries.
 export function renderMail(e: MailEvent) {
   if (Object.hasOwn(REGISTRATION_KINDS, e.kind)) return renderRegistration(e);
   if (e.kind === 'announcement') return renderAnnouncement(e);
@@ -85,19 +93,24 @@ export function renderMail(e: MailEvent) {
   const assigned = e.kind === 'reviewer_assignment';
   const heading = assigned ? '논문 심사 배정 요청' : DECISIONS[e.decision!];
   const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`.replace(/[\r\n]/g, ' ');
-  const instruction = assigned
+  const legacyInstruction = assigned
     ? '논문 심사가 배정되었습니다. 포털에 로그인한 뒤 ‘심사 배정’에서 원고를 확인해 주세요. 저자·소속·과제의 이해관계를 확인하고, 이해관계가 있으면 사유와 함께 배정을 거절해 주세요.'
     : e.decision === 'revision'
       ? '수정 요청 내용을 확인하고 같은 원고에서 수정 PDF를 올려 다시 제출해 주세요. 수정 후 채택 검토는 최종 채택이 아니며 재심과 판정이 필요합니다.'
       : e.decision === 'accepted'
         ? '원고가 채택되었습니다. 최종본 제출 단계와 후속 안내는 포털에서 확인해 주세요.'
         : '심사 결과 원고가 반려되었습니다. 공개된 판정 사유와 심사의견은 포털에서 확인해 주세요.';
+  const updatedDecision = e.version === 8 && e.kind === 'decision';
+  const instruction = updatedDecision ? AUTHOR_DECISION_INSTRUCTIONS[e.decision!] : legacyInstruction;
+  const portalNotice = updatedDecision
+    ? '원고 파일과 상세 심사의견은 투고 계정으로 포털에서 확인해 주세요.'
+    : 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요.';
   const lines = [e.test ? '이 메일은 자동 발송 연결 확인용 테스트입니다. 실제 원고 배정·판정·수정 요청이 아니며 조치하지 않으셔도 됩니다.' : '',
     `${e.recipientName}님,`, e.conferenceTitle, heading, `원고: ${e.paperTitle}`,
     `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`, instruction,
     !assigned && e.note ? `판정 사유\n${e.note}` : '',
     e.exceptionReason ? `심사위원장 예외 판정 사유\n${e.exceptionReason}` : '',
-    `투고·심사 포털: ${PORTAL}`, 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요. 이 주소는 자동 발송용입니다.'].filter(Boolean);
+    `투고·심사 포털: ${PORTAL}`, `${portalNotice} 이 주소는 자동 발송용입니다.`].filter(Boolean);
   return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
     preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
     alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, instruction],
@@ -105,7 +118,7 @@ export function renderMail(e: MailEvent) {
       ...(!assigned && e.note ? [['판정 사유', e.note] as [string, string]] : []),
       ...(e.exceptionReason ? [['예외 판정 사유', e.exceptionReason] as [string, string]] : [])],
     cta: { label: '투고·심사 포털 열기', href: PORTAL },
-    notice: { title: '포털에서 확인해 주세요', body: 'PDF와 상세 심사의견은 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] }) };
+    notice: { title: '포털에서 확인해 주세요', body: portalNotice }, footer: [AUTO_NOTE] }) };
 }
 
 export function providerEndpoint(): string | null {

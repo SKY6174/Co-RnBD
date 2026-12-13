@@ -28,12 +28,26 @@ const SESSIONS = {
   poster_1: 'Poster Session 1',
 };
 const DECISION_LABELS = { accepted: '채택', revision: '수정 후 재제출', rejected: '반려' };
-// What the author should do after each decision; shown under the decision summary.
+// The decision panel shows the next action and the actual availability of its upload stage.
 const DECISION_NEXT = {
-  accepted: () => `<ol class="decision-steps"><li>아래에서 <strong>최종본 PDF</strong>를 업로드하고 자료집 공개 여부를 저장하세요${settings?.final_deadline ? ` (마감 ${esc(formatKst(settings.final_deadline))})` : ''}.</li><li><a href="./registration.html">참가 신청</a>에서 참가 유형 <strong>‘논문·사례 발표자’</strong>로 발표자 등록을 하세요. 발표자 등록은 최종본 마감과 같은 날까지 가능합니다.</li></ol>`,
-  revision: () => `<p class="field-help">아래 원고 화면에서 <strong>수정한 HWPX 또는 PDF</strong>를 첨부하고 ‘저장하고 제출’을 누르세요${settings?.revision_deadline ? ` (마감 ${esc(formatKst(settings.revision_deadline))})` : ''}. 수정본은 다시 심사됩니다.</p>`,
+  accepted: () => `<ol class="decision-steps">
+    <li>${finalUploadsOpen ? '최종본을 <strong>PDF</strong>로 만들어 같은 접수번호에 추가하세요.' : '최종본 제출 단계가 열리면 같은 접수번호에 <strong>최종본 PDF</strong>를 업로드하세요.'} 최초 제출 파일과 수정본은 파일 이력에 보존됩니다.${settings.final_deadline ? ` 최종본 마감 ${esc(formatKst(settings.final_deadline))}.` : ''}</li>
+    <li>최종본의 자료집 공개 여부를 선택하고 저장하세요.</li>
+    <li><a href="./registration.html">참가 신청</a>에서 <strong>논문·사례 발표자</strong>로 등록하세요. 발표자 등록은 최종본 마감과 같은 날까지 가능합니다.</li>
+  </ol>${finalUploadsOpen ? '<a class="text-action" href="#final-file">최종본 첨부로 이동 →</a>' : ''}`,
+  revision: () => `<ol class="decision-steps">
+    <li>판정 사유와 아래 공개된 심사의견을 확인하고 보완 사항을 반영하세요.</li>
+    <li>${revisionsOpen
+      ? '같은 접수번호에 <strong>새 HWPX 또는 PDF</strong>를 첨부하고 <strong>수정본 재제출</strong>을 누르세요.'
+      : '수정본 재제출 기한이 지났습니다. 학술위원회에 문의해 주세요.'} 최초 제출 파일과 이전 버전은 보존됩니다.</li>
+    <li>접수 확인은 투고 이메일로 받습니다. 재제출한 수정본은 다시 심사합니다.</li>
+  </ol><p class="field-help">${settings.revision_deadline
+    ? `수정본 마감 ${esc(formatKst(settings.revision_deadline))}.`
+    : '설정된 수정본 재제출 마감이 없습니다.'}</p>
+  ${revisionsOpen ? '<a class="text-action" href="#paper-file">수정본 첨부로 이동 →</a>' : ''}`,
   rejected: () => '<p class="field-help">아쉽지만 이번 학술대회에는 채택되지 않았습니다. 일반 참가 신청은 계속 가능합니다.</p>',
 };
+const AUTHOR_ACTIONS = { draft: '수정·제출', revision: '수정 요청 확인·재제출', accepted: '채택 결과·최종본 확인' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STATUSES = { draft: '초안', submitted: '제출 완료', under_review: '심사 중', revision: '수정 요청', accepted: '채택', rejected: '반려', withdrawn: '철회', declined: '배정 거절' };
 const RECOMMENDATIONS = { accept: 'Accept · 채택 권고', revise: 'Accept after revision · 수정 후 채택 권고', reject: 'Reject · 반려 권고' };
@@ -105,6 +119,7 @@ function showAuthMode(mode) {
 }
 
 const ERROR_TEXT = [
+  ['A new revision manuscript is required', '이전 파일은 보존됩니다. 수정 요청 이후에 준비한 새 HWPX 또는 PDF를 첨부해 주세요.'],
   ['A submission PDF is required', '원고 파일(HWPX 또는 PDF)을 첨부해야 제출할 수 있습니다.'],
   ['Uploaded manuscript file not found', '저장소에서 원고 파일을 확인할 수 없습니다. 파일을 다시 선택해 주세요.'],
   ['Invalid file format for manuscript stage', '이 제출 단계에서 허용되는 파일 형식을 확인해 주세요.'],
@@ -316,7 +331,7 @@ function paperCard(paper, action, label) {
   const detail = paper.status === 'declined' ? '원고 열람 권한이 종료됐습니다.' : `${TRACKS[paper.track] || '분야 미지정'} · ${submitted}${sessionLabel}`;
   const review = action === 'review' ? reviewRows.find(r => r.paper_id === paper.id) : null;
   const step = ({draft:0,submitted:1,under_review:2,revision:3,accepted:3,rejected:3})[paper.status] ?? 0;
-  const next = review ? `내 심사 · ${REVIEW_STATES[review.review_state] || '확인 필요'}` : ({draft:submissionsOpen?'원고 파일과 저자 정보를 확인하고 제출해 주세요.':'초안을 보관하고 투고 접수 기간을 확인해 주세요.',submitted:'접수가 완료되었습니다. 심사 배정을 기다려 주세요.',under_review:'심사가 진행 중입니다. 판정이 공개되면 알려드립니다.',revision:revisionsOpen?'같은 원고에 수정한 파일을 올려 수정본을 제출해 주세요.':'수정본 재제출 기한이 지났습니다. 위원장에게 문의해 주세요.',accepted:'채택되었습니다. 최종본 PDF 업로드와 발표자 등록(참가 신청)을 완료해 주세요.',rejected:'판정 결과와 심사의견을 확인해 주세요.',withdrawn:'투고를 철회했습니다.'})[paper.status] || '';
+  const next = review ? `내 심사 · ${REVIEW_STATES[review.review_state] || '확인 필요'}` : ({draft:submissionsOpen?'원고 파일과 저자 정보를 확인하고 제출해 주세요.':'초안을 보관하고 투고 접수 기간을 확인해 주세요.',submitted:'접수가 완료되었습니다. 심사 배정을 기다려 주세요.',under_review:'심사가 진행 중입니다. 판정이 공개되면 알려드립니다.',revision:revisionsOpen?'같은 원고에 수정한 파일을 올려 수정본을 제출해 주세요.':'수정본 재제출 기한이 지났습니다. 위원장에게 문의해 주세요.',accepted:finalUploadsOpen?'채택되었습니다. 최종본 PDF 제출과 발표자 등록 절차를 확인해 주세요.':'채택되었습니다. 최종본 제출 단계와 발표자 등록 안내를 확인해 주세요.',rejected:'판정 결과와 심사의견을 확인해 주세요.',withdrawn:'투고를 철회했습니다.'})[paper.status] || '';
   const journey = review ? `<span class="review-state-tag">${esc(REVIEW_STATES[review.review_state] || '')}</span>` : `<ol class="paper-steps" role="list" aria-label="원고 진행 단계">${['작성','접수','심사','판정'].map((text,index) => `<li class="${index < step ? 'done' : index === step ? 'current' : ''}"${index === step ? ' aria-current="step"' : ''}>${text}</li>`).join('')}</ol>`;
   return `<article class="paper-card"><div class="paper-card-top"><span class="status status-${esc(paper.status)}">${STATUSES[paper.status] || esc(paper.status)}</span><span class="paper-id">${esc(paper.id.slice(0, 8).toUpperCase())}</span></div><h3>${esc(paper.title)}</h3><p>${esc(detail)}</p>${journey}<p class="paper-next">${esc(next)}</p><button type="button" class="card-action" data-action="${action}" data-id="${esc(paper.id)}" aria-label="${esc(label + ' · ' + paper.title)}">${label} <span aria-hidden="true">↗</span></button></article>`;
 }
@@ -365,7 +380,7 @@ function renderPaperLists(name) {
   });
   const target = name === 'author' ? $('#my-papers') : $('#review-list');
   target.innerHTML = rows.map(row => {
-    if (name === 'author') return paperCard(row,'author',['draft','revision'].includes(row.status) ? '수정·제출' : '원고 보기');
+    if (name === 'author') return paperCard(row,'author',AUTHOR_ACTIONS[row.status] || '원고 보기');
     const paper = row.papers || {id:row.paper_id,title:'배정 거절 내역',status:'declined'};
     const closed = !reviewOpenFor(row) || !['submitted','under_review'].includes(paper.status);
     return paperCard(paper,'review',row.review_state === 'declined' ? '거절 사유 확인' : closed ? '심사 기록 확인' : row.review_state === 'submitted' ? '심사 확인·수정' : '심사 입력');
@@ -518,12 +533,15 @@ async function openAuthor(paperId = '') {
   $('#withdraw-panel').hidden = true;
   $('#withdraw-reason').value = '';
   $('#paper-id').value = paperId;
-  $('#paper-form-title').textContent = paperId ? '원고 수정·확인' : '새 원고';
+  const paper = myPapers.find((item) => item.id === paperId);
+  const isRevision = paper?.status === 'revision';
+  const editable = !paper || ['draft', 'revision'].includes(paper.status);
+  $('#paper-form-title').textContent = isRevision ? '수정본 제출' : paper ? (editable ? '초안 수정' : '제출 원고 확인') : '새 원고';
+  $('#paper-file-label').textContent = isRevision ? '수정본 파일' : '원고 파일';
+  $('[data-save="submitted"]').textContent = isRevision ? '수정본 재제출' : '저장하고 제출';
   $('#paper-form').hidden = true;
   $('#paper-receipt').hidden = true;
-  const editable = !paperId || ['draft', 'revision'].includes(myPapers.find((paper) => paper.id === paperId)?.status);
-  if (paperId) {
-    const paper = myPapers.find((item) => item.id === paperId);
+  if (paper) {
     $('#paper-title').value = paper.title;
     $('#paper-abstract').value = paper.abstract;
     $('#paper-track').value = ACTIVE_TRACK_KEYS.includes(paper.track) ? paper.track : (LEGACY_TRACK_MAP[paper.track] || 'master_eng');
@@ -558,19 +576,31 @@ async function openAuthor(paperId = '') {
     if (paper.status === 'withdrawn') message(`투고를 철회했습니다 (${kstMediumDateTimeFormatter.format(new Date(paper.withdrawn_at))})${paper.withdrawal_reason ? ' · 사유: ' + paper.withdrawal_reason : ''}.`);
     const feedback=check(await client.rpc('author_review_feedback',{p_id:paperId}));
     const feedbackPanel=$('#author-review-feedback');
-    const decided=['accepted','rejected','revision'].includes(paper.status)&&paper.decision_note;
+    const decided=Object.hasOwn(DECISION_NEXT,paper.status);
     feedbackPanel.hidden=!feedback.length&&!decided;
-    feedbackPanel.innerHTML=(decided?`<div class="decision-summary decision-${esc(paper.status)}"><span class="portal-kicker">DECISION</span><h3>학술위원회 판정: ${esc(DECISION_LABELS[paper.status])}</h3><p class="chair-prose">${esc(paper.decision_note)}</p>${paper.decision_exception_reason?`<p class="field-help">예외 판정 사유: ${esc(paper.decision_exception_reason)}</p>`:''}${paper.decision_published_at?`<p class="field-help">공개 ${esc(kstMediumDateTimeFormatter.format(new Date(paper.decision_published_at)))}</p>`:''}${DECISION_NEXT[paper.status]()}</div>`:'')+(feedback.length?'<h3>공개된 심사의견</h3>':'')+feedback.map((r,i)=>`<article><h4>심사 의견 ${i+1} · ${{accept:'Accept',revise:'Accept after revision',reject:'Reject'}[r.recommendation]||''}</h4><p class="chair-prose">${esc(r.comments)}</p></article>`).join('');
+    const decisionSummary = decided ? `
+      <div class="decision-summary decision-${esc(paper.status)}">
+        <span class="portal-kicker">DECISION</span>
+        <h3>학술위원회 판정 ${esc(DECISION_LABELS[paper.status])}</h3>
+        ${paper.decision_note ? `<p class="chair-prose">${esc(paper.decision_note)}</p>` : ''}
+        ${paper.decision_exception_reason ? `<p class="field-help">예외 판정 사유 ${esc(paper.decision_exception_reason)}</p>` : ''}
+        ${paper.decision_published_at ? `<p class="field-help">공개 ${esc(kstMediumDateTimeFormatter.format(new Date(paper.decision_published_at)))}</p>` : ''}
+        ${DECISION_NEXT[paper.status]()}
+      </div>` : '';
+    const reviewComments = feedback.map((review, index) =>
+      `<article><h4>심사 의견 ${index + 1} · ${esc(RECOMMENDATIONS[review.recommendation] || '')}</h4><p class="chair-prose">${esc(review.comments)}</p></article>`
+    ).join('');
+    feedbackPanel.innerHTML = decisionSummary + (feedback.length ? '<h3>공개된 심사의견</h3>' + reviewComments : '');
     if (paper.status === 'accepted') {
       $('#final-paper-id').value = paperId;
-      $('#final-status').textContent = finalUploadsOpen
-        ? `최종본을 업로드할 수 있습니다. ${formatKst(settings.final_deadline)}.`
-        : `최종본 제출 단계가 닫혀 있습니다. ${formatKst(settings.final_deadline)}. 위원장 안내를 확인해 주세요.`;
+      $('#final-status').textContent = (finalUploadsOpen ? '최종본 제출이 열려 있습니다.' : '현재 최종본 제출이 닫혀 있습니다.')
+        + (settings.final_deadline ? ` 마감 ${formatKst(settings.final_deadline)}.` : '');
       const finalCheck = check(finalCheckResult);
       const latestFinal = files.find((file) => file.file_stage === 'final');
       if (latestFinal) $('#final-status').textContent += finalCheck?.file_id === latestFinal.id
         ? ` 최종본 v${latestFinal.version} 위원장 확인 완료 (${kstMediumDateTimeFormatter.format(new Date(finalCheck.checked_at))}).`
         : ` 최종본 v${latestFinal.version} 위원장 확인 대기.`;
+      $('#final-file').disabled = !finalUploadsOpen;
       $('#final-submit').disabled = !finalUploadsOpen;
       renderConsent(check(consentResult));
       $('#final-form').hidden = false;
@@ -584,14 +614,14 @@ async function openAuthor(paperId = '') {
   }
   $('#paper-form').querySelectorAll('input:not([type="hidden"]),select,textarea,button[type="submit"],[data-remove-author],#add-author').forEach((field) => { field.disabled = !editable; });
   renumberAuthorRows();
-  const isRevision = myPapers.find((paper) => paper.id === paperId)?.status === 'revision';
   if (editable && (isRevision ? !revisionsOpen : !submissionsOpen)) {
     $('#paper-form').querySelector('[data-save="submitted"]').disabled = true;
   }
   $('#paper-profile-warning').hidden = !editable || hasCompleteProfile();
   $('#paper-revision-note').hidden = !isRevision;
   $('#paper-form').hidden = false;
-  $('#paper-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const feedbackPanel = $('#author-review-feedback');
+  (feedbackPanel.hidden ? $('#paper-form') : feedbackPanel).scrollIntoView({ block: 'start' });
 }
 
 function showFiles(files, container, elementId) {
@@ -600,8 +630,14 @@ function showFiles(files, container, elementId) {
   const list = document.createElement('div');
   list.id = elementId;
   list.className = 'file-list';
-  list.innerHTML = `<strong>업로드된 원고 파일</strong>${files.map((file) => `<button type="button" data-file="${esc(file.storage_path)}" data-filename="${esc(file.original_name)}">${file.file_stage === 'final' ? '최종본' : '투고본'} v${file.version} · ${esc(file.original_name)}</button>`).join('')}`;
-  container.append(list);
+  const isAuthorView = elementId === 'paper-file-links';
+  const title = isAuthorView ? '파일 이력' : '업로드된 원고 파일';
+  list.innerHTML = `<strong>${title}</strong>${files.map(file => {
+    const stage = file.file_stage === 'final' ? '최종본' : isAuthorView ? '투고·수정본' : '투고본';
+    return `<button type="button" data-file="${esc(file.storage_path)}" data-filename="${esc(file.original_name)}">${stage} v${file.version} · ${esc(file.original_name)}</button>`;
+  }).join('')}`;
+  if (isAuthorView) $('#paper-receipt').after(list);
+  else container.append(list);
 }
 
 async function savePaper(event) {
@@ -637,12 +673,16 @@ async function savePaper(event) {
     // Keep existing authors if validation or insertion fails; RLS is enforced by the RPC.
     check(await client.rpc('replace_paper_authors', { p_paper_id: id, p_authors: authors }));
     await uploadFile(id, upload);
-    if (submit) check(await client.from('papers').update({ status: 'submitted' }).eq('id', id));
+    if (submit) check(await client.from('papers').update({ status: 'submitted' }).eq('id', id).select('id').single());
     $('#paper-form').hidden = true;
     $('#author-review-feedback').hidden = true;
     $('#author-review-feedback').replaceChildren();
     await loadMyPapers();
-    message(submit ? `원고가 제출되었습니다. 접수번호 ${id.slice(0, 8).toUpperCase()} · 확인 메일이 발송되며, 심사 결과는 이 화면과 이메일로 알려 드립니다.` : '초안을 저장했습니다. 초안은 아직 접수되지 않았습니다.');
+    const receipt = id.slice(0, 8).toUpperCase();
+    const submittedMessage = isRevision
+      ? `수정한 원고가 제출되었습니다. 접수번호 ${receipt} · 이전 파일은 보존되며 수정본은 재심사를 받습니다. 접수 확인 메일을 보내드립니다.`
+      : `원고가 제출되었습니다. 접수번호 ${receipt} · 확인 메일이 발송되며, 심사 결과는 이 화면과 이메일로 알려 드립니다.`;
+    message(submit ? submittedMessage : '초안을 저장했습니다. 초안은 아직 접수되지 않았습니다.');
   } catch (error) { message(friendly(error, '저장 중 오류가 발생했습니다.'), true); }
 }
 
@@ -760,7 +800,7 @@ $('#final-form').addEventListener('submit', async (event) => {
     if (!upload) throw new Error('최종 PDF 파일을 선택해 주세요.');
     await uploadFile(paperId, upload, 'final');
     await openAuthor(paperId);
-    message('최종 PDF를 업로드했습니다. 원고 화면에서 버전을 확인할 수 있습니다.');
+    message('최종 PDF를 업로드했습니다. 같은 접수번호의 파일 이력에서 최종본과 이전 버전을 확인할 수 있습니다.');
   } catch (error) { message(friendly(error, '최종본을 업로드하지 못했습니다.'), true); }
 });
 function renderConsent(row) {
