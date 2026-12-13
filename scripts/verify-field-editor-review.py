@@ -100,7 +100,7 @@ def assign(pid, assigning_role='chief'):
         expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
 
 
-def review(role, pid, recommendation):
+def review(role, pid, recommendation, *, revised=False):
     page = PAGES[role]
     fresh(page)
     page.locator('[data-workspace-list=reviewer]').click()
@@ -117,6 +117,9 @@ def review(role, pid, recommendation):
             page.screenshot(path=str(OUT / f'reviewer-workspace-{width}.png'), full_page=True)
         page.set_viewport_size({'width': 1440, 'height': 1000})
     page.locator(f'[data-action=review][data-id="{pid}"]').click()
+    if revised:
+        expect(page.locator('#review-state-notice')).to_contain_text('수정본 재심')
+        expect(page.locator('#review-file-links')).to_contain_text('투고·수정본 v2')
     page.locator('#review-comments').fill('합성 심사의견: 연구 결과와 검증 방법을 확인했습니다. ' + recommendation)
     page.locator('#review-recommendation').select_option(recommendation)
     page.locator('#review-conflict').check()
@@ -371,16 +374,22 @@ def flow(browser):
     author.locator('#paper-file').set_input_files(str(OUT / 'revision.pdf'))
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('수정한 원고가 제출되었습니다')
-    revised_files = sorted(paper(pid)['paper_files'], key=lambda file: file['version'])
+    resubmitted = paper(pid)
+    assert resubmitted['status'] == 'under_review'
+    current = [r for r in resubmitted['reviews'] if r['manuscript_submitted_at'] == resubmitted['submitted_at']]
+    assert {r['reviewer_id'] for r in current} == {ACTORS[role]['id'] for role in ['reviewer1', 'reviewer2']}
+    assert all(r['review_state'] == 'assigned' for r in current)
+    assert sum(r['review_state'] == 'submitted' for r in resubmitted['reviews']) == 2
+    revised_files = sorted(resubmitted['paper_files'], key=lambda file: file['version'])
     assert revised_files[0] == original and revised_files[1]['version'] == 2
     revised_path = '/storage/v1/object/authenticated/paper-pdfs/' + revised_files[1]['storage_path']
     assert ok('author', 'GET', revised_path) == (OUT / 'revision.pdf').read_bytes()
+    assert ok('reviewer1', 'GET', revised_path) == (OUT / 'revision.pdf').read_bytes()
     assert ok('author', 'GET', original_path) == original_bytes
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
-    record('revision-notification-anonymous-feedback-stale-snapshot-resubmit')
-    assign(pid, 'programchair')
-    review('reviewer1', pid, 'accept')
-    review('reviewer2', pid, 'accept')
+    record('revision-notification-anonymous-feedback-resubmit-and-automatic-review-assignment')
+    review('reviewer1', pid, 'accept', revised=True)
+    review('reviewer2', pid, 'accept', revised=True)
     publish('reviewer1', pid, 'accepted')
     assert len(paper(pid)['reviews']) == 4
     assert len(ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid})) == 2
@@ -396,13 +405,24 @@ def flow(browser):
     author.locator('#final-file').set_input_files(str(OUT / 'final.pdf'))
     author.locator('#final-submit').click()
     expect(author.locator('#message')).to_contain_text('최종 PDF를 업로드했습니다')
+    for width in [390, 600]:
+        author.set_viewport_size({'width': width, 'height': 1000})
+        consent = author.locator('#consent-fieldset')
+        assert author.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Publication consent overflow'
+        for choice in consent.get_by_role('radio').all():
+            label = choice.locator('..').locator('span')
+            expect(label).to_be_visible()
+            assert choice.bounding_box()['width'] <= 24 and label.bounding_box()['width'] >= 140
+        consent.get_by_role('radio', name='자료집 수록·공개에 동의하지 않습니다').check()
+        consent.screenshot(path=str(OUT / f'author-publication-consent-{width}.png'))
+    author.set_viewport_size({'width': 1440, 'height': 1000})
     expect(author.locator('#paper-file-links')).to_contain_text('최종본 v3')
     expect(author.locator('#paper-file-links')).to_contain_text('투고·수정본 v1')
     final = next(file for file in paper(pid)['paper_files'] if file['file_stage'] == 'final')
     assert ok('author', 'GET', '/storage/v1/object/authenticated/paper-pdfs/' + final['storage_path']) == (OUT / 'final.pdf').read_bytes()
     assert ok('author', 'GET', revised_path) == (OUT / 'revision.pdf').read_bytes()
     assert ok('author', 'GET', original_path) == original_bytes
-    record('author-final-instructions-and-all-three-file-versions-preserved')
+    record('author-final-instructions-mobile-publication-consent-and-all-three-file-versions-preserved')
     editor = PAGES['reviewer1']
     for width in [1440, 390]:
         editor.set_viewport_size({'width': width, 'height': 1000})

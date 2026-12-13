@@ -115,7 +115,7 @@
 .paper-extra-fields { margin-top: 19px; }
 .portal-form label, .portal-form fieldset { display: grid; gap: 8px; color: #314b3e; font-size: 13px; font-weight: 800; }
 .portal-form label { margin-bottom: 18px; }
-.portal-form input:not([type="checkbox"]):not([type="file"]), .portal-form select, .portal-form textarea { width: 100%; min-width: 0; border: 1px solid #cbd7ca; border-radius: 7px; background: #fff; color: #21392d; padding: 12px 13px; font: inherit; font-size: 14px; font-weight: 400; }
+.portal-form input:not([type="checkbox"]):not([type="file"]):not([type="radio"]), .portal-form select, .portal-form textarea { width: 100%; min-width: 0; border: 1px solid #cbd7ca; border-radius: 7px; background: #fff; color: #21392d; padding: 12px 13px; font: inherit; font-size: 14px; font-weight: 400; }
 .portal-form textarea { line-height: 1.55; resize: vertical; }
 .portal-form input:focus, .portal-form select:focus, .portal-form textarea:focus { outline: 2px solid #9fcb64; outline-offset: 1px; }
 .portal-form fieldset { border: 0; padding: 0; margin: 7px 0 18px; }
@@ -138,6 +138,8 @@
 .choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 5px 0 18px; }
 .portal-form .choice-option { display: flex; align-items: center; gap: 9px; min-height: 44px; margin: 0; padding: 10px 12px; border: 1px solid #d7e2d1; border-radius: 7px; background: #f8faf6; font-weight: 600; line-height: 1.45; cursor: pointer; }
 .choice-option input { flex: 0 0 auto; }
+#consent-fieldset .choice-option input { inline-size: 1rem; block-size: 1rem; margin: 0; }
+#consent-fieldset .choice-option span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .field-help { color: #65776a; font-size: 12px; font-weight: 400; line-height: 1.6; }
 .file-label small { color: #77887b; font-size: 11px; font-weight: 400; }
 .file-label input { padding: 10px 0; font-size: 13px; font-weight: 400; }
@@ -232,7 +234,7 @@
 .form-section-heading span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #e9f4df; color: #396c3e; font-size: 12px; font-weight: 900; }
 .form-section-heading h4 { margin: 0; color: #204a37; font-size: 18px; letter-spacing: -.025em; }
 .portal-form label, .portal-form fieldset { color: #2d4e3d; font-size: 13px; }
-.portal-form input:not([type="checkbox"]):not([type="file"]), .portal-form select, .portal-form textarea { border-color: #cbdccc; border-radius: 10px; background: #fcfdfb; }
+.portal-form input:not([type="checkbox"]):not([type="file"]):not([type="radio"]), .portal-form select, .portal-form textarea { border-color: #cbdccc; border-radius: 10px; background: #fcfdfb; }
 .portal-form input:focus, .portal-form select:focus, .portal-form textarea:focus { outline-color: #94c76b; background: #fff; }
 .author-fieldset { margin-top: 24px !important; padding: 23px !important; border: 1px solid #dfeadd !important; border-radius: 15px; background: #f9fcf7; }
 .author-table th { background: #eaf4e6; }

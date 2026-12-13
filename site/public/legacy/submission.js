@@ -701,11 +701,14 @@ async function openReview(paperId) {
   $('#review-decline-reason').value = review.decline_reason || '';
   $('#review-decline-panel').open = false;
   $('#review-decline-panel').hidden = !assigned;
-  $('#review-state-notice').textContent = declined
+  const reviewNotice = declined
     ? `배정 거절 사유: ${review.decline_reason}`
     : editable ? `현재 상태: ${REVIEW_STATES[review.review_state] || '심사 대기'}. 임시저장한 의견은 판정에 반영되지 않습니다.`
       : assigned ? `심사 입력 단계가 닫혀 있습니다. ${formatKst(reviewDeadlineFor(review))}.`
         : `현재 상태: ${REVIEW_STATES[review.review_state] || '심사 대기'}. 위원장 판정 후에는 수정할 수 없습니다.`;
+  $('#review-state-notice').textContent = assigned && reReviewIds.has(review.id)
+    ? '수정본 재심입니다. 파일 이력에서 최신 수정본을 열어 보완 사항을 확인해 주세요. ' + reviewNotice
+    : reviewNotice;
   $('#review-form').querySelectorAll('#review-conflict,#review-recommendation,#review-comments,[data-review-action]').forEach((field) => { field.disabled = !editable; });
   $('[data-review-action="draft"]').disabled = !editable || review.review_state === 'submitted';
   if (declined) {
