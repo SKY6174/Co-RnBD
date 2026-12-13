@@ -21,7 +21,6 @@ const LEGACY_SLUGS = [
   "cmt-reference",
   "verify",
   "checkin",
-  "checkin-admin",
   "checkin-scan",
   "registration-desk",
 ] as const;
@@ -82,6 +81,13 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
+  },
+  async redirects() {
+    return ["/checkin-admin", "/checkin-admin.html"].map((source) => ({
+      source,
+      destination: "/checkin-scan.html?settings=1",
+      permanent: false,
+    }));
   },
   async rewrites() {
     return [

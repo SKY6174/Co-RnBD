@@ -1,5 +1,7 @@
 import { conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
 
+import { bindScanSettings } from './checkin-admin.js';
+
 const $ = (selector) => document.querySelector(selector);
 const SCAN_ROLES = ['chair', 'secretariat'];
 const POINT_KEY = 'co_rnbd_scan_point';
@@ -23,9 +25,8 @@ const ERRORS = {
 let client;
 let edition;
 let points = [];
-let pending = '';
-let busy = false;
-let last = { token: '', at: 0 };
+let queue = Promise.resolve();
+let last = { key: '', at: 0 };
 const log = [];
 const tally = { checked_in: 0, counted: 0, repeat: 0, refused: 0 };
 
@@ -82,9 +83,15 @@ const usable = (point) => point.active && (!point.valid_from || Date.now() >= ne
 
 function renderPoints(selected) {
   const select = $('#scan-point');
-  select.innerHTML = '<option value="">위치를 선택하세요</option>' + points.map((point) => `<option value="${point.id}"${usable(point) ? '' : ' disabled'}>${escapeHtml(KINDS[point.kind] || point.kind)} · ${escapeHtml(point.label)}${usable(point) ? '' : ' (사용 중 아님)'}</option>`).join('');
+  select.innerHTML = '<option value="">세션·위치를 선택하세요</option>' + points.map((point) => `<option value="${point.id}"${usable(point) ? '' : ' disabled'}>${escapeHtml(KINDS[point.kind] || point.kind)} · ${escapeHtml(point.label)}${usable(point) ? '' : ' (사용 중 아님)'}</option>`).join('');
   const choice = points.find((point) => point.id === selected && usable(point));
   select.value = choice ? choice.id : '';
+  setAttendanceLink();
+}
+
+function setAttendanceLink() {
+  const point = points.find(row => row.id === $('#scan-point').value && row.kind === 'session');
+  $('#scan-attendance-link').href = point ? `./staff.html?p=${point.id}#session_attendance` : './staff.html#session_attendance';
 }
 
 function showResult(kind, row, extra = '') {
@@ -112,36 +119,23 @@ function renderLog() {
     : '<li class="operations-empty">이 화면에서 아직 스캔하지 않았습니다.</li>';
 }
 
-async function scan(token) {
-  const pointId = $('#scan-point').value;
-  if (!pointId) {
-    pending = token;
-    showResult('', null, '스캔 위치를 먼저 선택하세요. 선택하면 방금 스캔한 QR을 기록합니다.');
-    $('#scan-point').focus();
-    return;
-  }
-  if (busy || (token === last.token && Date.now() - last.at < 2500)) return;
-  busy = true;
-  last = { token, at: Date.now() };
-  $('#scan-submit').disabled = true;
+async function recordScan(token, pointId, key) {
   try {
     const row = requireData(await client.rpc('checkin_scan', { p_point: pointId, p_token: token }))?.[0];
     const kind = row?.result || 'invalid';
     showResult(kind, row);
     beep(RESULTS[kind]?.tone === 'ok');
     if (kind in tally) tally[kind] += 1; else tally.refused += 1;
-    log.unshift({ at: new Date(), tone: RESULTS[kind]?.tone || 'error', name: row?.full_name || '알 수 없는 QR', label: RESULTS[kind]?.kicker || kind });
+    log.unshift({ at: new Date(), tone: RESULTS[kind]?.tone || 'error', name: row?.full_name || '알 수 없는 QR', label: [row?.point_label, RESULTS[kind]?.kicker || kind].filter(Boolean).join(' · ') });
     log.length = Math.min(log.length, 30);
     renderLog();
   } catch (error) {
     beep(false);
     showResult('', null, ERRORS[error?.message] || '기록하지 못했습니다. 네트워크를 확인하고 다시 스캔하세요.');
-    if (error?.message === 'Check-in point not found') await loadPoints();
-  } finally {
-    busy = false;
-    $('#scan-submit').disabled = false;
-    $('#scan-input').value = '';
-    $('#scan-input').focus();
+    if (last.key === key) last = { key: '', at: 0 };
+    if (error?.message === 'Check-in point not found') {
+      await loadPoints().catch(() => notice('스캔 위치를 다시 불러오지 못했습니다.', true));
+    }
   }
 }
 
@@ -155,16 +149,32 @@ function submitInput() {
     $('#scan-input').value = '';
     return;
   }
-  scan(token);
+  const point = $('#scan-point').value;
+  if (!point) {
+    showResult('', null, '담당 세션을 선택한 뒤 기록을 눌러 주세요.');
+    $('#scan-point').focus();
+    return;
+  }
+  $('#scan-input').value = '';
+  const key = `${point}:${token}`;
+  const now = Date.now();
+  if (key === last.key && now - last.at < 2500) return;
+  last = { key, at: now };
+  queue = queue.then(() => recordScan(token, point, key));
 }
 
-async function loadPoints() {
-  points = requireData(await client.rpc('checkin_points_list', { p_year: edition.year })) || [];
+function setPoints(rows) {
+  points = rows;
   const fromUrl = new URLSearchParams(location.search).get('p');
   let saved = '';
   try { saved = localStorage.getItem(POINT_KEY) || ''; } catch { /* storage blocked */ }
   renderPoints($('#scan-point').value || fromUrl || saved);
-  if (!points.some(usable)) notice('사용 중인 스캔 위치가 없습니다. 현장 QR 관리에서 위치를 추가하거나 다시 사용으로 바꿔 주세요.', true);
+  const available = points.some(usable);
+  notice(available ? '' : '사용 중인 스캔 위치가 없습니다. 아래 스캔 위치 설정에서 세션을 추가해 주세요.', !available);
+}
+
+async function loadPoints() {
+  setPoints(requireData(await client.rpc('checkin_points_list', { p_year: edition.year })) || []);
 }
 
 let typing;
@@ -178,9 +188,14 @@ $('#scan-form').addEventListener('submit', (event) => {
   setTimeout(submitInput, 0);
 });
 $('#scan-point').addEventListener('change', () => {
-  try { localStorage.setItem(POINT_KEY, $('#scan-point').value); } catch { /* storage blocked */ }
-  if (pending && $('#scan-point').value) { const token = pending; pending = ''; scan(token); }
-  else $('#scan-input').focus();
+  const point = $('#scan-point').value;
+  try { localStorage.setItem(POINT_KEY, point); } catch { /* storage blocked */ }
+  const url = new URL(location.href);
+  if (point) url.searchParams.set('p', point);
+  else url.searchParams.delete('p');
+  history.replaceState(history.state, '', url);
+  setAttendanceLink();
+  $('#scan-input').focus();
 });
 
 async function start() {
@@ -207,11 +222,17 @@ async function start() {
     }
     $('#scan-edition-label').textContent = `TVET CO-R&BD ${edition.year} / QR SCAN`;
     $('#scan-workspace').hidden = false;
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== auth.data.user.id)) location.reload();
+    });
     await loadPoints();
-    if (!$('#scan-message').classList.contains('error')) notice('');
+    bindScanSettings(client, edition, setPoints, params.get('settings') === '1' || !points.some(usable));
     renderLog();
-    if (urlToken) await scan(urlToken);
-    else $('#scan-input').focus();
+    if (urlToken) {
+      $('#scan-input').value = urlToken;
+      showResult('', null, '촬영한 QR을 읽었습니다. 담당 세션을 확인하고 기록을 눌러 주세요.');
+      ($('#scan-point').value ? $('#scan-submit') : $('#scan-point')).focus();
+    } else if (points.some(usable)) $('#scan-input').focus();
   } catch (error) { notice(ERRORS[error?.message] || error?.message || '화면을 불러오지 못했습니다.', true); }
 }
 
