@@ -31,10 +31,14 @@ W, H = A4
 MARGIN = 30
 GAP = 26
 COL = (W - 2 * MARGIN - GAP) / 2
+VENUE = "울산과학대학교 동부캠퍼스(행정본관, 1대학관)"
+HOME = "https://co-rnbd.org"
+DEADLINE = "2026. 12. 31.(목) 18:00"
+RED = colors.HexColor("#ce2237")
 
 
 def buildPdf(output, fontDir, background):
-    for weight in ("Regular", "Bold"):
+    for weight in ("Regular", "Bold", "Black"):
         font = fontDir / f"Pretendard-{weight}.ttf"
         if not font.is_file():
             raise FileNotFoundError(f"Required font: {font}")
@@ -42,9 +46,9 @@ def buildPdf(output, fontDir, background):
     pdfmetrics.registerFontFamily("Regular", normal="Regular", bold="Bold")
     output.parent.mkdir(parents=True, exist_ok=True)
     c = canvas.Canvas(str(output), pagesize=A4, pageCompression=1)
-    c.setTitle("TVET Co-R&BD Conference 2026 | Call for Papers & Cases")
+    c.setTitle("TVET Co-R&BD Conference 2026 | Call for Papers & Cases · Deadline Extended")
     c.setAuthor("TVET Co-R&BD Conference")
-    c.setSubject("2027. 1. 20.-21. | 울산과학대학교 동부캠퍼스 행정본관 4층 | 논문·현장사례 모집")
+    c.setSubject(f"원고 접수 마감 연장 · {DEADLINE} KST | 2027. 1. 20.-21. | {VENUE}")
 
     def text(value, x, y, size=9.4, font="Regular", color=INK):
         c.setFillColor(color)
@@ -107,12 +111,17 @@ def buildPdf(output, fontDir, background):
          size=10, color=colors.HexColor("#d5e6ef"))
     text("2027. 1. 20.(수) - 1. 21.(목)", MARGIN, headerBottom + 33,
          size=15, font="Bold", color=CYAN)
-    text("울산과학대학교 동부캠퍼스 행정본관 4층", MARGIN, headerBottom + 15,
-         size=10, font="Bold", color=colors.white)
-    text("co-rnbd.org", W - MARGIN - 85, headerBottom + 15,
-         size=11, font="Bold", color=colors.white)
-    c.linkURL("https://co-rnbd.org", (W - MARGIN - 90, headerBottom + 10,
-                                     W - MARGIN, headerBottom + 30), relative=0)
+    text(VENUE, MARGIN, headerBottom + 15, size=11, font="Bold", color=colors.white)
+    c.setFont("Bold", 12)
+    c.setFillColor(colors.HexColor("#d5f477"))
+    c.drawCentredString(logoX + 95, H - 120, "원고 접수 마감 연장")
+    c.setFont("Black", 16.5)
+    c.setFillColor(colors.white)
+    c.drawCentredString(logoX + 95, H - 143.5, DEADLINE)
+    c.setFont("Bold", 11)
+    c.drawRightString(W - MARGIN, headerBottom + 15, HOME)
+    c.linkURL(HOME, (W - MARGIN - pdfmetrics.stringWidth(HOME, "Bold", 11),
+                     headerBottom + 10, W - MARGIN, headerBottom + 28))
     c.setFillColor(LIME)
     c.rect(0, headerBottom, W, 3, fill=1, stroke=0)
 
@@ -162,9 +171,30 @@ def buildPdf(output, fontDir, background):
                   "포스터로 발표하며, 발표자 1명 이상이 별도 등록하고 현장에서 발표해야 합니다.", right, y)
 
     y = heading("주요 일정", "IMPORTANT DATES", right, y - 20)
-    # Chronological order; status labels are intentionally not shown (operator request 2026-11-17).
+    label = "원고 접수 마감 연장"
+    text(label, right, y - 8.5, size=9.5, font="Bold")
+    text("DEADLINE EXTENDED", right + pdfmetrics.stringWidth(label, "Bold", 9.5) + 8,
+         y - 8.5, size=7.7, font="Bold", color=RED)
+    old = "2026. 12. 21.(월) 18:00"
+    end = right + pdfmetrics.stringWidth(old, "Regular", 9.2)
+    mid = y - 21.35
+    text(old, right, y - 24.6, size=9.2, color=MUTED)
+    c.saveState()
+    c.setStrokeColor(colors.HexColor("#e22032"))
+    c.setLineWidth(1.22)
+    c.line(right - 1, mid, end + 1, mid)
+    c.setStrokeColor(MUTED)
+    c.setLineWidth(1)
+    c.setLineCap(1)
+    c.line(end + 9, mid, end + 20, mid)
+    c.line(end + 16.5, mid + 3, end + 20, mid)
+    c.line(end + 16.5, mid - 3, end + 20, mid)
+    c.restoreState()
+    text(DEADLINE, end + 30.5, y - 25.5, size=11.85, font="Bold", color=RED)
+    c.setStrokeColor(RULE)
+    c.line(right, y - 32, right + COL, y - 32)
+    y -= 41
     dates = [
-        ("원고 접수 마감", "2026. 12. 21.(월) 18:00"),
         ("채택·수정 요청 통보", "2027. 01. 04.(월)"),
         ("일반 참가신청 마감", "2027. 01. 05.(화) 18:00"),
         ("최종본·발표자 등록", "2027. 01. 13.(수) 18:00"),
@@ -177,7 +207,9 @@ def buildPdf(output, fontDir, background):
         y -= 41
 
     y = heading("안내·문의", "MORE INFORMATION", right, y - 13)
-    y = paragraph("<b>모집공고·투고 절차</b> co-rnbd.org/cfp.html<br/>"
+    c.linkURL(HOME + "/cfp.html", (right, y - 13, right + 200, y + 1))
+    c.linkURL("mailto:office@co-rnbd.org", (right + 94, y - 27, right + 181, y - 14))
+    y = paragraph(f"<b>모집공고·투고 절차</b> {HOME}/cfp.html<br/>"
                   "<b>사무국</b> 052)230-0441 · office@co-rnbd.org", right, y)
     y = paragraph("일반 참가신청과 발표자 등록은 별도 절차이며, 마감 시간은 KST 기준입니다.",
                   right, y - 12, size=8.6, leading=13)
