@@ -75,6 +75,6 @@ export function renderEmailHtml(m: EmailLayout): string {
     + m.paragraphs.map(paragraph).join('') + facts + (m.after ?? []).map(paragraph).join('') + cta + notice
     + '</td></tr>'
     + `<tr><td class="px" style="padding:24px 40px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid ${COLOR.line};padding-top:18px">`
-    + footer + `<p style="margin:0;font-size:12px;line-height:1.6;color:${COLOR.muted}">${esc(organization)} · <a href="https://co-rnbd.org" target="_blank" style="color:${COLOR.muted}">co-rnbd.org</a></p>`
+    + footer + `<p style="margin:0;font-size:12px;line-height:1.6;color:${COLOR.muted}">${esc(organization)} · <a href="https://co-rnbd.org" target="_blank" style="color:${COLOR.muted}">https://co-rnbd.org</a></p>`
     + '</td></tr></table></td></tr></table></td></tr></table></body></html>';
 }
