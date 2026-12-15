@@ -149,7 +149,7 @@ async function load() {
   const complete = Boolean(profile.full_name?.trim() && profile.affiliation?.trim());
   $('#registration-account').innerHTML = complete
     ? `<strong>${escapeHtml(profile.full_name)}</strong> · ${escapeHtml(profile.affiliation)}<br><small>${escapeHtml(profile.email || currentUser.email)}</small>`
-    : '이름과 소속기관을 입력해야 참가 신청을 할 수 있습니다. <a href="./submission.html">내 정보 입력하기 →</a>';
+    : '참가 신청에는 이름과 소속기관이 필요합니다. <a href="./submission.html?returnTo=registration#profile">내 정보 입력하기 →</a>';
   registration = requireData(registrationResult);
   presenterEligible = Boolean(requireData(await client.rpc('presenter_registration_eligible', { p_year: edition.year })));
   if (generation !== authGeneration || user?.id !== currentUser.id) return;

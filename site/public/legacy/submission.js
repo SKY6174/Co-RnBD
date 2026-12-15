@@ -113,7 +113,7 @@ function showAuthMode(mode) {
   $('#signup-pending').hidden = mode !== 'pending';
   $('#auth-title').textContent = mode === 'signup' ? '이메일 회원가입' : mode === 'pending' ? '이메일 확인 대기' : '계정으로 시작하기';
   $('#auth-description').textContent = mode === 'signup'
-    ? '이메일과 비밀번호를 설정하고 확인 메일을 받아 주세요.'
+    ? '참가자 명단과 증빙에 사용할 이름을 입력하고 이메일 인증을 진행해 주세요.'
     : mode === 'pending' ? '받은 편지함의 확인 링크를 열면 가입이 완료됩니다.'
       : '이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.';
 }
@@ -308,7 +308,10 @@ async function refreshWorkspace(generation) {
   // Reviewers on this year's active roster need no separate expertise selection (same rule as the DB).
   onReviewRoster = committeeRows.some((c) => c.active && c.edition_year === edition.year);
   $('#submission-chair-links').hidden = !isChair && !deskResult.data;
-  if (Object.hasOwn(RETURN_DESTINATIONS, returnTo) && !isRecovery) {
+  const missingName = !profile.full_name?.trim();
+  const promptProfile = missingName || (location.hash === '#profile' && !hasCompleteProfile());
+  $('#profile-name-prompt').hidden = !missingName;
+  if (Object.hasOwn(RETURN_DESTINATIONS, returnTo) && !isRecovery && !promptProfile) {
     try { sessionStorage.removeItem('co_rnbd_return_to'); } catch {}
     location.replace(RETURN_DESTINATIONS[returnTo]);
     return;
@@ -318,6 +321,15 @@ async function refreshWorkspace(generation) {
   // A late load must also never reopen the workspace after signout/account change.
   if (generation === workspaceGeneration && user?.id === current.id) {
     $('#workspace').hidden = false;
+    if (promptProfile) {
+      showTab('profile');
+      // On narrow screens PageViews reveals the workspace after this DOM update.
+      requestAnimationFrame(() => {
+        if (generation === workspaceGeneration && user?.id === current.id) {
+          $(missingName ? '#profile-name' : '#profile-affiliation').focus();
+        }
+      });
+    }
   }
 }
 
@@ -843,6 +855,7 @@ document.querySelectorAll('[data-auth-mode]').forEach((button) => button.addEven
   $('#signup-confirm').value = '';
   showAuthMode(button.dataset.authMode);
   message('');
+  if (button.dataset.authMode === 'signup') $('#signup-name').focus();
 }));
 
 $('#email-auth-form').addEventListener('submit', async (event) => {
@@ -858,13 +871,19 @@ $('#email-auth-form').addEventListener('submit', async (event) => {
     user = signedIn.user;
     $('#workspace').hidden = true;
     await loadWorkspace();
-    message('로그인했습니다.');
+    if (profile?.full_name?.trim()) message('로그인했습니다.');
   } catch (error) { message(error.message || '이메일 인증을 완료하지 못했습니다.', true); }
   finally { $('#auth-password').value = ''; }
 });
 
 $('#signup-form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const name = $('#signup-name').value.trim();
+  if (!name || name.length > 120 || /[\x00-\x1f\x7f]/.test(name)) {
+    $('#signup-name').setCustomValidity('공백만 입력할 수 없습니다. 이름을 1~120자로 입력해 주세요.');
+    $('#signup-name').reportValidity();
+    return;
+  }
   const email = $('#signup-email').value.trim().toLowerCase();
   const password = $('#signup-password').value;
   if (password.length < 10) { message('회원가입 비밀번호는 10자 이상으로 입력해 주세요.', true); return; }
@@ -873,12 +892,14 @@ $('#signup-form').addEventListener('submit', async (event) => {
   if (submitButton) submitButton.disabled = true;
   try {
     const result = check(await client.auth.signUp({ email, password, options: {
+      data: { full_name: name },
       emailRedirectTo: `${location.origin}/submission.html`,
     } }));
     if (result.session) {
       await client.auth.signOut();
       throw new Error('가입 확인 메일 설정을 확인해 주세요. 운영자에게 문의해 주세요.');
     }
+    $('#signup-name').value = '';
     showAuthMode('pending');
     message('가입 확인 메일을 요청했습니다. 이메일의 확인 링크를 열면 가입이 완료됩니다.');
   } catch (error) { message(error.message || '가입 확인 메일을 요청하지 못했습니다.', true); }
@@ -888,6 +909,8 @@ $('#signup-form').addEventListener('submit', async (event) => {
     if (submitButton) submitButton.disabled = false;
   }
 });
+
+$('#signup-name').addEventListener('input', (event) => event.target.setCustomValidity(''));
 
 $('#request-reset').addEventListener('click', async () => {
   const emailInput = $('#auth-email');

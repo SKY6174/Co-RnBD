@@ -264,6 +264,12 @@
 .staff-section-head p, .staff-toolbar span, .staff-feedback, .staff-privacy { margin: 0; color: var(--staff-muted); font-size: .85rem; }
 .staff-feedback:not(:empty) { margin-top: .9rem; }
 .staff-feedback.error { color: #942f22; }
+#staff-name-dialog { position: fixed; width: min(26rem, calc(100% - 2rem)); max-height: 90dvh; overflow: auto; color: var(--ink); }
+#staff-name-dialog::backdrop { background: rgba(10, 30, 24, .55); }
+#staff-name-account { overflow-wrap: anywhere; font-size: .925rem; }
+#staff-name-dialog .operations-actions { justify-content: end; }
+#staff-name-dialog input { font-size: 1rem; }
+#staff-body [data-name-row] { margin-top: .5rem; min-height: 44px; padding: .45rem .7rem; }
 .staff-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.2rem), 1fr)); gap: .7rem; margin: 1rem 0; }
 .staff-metric { padding: .95rem; border: 1px solid var(--staff-line); border-radius: .9rem; background: #fff; box-shadow: 0 .65rem 1.55rem #234a3410; }
 .staff-metric:first-child { border-color: #a7cdb6; background: linear-gradient(145deg, #e1f4e8, #f9fdf9); }
