@@ -105,12 +105,42 @@ function message(text, error = false) {
   if (text) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+const UC_DOMAIN = '@uc.ac.kr';
+const ucAccount = $('#uc-account');
+
+function updateAddressFields() {
+  const school = ucAccount.checked;
+  for (const input of [$('#auth-email'), $('#signup-email')]) {
+    input.setCustomValidity('');
+    input.type = school ? 'text' : 'email';
+    input.placeholder = school ? '학교 이메일 아이디' : 'name@example.edu';
+    input.nextElementSibling.hidden = !school || input.value.includes('@');
+  }
+  $('#uc-account-help').hidden = !school || !$('#signup-pending').hidden;
+}
+
+function accountEmail(input) {
+  const value = input.value.trim().toLowerCase();
+  const email = ucAccount.checked && value && !value.includes('@') ? value + UC_DOMAIN : value;
+  if (ucAccount.checked && value && (!email.endsWith(UC_DOMAIN) || !EMAIL_RE.test(email))) {
+    input.setCustomValidity('사무국 명단에 등록된 @uc.ac.kr 이메일을 입력해 주세요.');
+  }
+  return input.reportValidity() ? email : '';
+}
+
+ucAccount.addEventListener('change', updateAddressFields);
+for (const input of [$('#auth-email'), $('#signup-email')]) {
+  input.addEventListener('input', updateAddressFields);
+}
+
 function showAuthMode(mode) {
-  if (mode === 'signup' && !$('#signup-email').value) $('#signup-email').value = $('#auth-email').value.trim();
-  if (mode === 'login' && $('#signup-email').value) $('#auth-email').value = $('#signup-email').value.trim();
+  if (mode === 'signup') $('#signup-email').value = $('#auth-email').value.trim();
+  if (mode === 'login' && $('#email-auth-form').hidden) $('#auth-email').value = $('#signup-email').value.trim();
   $('#email-auth-form').hidden = mode !== 'login';
   $('#signup-form').hidden = mode !== 'signup';
   $('#signup-pending').hidden = mode !== 'pending';
+  $('#uc-account-option').hidden = mode === 'pending';
+  updateAddressFields();
   $('#auth-title').textContent = mode === 'signup' ? '이메일 회원가입' : mode === 'pending' ? '이메일 확인 대기' : '계정으로 시작하기';
   $('#auth-description').textContent = mode === 'signup'
     ? '참가자 명단과 증빙에 사용할 이름을 입력하고 이메일 인증을 진행해 주세요.'
@@ -855,12 +885,16 @@ document.querySelectorAll('[data-auth-mode]').forEach((button) => button.addEven
   $('#signup-confirm').value = '';
   showAuthMode(button.dataset.authMode);
   message('');
-  if (button.dataset.authMode === 'signup') $('#signup-name').focus();
+  if (button.id === 'signup-recover') {
+    message('기존 계정의 이메일을 확인한 뒤 비밀번호 재설정을 눌러 주세요.');
+  }
+  $(button.dataset.authMode === 'login' ? '#auth-email' : '#signup-name').focus();
 }));
 
 $('#email-auth-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const email = $('#auth-email').value.trim().toLowerCase();
+  const email = accountEmail($('#auth-email'));
+  if (!email) return;
   const password = $('#auth-password').value;
   try {
     const signedIn = check(await client.auth.signInWithPassword({ email, password }));
@@ -884,7 +918,8 @@ $('#signup-form').addEventListener('submit', async (event) => {
     $('#signup-name').reportValidity();
     return;
   }
-  const email = $('#signup-email').value.trim().toLowerCase();
+  const email = accountEmail($('#signup-email'));
+  if (!email) return;
   const password = $('#signup-password').value;
   if (password.length < 10) { message('회원가입 비밀번호는 10자 이상으로 입력해 주세요.', true); return; }
   if (password !== $('#signup-confirm').value) { message('비밀번호 확인이 일치하지 않습니다.', true); return; }
@@ -913,10 +948,10 @@ $('#signup-form').addEventListener('submit', async (event) => {
 $('#signup-name').addEventListener('input', (event) => event.target.setCustomValidity(''));
 
 $('#request-reset').addEventListener('click', async () => {
-  const emailInput = $('#auth-email');
-  if (!emailInput.reportValidity()) return;
+  const email = accountEmail($('#auth-email'));
+  if (!email) return;
   try {
-    check(await client.auth.resetPasswordForEmail(emailInput.value.trim().toLowerCase(), {
+    check(await client.auth.resetPasswordForEmail(email, {
       redirectTo: `${location.origin}/submission.html`,
     }));
     message('해당 계정이 있으면 비밀번호 재설정 메일을 보냅니다. 받은 편지함을 확인해 주세요.');

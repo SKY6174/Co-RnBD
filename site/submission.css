@@ -24,6 +24,12 @@
 .auth-actions { display: grid; gap: 10px; width: min(100%, 340px); min-width: 300px; }
 .auth-actions .field-help { margin: 1px 0 0; }
 .email-auth-form { display: grid; gap: 11px; }
+#uc-account-option { display: flex; align-items: center; gap: 7px; min-height: 36px; color: #274b3a; font-size: 13px; cursor: pointer; }
+#uc-account { width: 17px; height: 17px; margin: 0; accent-color: var(--deep); }
+.account-address { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.existing-account { padding: 12px; border-radius: 10px; background: #f0f6ed; }
+.existing-account .field-help { color: #344e40; font-size: 13px; line-height: 1.6; }
+.existing-account .auth-links { margin-top: 6px; flex-wrap: wrap; }
 .email-auth-form label { display: grid; gap: 6px; color: #314b3e; font-size: 12px; font-weight: 800; }
 .email-auth-form input, .recovery-card input { width: 100%; min-width: 0; border: 1px solid #cbd7ca; border-radius: 7px; background: #fff; color: #21392d; padding: 11px 12px; font: inherit; font-size: 14px; }
 .email-auth-form input:focus, .recovery-card input:focus { outline: 2px solid #9fcb64; outline-offset: 1px; }
