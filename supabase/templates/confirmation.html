@@ -25,7 +25,11 @@
             </tr>
             <tr>
               <td align="center" style="padding:22px 32px;">
-                <a href="{{ .SiteURL }}/submission.html#auth-signup={{ .TokenHash }}" style="display:inline-block;padding:14px 24px;background:#246d62;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;line-height:20px;font-weight:700;">회원가입 이메일 인증</a>
+                <a target="_blank" rel="noopener noreferrer" href="{{ .SiteURL }}/submission.html#auth-signup={{ .TokenHash }}" style="display:inline-block;padding:14px 24px;background:#246d62;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;line-height:20px;font-weight:700;">회원가입 이메일 인증</a>
+                <p style="margin:20px 0 6px;font-size:14px;line-height:22px;color:#31504a;">버튼을 눌러도 연결되지 않나요?</p>
+                <p style="margin:0;font-size:14px;line-height:22px;color:#31504a;">브라우저 주소창에 <strong style="overflow-wrap:anywhere;">{{ .SiteURL }}/submission.html</strong>을 직접 입력하세요. ‘이메일 인증’에서 이 메일을 받은 주소와 아래 인증번호를 입력해 주세요.</p>
+                <p style="margin:12px 0 6px;font-size:24px;font-weight:700;letter-spacing:3px;color:#08201e;">{{ .Token }}</p>
+                <p style="margin:0;font-size:13px;line-height:20px;color:#435c56;">발송 후 48시간 안에 링크와 번호 중 하나만 한 번 사용할 수 있습니다. 다른 사람과 공유하지 마세요.</p>
               </td>
             </tr>
             <tr>
@@ -42,8 +46,8 @@
             </tr>
             <tr>
               <td style="padding:22px 32px;background:#f8faf7;border-top:1px solid #d9ded5;font-size:12px;line-height:19px;color:#64726a;">
-                이 링크는 한 번만 사용할 수 있으며 만료될 수 있습니다. 본인이 요청하지 않았다면 버튼을 누르지 말고 이 메일을 삭제해 주세요.<br>
-                공식 사이트: <a href="{{ .SiteURL }}" style="color:#246d62;text-decoration:none;">{{ .SiteURL }}</a><br>
+                본인이 요청하지 않았다면 버튼을 누르지 말고 이 메일을 삭제해 주세요.<br>
+                공식 사이트: <a target="_blank" rel="noopener noreferrer" href="{{ .SiteURL }}" style="color:#246d62;text-decoration:none;">{{ .SiteURL }}</a><br>
                 발신 전용 메일: no-reply@auth.co-rnbd.org
               </td>
             </tr>

@@ -25,7 +25,8 @@
             </tr>
             <tr>
               <td align="center" style="padding:22px 32px;">
-                <a href="{{ .SiteURL }}/submission.html#auth-recovery={{ .TokenHash }}" style="display:inline-block;padding:14px 24px;background:#246d62;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;line-height:20px;font-weight:700;">본인 확인 및 새 비밀번호 설정</a>
+                <a target="_blank" rel="noopener noreferrer" href="{{ .SiteURL }}/submission.html#auth-recovery={{ .TokenHash }}" style="display:inline-block;padding:14px 24px;background:#246d62;color:#ffffff;text-decoration:none;border-radius:8px;font-size:15px;line-height:20px;font-weight:700;">본인 확인 및 새 비밀번호 설정</a>
+                <p style="margin:14px 0 0;font-size:14px;line-height:22px;color:#31504a;">연결이 거부되면 버튼을 마우스 오른쪽으로 누르거나 길게 눌러 새 탭에서 열어 주세요.</p>
               </td>
             </tr>
             <tr>
@@ -42,8 +43,8 @@
             </tr>
             <tr>
               <td style="padding:22px 32px;background:#f8faf7;border-top:1px solid #d9ded5;font-size:12px;line-height:19px;color:#64726a;">
-                본인이 요청하지 않았다면 버튼을 누르지 마세요. 기존 비밀번호는 변경되지 않습니다. 링크는 한 번만 사용할 수 있으며 만료될 수 있습니다.<br>
-                공식 사이트: <a href="{{ .SiteURL }}" style="color:#246d62;text-decoration:none;">{{ .SiteURL }}</a><br>
+                본인이 요청하지 않았다면 버튼을 누르지 마세요. 기존 비밀번호는 변경되지 않습니다. 링크는 발송 후 48시간 동안 한 번만 사용할 수 있습니다.<br>
+                공식 사이트: <a target="_blank" rel="noopener noreferrer" href="{{ .SiteURL }}" style="color:#246d62;text-decoration:none;">{{ .SiteURL }}</a><br>
                 발신 전용 메일: no-reply@auth.co-rnbd.org
               </td>
             </tr>

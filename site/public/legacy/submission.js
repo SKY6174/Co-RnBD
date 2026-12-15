@@ -52,7 +52,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STATUSES = { draft: '초안', submitted: '제출 완료', under_review: '심사 중', revision: '수정 요청', accepted: '채택', rejected: '반려', withdrawn: '철회', declined: '배정 거절' };
 const RECOMMENDATIONS = { accept: 'Accept · 채택 권고', revise: 'Accept after revision · 수정 후 채택 권고', reject: 'Reject · 반려 권고' };
 const REVIEW_STATES = { assigned: '심사 대기', draft: '임시저장', submitted: '심사 제출', declined: '배정 거절' };
-const EMAIL_LINK_TYPES = { 'auth-signup': 'email', 'auth-magiclink': 'magiclink', 'auth-recovery': 'recovery' };
+const EMAIL_LINK_TYPES = { 'auth-signup': 'email', 'auth-invite': 'invite', 'auth-magiclink': 'magiclink', 'auth-recovery': 'recovery' };
 
 // 반복 호출되는 날짜 포매터를 싱글톤으로 생성하여 렌더링 속도 최적화
 const kstMediumDateTimeFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -107,16 +107,19 @@ function message(text, error = false) {
 
 const UC_DOMAIN = '@uc.ac.kr';
 const ucAccount = $('#uc-account');
+const emailFields = { login: $('#auth-email'), signup: $('#signup-email'), pending: $('#verify-email') };
+const verificationCode = $('#verify-code');
+const resendButton = $('#resend-email');
 
 function updateAddressFields() {
   const school = ucAccount.checked;
-  for (const input of [$('#auth-email'), $('#signup-email')]) {
+  for (const input of Object.values(emailFields)) {
     input.setCustomValidity('');
     input.type = school ? 'text' : 'email';
     input.placeholder = school ? '학교 이메일 아이디' : 'name@example.edu';
     input.nextElementSibling.hidden = !school || input.value.includes('@');
   }
-  $('#uc-account-help').hidden = !school || !$('#signup-pending').hidden;
+  $('#uc-account-help').hidden = !school;
 }
 
 function accountEmail(input) {
@@ -129,24 +132,36 @@ function accountEmail(input) {
 }
 
 ucAccount.addEventListener('change', updateAddressFields);
-for (const input of [$('#auth-email'), $('#signup-email')]) {
+for (const input of Object.values(emailFields)) {
   input.addEventListener('input', updateAddressFields);
 }
 
 function showAuthMode(mode) {
-  if (mode === 'signup') $('#signup-email').value = $('#auth-email').value.trim();
-  if (mode === 'login' && $('#email-auth-form').hidden) $('#auth-email').value = $('#signup-email').value.trim();
+  const previous = Object.values(emailFields).find((field) => !field.form.hidden);
+  if (previous) emailFields[mode].value = previous.value.trim();
+  verificationCode.value = '';
   $('#email-auth-form').hidden = mode !== 'login';
   $('#signup-form').hidden = mode !== 'signup';
   $('#signup-pending').hidden = mode !== 'pending';
-  $('#uc-account-option').hidden = mode === 'pending';
   updateAddressFields();
-  $('#auth-title').textContent = mode === 'signup' ? '이메일 회원가입' : mode === 'pending' ? '이메일 확인 대기' : '계정으로 시작하기';
+  $('#auth-title').textContent = mode === 'signup' ? '이메일 회원가입' : mode === 'pending' ? '이메일 인증' : '계정으로 시작하기';
   $('#auth-description').textContent = mode === 'signup'
     ? '참가자 명단과 증빙에 사용할 이름을 입력하고 이메일 인증을 진행해 주세요.'
-    : mode === 'pending' ? '받은 편지함의 확인 링크를 열면 가입이 완료됩니다.'
+    : mode === 'pending' ? '가입·초대 메일을 확인하세요. 버튼이 열리지 않으면 이 화면에 인증번호를 입력하세요. 발송 후 48시간 동안 한 번만 사용할 수 있습니다.'
       : '이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.';
 }
+
+function openVerification() {
+  showAuthMode('pending');
+  (emailFields.pending.value ? verificationCode : emailFields.pending).focus();
+}
+
+// A mail link opened in the same tab can change only the fragment, without rerunning start().
+window.addEventListener('hashchange', () => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (Object.keys(EMAIL_LINK_TYPES).some((key) => params.get(key))) location.reload();
+  else if (location.hash === '#email-verification' && !user && !isRecovery) openVerification();
+});
 
 const ERROR_TEXT = [
   ['A new revision manuscript is required', '이전 파일은 보존됩니다. 수정 요청 이후에 준비한 새 HWPX 또는 PDF를 첨부해 주세요.'],
@@ -883,13 +898,23 @@ document.querySelectorAll('[data-auth-mode]').forEach((button) => button.addEven
   $('#auth-password').value = '';
   $('#signup-password').value = '';
   $('#signup-confirm').value = '';
-  showAuthMode(button.dataset.authMode);
   message('');
+  if (button.dataset.authMode === 'pending') return openVerification();
+  showAuthMode(button.dataset.authMode);
   if (button.id === 'signup-recover') {
     message('기존 계정의 이메일을 확인한 뒤 비밀번호 재설정을 눌러 주세요.');
   }
-  $(button.dataset.authMode === 'login' ? '#auth-email' : '#signup-name').focus();
+  (button.dataset.authMode === 'signup' ? $('#signup-name') : emailFields.login).focus();
 }));
+
+async function loadSignedInUser(signedIn) {
+  // Discard any anonymous/old-account load before queued SIGNED_IN callbacks compare users.
+  workspaceGeneration++;
+  workspaceLoad = null;
+  user = signedIn.user;
+  $('#workspace').hidden = true;
+  await loadWorkspace();
+}
 
 $('#email-auth-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -898,15 +923,14 @@ $('#email-auth-form').addEventListener('submit', async (event) => {
   const password = $('#auth-password').value;
   try {
     const signedIn = check(await client.auth.signInWithPassword({ email, password }));
-    // Discard an anonymous/old-account load that was in flight during sign-in.
-    // Set the known identity before queued SIGNED_IN callbacks compare users.
-    workspaceGeneration++;
-    workspaceLoad = null;
-    user = signedIn.user;
-    $('#workspace').hidden = true;
-    await loadWorkspace();
+    await loadSignedInUser(signedIn);
     if (profile?.full_name?.trim()) message('로그인했습니다.');
-  } catch (error) { message(error.message || '이메일 인증을 완료하지 못했습니다.', true); }
+  } catch (error) {
+    if (error.code === 'email_not_confirmed') {
+      openVerification();
+      message('로그인하려면 먼저 이메일을 인증해 주세요. 인증번호가 없다면 인증 메일을 다시 받으세요.');
+    } else message(error.message || '이메일 인증을 완료하지 못했습니다.', true);
+  }
   finally { $('#auth-password').value = ''; }
 });
 
@@ -935,8 +959,8 @@ $('#signup-form').addEventListener('submit', async (event) => {
       throw new Error('가입 확인 메일 설정을 확인해 주세요. 운영자에게 문의해 주세요.');
     }
     $('#signup-name').value = '';
-    showAuthMode('pending');
-    message('가입 확인 메일을 요청했습니다. 이메일의 확인 링크를 열면 가입이 완료됩니다.');
+    openVerification();
+    message('가입 확인 메일을 요청했습니다. 이미 인증한 계정은 로그인하거나 비밀번호를 재설정해 주세요.');
   } catch (error) { message(error.message || '가입 확인 메일을 요청하지 못했습니다.', true); }
   finally {
     $('#signup-password').value = '';
@@ -946,6 +970,62 @@ $('#signup-form').addEventListener('submit', async (event) => {
 });
 
 $('#signup-name').addEventListener('input', (event) => event.target.setCustomValidity(''));
+
+resendButton.addEventListener('click', async () => {
+  const email = accountEmail(emailFields.pending);
+  if (!email) return;
+  resendButton.disabled = true;
+  try {
+    check(await client.auth.resend({ type: 'signup', email, options: {
+      emailRedirectTo: `${location.origin}/submission.html`,
+    } }));
+    verificationCode.value = '';
+    verificationCode.focus();
+    message('인증 대기 중인 주소라면 새 메일이 발송됩니다. 이미 인증했다면 로그인해 주세요.');
+    const label = resendButton.textContent;
+    resendButton.textContent = '1분 후 다시 요청할 수 있습니다';
+    setTimeout(() => {
+      resendButton.textContent = label;
+      resendButton.disabled = false;
+    }, 60000);
+  } catch (error) {
+    resendButton.disabled = false;
+    message(error.status === 429 ? '요청이 많습니다. 잠시 후 다시 요청해 주세요.'
+      : '인증 메일을 요청하지 못했습니다. 주소와 네트워크 연결을 확인해 주세요.', true);
+  }
+});
+
+async function verifyEmail(credentials) {
+  const result = check(await client.auth.verifyOtp(credentials));
+  // Resending an invitation issues a signup email. Use the verified account to recognize it.
+  if (result.user?.invited_at && ['email', 'invite'].includes(credentials.type)) isRecovery = true;
+  return result;
+}
+
+$('#signup-pending').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = accountEmail(emailFields.pending);
+  if (!email) return;
+  const button = $('#signup-pending button[type=submit]');
+  button.disabled = true;
+  let verified;
+  try {
+    verified = await verifyEmail({ type: 'email', email, token: verificationCode.value });
+  } catch (error) {
+    verificationCode.focus();
+    const retry = error.status === 429 ? '인증 요청이 많습니다. 잠시 후 다시 시도해 주세요.'
+      : '이메일과 최신 인증번호를 확인해 주세요. 번호가 만료되었다면 인증 메일을 다시 받으세요.';
+    message(error.status === 0 || error.status >= 500 ? '서버 연결을 확인하고 다시 시도해 주세요.' : retry, true);
+    return;
+  } finally {
+    verificationCode.value = '';
+    button.disabled = false;
+  }
+  try {
+    await loadSignedInUser(verified);
+    message(isRecovery ? '이메일 인증이 완료되었습니다. 첫 비밀번호를 설정해 주세요.' : '이메일 인증이 완료되었습니다.');
+  } catch (error) { message(friendly(error), true); }
+});
 
 $('#request-reset').addEventListener('click', async () => {
   const email = accountEmail($('#auth-email'));
@@ -1068,21 +1148,25 @@ async function start() {
     let emailLinkError = false;
     if (emailLink) {
       try {
-        check(await client.auth.verifyOtp(emailLink));
-        emailLinkMessage = emailLink.type === 'recovery'
+        await verifyEmail(emailLink);
+        emailLinkMessage = isRecovery
           ? '이메일 인증이 완료되었습니다. 새 비밀번호를 설정해 주세요.'
           : emailLink.type === 'email' ? '이메일 인증이 완료되어 회원가입이 완료되었습니다. 내 정보를 입력해 주세요.'
             : '이메일 인증이 완료되었습니다.';
       } catch (error) {
         isRecovery = false;
         emailLinkError = true;
-        emailLinkMessage = '인증 링크가 유효하지 않거나 만료되었습니다. 새 메일을 요청해 주세요.';
+        emailLinkMessage = emailLink.type === 'recovery'
+          ? '링크가 유효하지 않거나 만료되었습니다. 비밀번호 재설정을 다시 요청해 주세요.'
+          : '링크가 만료되었거나 이미 사용되었습니다. 이미 인증했다면 로그인하고, 인증 전이라면 메일을 다시 받으세요.';
       }
       history.replaceState(null, '', `${location.pathname}${location.search}`);
     }
     // 학회 운영 설정(loadSettings)과 사용자 워크스페이스(loadWorkspace)를 병렬(Promise.all)로 동시에 로드
     await Promise.all([loadSettings(), loadWorkspace()]);
     workspaceReady = true;
+    if (!user && !isRecovery && (location.hash === '#email-verification' || emailLinkParams.get('error_code') === 'otp_expired'
+      || (emailLinkError && ['email', 'invite'].includes(emailLink?.type)))) openVerification();
     if (emailLink?.type === 'email' && !emailLinkError && !user) {
       showAuthMode('login');
       emailLinkMessage = '이메일 인증이 완료되어 회원가입이 완료되었습니다. 이메일과 비밀번호로 로그인해 주세요.';
