@@ -26,11 +26,12 @@
           <div><span class="portal-kicker">START HERE</span><h2 id="auth-title">계정으로 시작하기</h2><p id="auth-description">이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.</p></div>
           <div class="auth-actions">
             <label id="uc-account-option"><input type="checkbox" id="uc-account" /> 울산과학대학교 사무국 (@uc.ac.kr)</label>
-            <p id="uc-account-help" class="field-help" hidden>사무국 명단에 등록된 학교 이메일을 사용하세요. 초대 메일을 받았다면 새로 가입하지 말고 메일의 인증 링크를 열어 주세요.</p>
+            <p id="uc-account-help" class="field-help" hidden>사무국 명단에 등록된 학교 이메일을 사용하세요. 초대받은 분은 새로 가입할 필요 없이 이메일 인증을 진행하세요.</p>
             <form id="email-auth-form" class="email-auth-form">
               <label>이메일 <span class="account-address"><input id="auth-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
               <label>비밀번호 <input id="auth-password" type="password" autocomplete="current-password" required placeholder="비밀번호 입력" /></label>
               <button type="submit" class="portal-button">이메일로 로그인</button>
+              <button type="button" class="portal-button secondary" data-auth-mode="pending">이메일 인증 · 메일 재전송</button>
               <div class="auth-links"><button type="button" data-auth-mode="signup">이메일 회원가입</button><button type="button" id="request-reset">비밀번호 재설정</button></div>
             </form>
             <form id="signup-form" class="email-auth-form" hidden>
@@ -42,14 +43,17 @@
               <label>이메일 <span class="account-address"><input id="signup-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
               <label>비밀번호 <input id="signup-password" type="password" autocomplete="new-password" minlength="10" required placeholder="10자 이상" /></label>
               <label>비밀번호 확인 <input id="signup-confirm" type="password" autocomplete="new-password" minlength="10" required placeholder="비밀번호 다시 입력" /></label>
-              <p class="field-help">비밀번호를 지금 설정합니다. 가입은 이메일 확인 링크를 누른 뒤 완료됩니다.</p>
+              <p class="field-help">비밀번호를 지금 설정합니다. 메일의 링크 또는 인증번호로 이메일을 확인하면 가입이 완료됩니다.</p>
               <button type="submit" class="portal-button">가입 확인 메일 받기</button>
             </form>
-            <div id="signup-pending" class="email-auth-form" hidden>
-              <strong>이메일 확인 대기 중</strong>
-              <p class="field-help">새 계정이라면 가입 확인 메일이 발송됩니다. 메일의 확인 링크를 눌러야 가입이 완료됩니다. 이미 가입한 이메일이라면 로그인하거나 비밀번호를 재설정해 주세요.</p>
-              <button type="button" class="portal-button secondary" data-auth-mode="login">로그인으로 돌아가기</button>
-            </div>
+            <form id="signup-pending" class="email-auth-form" hidden>
+              <label>가입 또는 초대 이메일 <span class="account-address"><input id="verify-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
+              <label>인증번호 <input id="verify-code" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="메일에 적힌 숫자 8자리" aria-describedby="verify-help" /></label>
+              <p id="verify-help" class="field-help">번호가 없거나 만료됐다면 인증 메일을 다시 받으세요. 스팸함도 확인하고 가장 최근에 받은 번호를 입력하세요.</p>
+              <button type="submit" class="portal-button">인증번호 확인</button>
+              <button type="button" class="portal-button secondary" id="resend-email">인증 메일 다시 받기</button>
+              <div class="auth-links"><button type="button" data-auth-mode="login">로그인으로 돌아가기</button></div>
+            </form>
             <div class="auth-divider"><span>또는 소셜 계정으로</span></div>
             <button type="button" class="social-button naver-button" data-login="custom:naver" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 3h5.2l5.6 8.1V3H20v18h-5.2L9.2 12.9V21H4V3z" /></svg><span>네이버 로그인</span>
@@ -62,7 +66,7 @@
         </section>
         <section id="recovery-panel" class="portal-card recovery-card" data-page-view="work" aria-labelledby="recovery-title" hidden>
           <span class="portal-kicker">ACCOUNT RECOVERY</span><h2 id="recovery-title">새 비밀번호 설정</h2>
-          <p>재설정 메일을 통해 인증되었습니다. 새 비밀번호를 입력해 주세요.</p>
+          <p>이메일 인증이 완료되었습니다. 새 비밀번호를 입력해 주세요.</p>
           <form id="recovery-form" class="portal-form"><label>새 비밀번호 <input id="recovery-password" type="password" autocomplete="new-password" minlength="10" placeholder="10자 이상" required /></label><label>새 비밀번호 확인 <input id="recovery-confirm" type="password" autocomplete="new-password" minlength="10" placeholder="10자 이상" required /></label><button type="submit" class="portal-button">비밀번호 변경</button></form>
         </section>
 

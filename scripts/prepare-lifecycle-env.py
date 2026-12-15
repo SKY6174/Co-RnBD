@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output', required=True, type=Path)
+parser.add_argument('--email-confirmations', action='store_true', help='Require local email confirmation for Auth tests')
 args = parser.parse_args()
 out = args.output.resolve()
 out.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -26,6 +27,8 @@ for port in ports.values():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', port))
 config = (ROOT / 'supabase/config.toml').read_text()
+if args.email_confirmations:
+    config = config.replace('enable_confirmations = false', 'enable_confirmations = true', 1)
 config = config.replace('project_id = "Co-RnBD"', f'project_id = "{project}"')
 for old, new in [(54321, ports['api']), (54322, ports['db']), (54320, ports['shadow']),
                  (54323, ports['studio']), (54324, ports['smtp']), (54327, 55467), (54329, 55469)]:
