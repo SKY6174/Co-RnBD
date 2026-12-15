@@ -67,5 +67,18 @@
       </div>
     </section>
     <p class="staff-privacy">명단 열람은 기록됩니다. 참가자 정보는 행사 운영 목적으로만 사용해 주세요.</p>
+    <dialog id="staff-name-dialog" class="operations-card" aria-labelledby="staff-name-title" aria-describedby="staff-name-account staff-name-note">
+      <form id="staff-name-form">
+        <h2 id="staff-name-title">회원 이름 등록</h2>
+        <p id="staff-name-account"></p>
+        <label>이름 <input id="staff-name" type="text" maxlength="120" required autofocus autocomplete="off" /></label>
+        <p id="staff-name-note" class="staff-feedback">회원 프로필에 저장됩니다. 등록한 이름은 이 화면에서 다시 변경할 수 없습니다.</p>
+        <p id="staff-name-error" class="staff-feedback error" role="alert"></p>
+        <div class="operations-actions">
+          <button type="button" class="operations-button secondary" id="staff-name-cancel">취소</button>
+          <button type="submit" class="operations-button" id="staff-name-save">이름 등록</button>
+        </div>
+      </form>
+    </dialog>
   </div>
 </div></main>

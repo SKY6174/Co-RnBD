@@ -32,6 +32,7 @@
               <div class="auth-links"><button type="button" data-auth-mode="signup">이메일 회원가입</button><button type="button" id="request-reset">비밀번호 재설정</button></div>
             </form>
             <form id="signup-form" class="email-auth-form" hidden>
+              <label>이름 (필수) <input id="signup-name" type="text" autocomplete="name" maxlength="120" required placeholder="성명을 입력해 주세요" /></label>
               <label>이메일 <input id="signup-email" type="email" autocomplete="email" required placeholder="name@example.edu" /></label>
               <label>비밀번호 <input id="signup-password" type="password" autocomplete="new-password" minlength="10" required placeholder="10자 이상" /></label>
               <label>비밀번호 확인 <input id="signup-confirm" type="password" autocomplete="new-password" minlength="10" required placeholder="비밀번호 다시 입력" /></label>
@@ -141,6 +142,7 @@
           <section id="tab-profile" class="tab-panel" role="tabpanel" aria-labelledby="workspace-tab-profile" aria-label="내 정보" hidden>
             <div class="section-head"><div><span class="portal-kicker">PROFILE</span><h2>내 정보</h2></div></div>
             <form id="profile-form" class="portal-card portal-form">
+              <p id="profile-name-prompt" class="form-alert" role="status" hidden>회원 이름이 등록되지 않았습니다. 이름과 소속기관을 입력한 뒤 내 정보를 저장해 주세요.</p>
               <div class="form-hint-blocks">
                 <div class="form-hint-block"><span>REQUIRED</span><strong>이름·소속기관 필수</strong><p>원고 제출 및 심사 의견 제출 전에 반드시 저장해 주세요.</p></div>
                 <div class="form-hint-block"><span>PRIVACY</span><strong>최소 개인정보 원칙</strong><p>전화번호·주소는 수집하지 않으며 이메일은 인증 계정과 연동됩니다.</p></div>

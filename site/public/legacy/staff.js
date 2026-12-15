@@ -47,6 +47,18 @@ const finalType = (row) => row.status === 'accepted' ? row.final_presentation ||
 const label = (map, value) => map[value] || value;
 const display = (value) => escapeHtml(value == null || value === '' ? '—' : value);
 const detail = (...values) => values.filter(Boolean).join(' · ');
+const memberName = (row) => row.full_name?.trim() || '이름 미입력';
+
+let superAdmin = false;
+function canFillName(row) {
+  return superAdmin && row?.email && !row.full_name?.trim() && (row.desk?.id || row.signed_up_at);
+}
+
+function nameAction(row) {
+  if (!canFillName(row)) return '';
+  return `<button type="button" class="operations-button secondary" data-name-row="${rows.indexOf(row)}"
+    aria-haspopup="dialog" aria-label="${escapeHtml(row.email)} 이름 등록">이름 등록</button>`;
+}
 
 function stage(row) {
   if (row.status === 'withdrawn') return 'withdrawn';
@@ -83,7 +95,7 @@ const LISTS = {
       ['day', '참가일', null, (row) => row.attendance_days || []],
     ],
     columns: [
-      ['등록자', (r) => r.full_name || '이름 미입력', (r) => detail(`등록연번 ${r.registration_serial || '—'}`, `등록번호 ${r.registration_no}`, r.affiliation, r.department, r.position_title, r.email)],
+      ['등록자', memberName, (r) => detail(`등록연번 ${r.registration_serial || '—'}`, `등록번호 ${r.registration_no}`, r.affiliation, r.department, r.position_title, r.email), null, nameAction],
       ['등록 상태', (r) => label(REG_STATES, r.status),
         (r) => detail(ROLES[r.appointment], r.staff_registered ? '운영진 자동 등록' : ''), (r) => r.status],
       ['참가 구분·일자', (r) => label(CATEGORIES, r.category), (r) => (r.attendance_days || []).map(day).join(', ')],
@@ -211,7 +223,7 @@ const LISTS = {
       ['verified', '이메일 인증', { yes: '인증 완료', no: '인증 전' }, (row) => row.verified ? 'yes' : 'no'],
     ],
     columns: [
-      ['회원', (r) => r.full_name || '이름 미입력', (r) => detail(r.affiliation, r.email)],
+      ['회원', memberName, (r) => detail(r.affiliation, r.email), null, nameAction],
       ['가입 방식', providerText],
       ['이메일 인증', (r) => r.verified ? '인증 완료' : '인증 전', null, (r) => r.verified ? 'active' : 'pending'],
       ['가입일', (r) => dateTime(r.signed_up_at)],
@@ -359,6 +371,7 @@ function renderSessionControls(preferred) {
 }
 async function load(list, refresh = false) {
   if (!refresh && list === current) return;
+  if (nameDialog.open) nameDialog.close();
   request?.abort();
   const controller = new AbortController();
   request = controller;
@@ -466,6 +479,70 @@ $('#staff-reset').addEventListener('click', () => {
   applyFilters();
   $('#staff-search').focus();
 });
+const nameDialog = $('#staff-name-dialog');
+const nameInput = $('#staff-name');
+const nameError = $('#staff-name-error');
+const nameSave = $('#staff-name-save');
+const nameCancel = $('#staff-name-cancel');
+let nameTarget;
+
+$('#staff-body').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-name-row]');
+  if (!button || nameSave.disabled) return;
+  const row = rows[button.dataset.nameRow];
+  if (!canFillName(row)) return;
+  nameTarget = row;
+  $('#staff-name-account').textContent = detail(row.registration_serial && `등록연번 ${row.registration_serial}`, row.email);
+  nameError.textContent = '';
+  nameInput.value = '';
+  nameDialog.showModal();
+});
+nameCancel.addEventListener('click', () => nameDialog.close());
+nameDialog.addEventListener('cancel', (event) => {
+  if (nameSave.disabled) event.preventDefault();
+});
+$('#staff-name-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const row = nameTarget;
+  if (nameSave.disabled || !canFillName(row) || !rows.includes(row)) return;
+  const name = nameInput.value.trim();
+  if (!name) {
+    nameError.textContent = '이름을 입력해 주세요.';
+    nameInput.focus();
+    return;
+  }
+  nameError.textContent = '';
+  nameInput.readOnly = nameSave.disabled = nameCancel.disabled = true;
+  nameSave.textContent = '저장 중…';
+  try {
+    const saved = requireData(await client.rpc('fill_missing_member_name', {
+      p_name: name, p_email: row.email,
+      p_registration_id: row.desk?.id ?? null, p_signed_up_at: row.signed_up_at ?? null,
+    }));
+    if (!rows.includes(row)) return;
+    row.full_name = saved;
+    nameDialog.close();
+    const table = $('#staff-table-wrap');
+    const scrollTop = table.scrollTop;
+    render();
+    table.scrollTop = scrollTop;
+    table.focus({ preventScroll: true });
+    $('#staff-loading').classList.remove('error');
+    $('#staff-loading').textContent = `${saved} 님의 이름을 등록했습니다.`;
+  } catch (error) {
+    if (!rows.includes(row)) return;
+    nameError.textContent = ({
+      'Member name or account changed': '이미 이름이 등록되었거나 계정 정보가 바뀌었습니다. 창을 닫고 목록을 새로고침해 주세요.',
+      'Super admin required': '슈퍼관리자만 이름을 등록할 수 있습니다.',
+      'Invalid member name': '이름을 1~120자로 입력해 주세요.',
+    })[error.message] || '이름을 등록하지 못했습니다. 다시 시도해 주세요.';
+    nameInput.focus();
+  } finally {
+    nameInput.readOnly = nameSave.disabled = nameCancel.disabled = false;
+    nameSave.textContent = '이름 등록';
+  }
+});
+
 $('#staff-body').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-registration]');
   if (!button || current !== 'registrations') return;
@@ -567,7 +644,8 @@ async function start() {
     let canProcess = access?.staff_role === 'secretariat';
     if (access?.staff_role === 'chair') {
       const { data } = await client.from('staff_roles').select('is_super_admin').eq('user_id', user.id).maybeSingle();
-      canProcess = Boolean(data?.is_super_admin);
+      superAdmin = Boolean(data?.is_super_admin);
+      canProcess = superAdmin;
       $('#staff-admin-monitor').hidden = !canProcess;
     }
     $('#staff-desk-label').hidden = !canProcess;
