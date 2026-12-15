@@ -49,6 +49,26 @@ const display = (value) => escapeHtml(value == null || value === '' ? '—' : va
 const detail = (...values) => values.filter(Boolean).join(' · ');
 const memberName = (row) => row.full_name?.trim() || '이름 미입력';
 
+// A matching name is a review hint only. Keep every account and its own actions.
+function groupMemberAccounts(accounts) {
+  const groups = new Map();
+  for (const account of accounts) {
+    const key = account.full_name?.trim().normalize('NFC') || account;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(account);
+  }
+  return Array.from(groups.values()).flatMap((group) => {
+    if (group.length === 1) return group;
+    const verified = count(group, (account) => account.verified);
+    const state = verified === 0 ? 'none' : verified === 1 ? 'one' : 'multiple';
+    for (const account of group) {
+      account.sameName = state;
+      account.nameNote = `같은 이름의 계정 ${group.length}개 · 인증 완료 ${verified}개`;
+    }
+    return group.sort((a, b) => Number(b.verified) - Number(a.verified));
+  });
+}
+
 let superAdmin = false;
 function canFillName(row) {
   return superAdmin && row?.email && !row.full_name?.trim() && (row.desk?.id || row.signed_up_at);
@@ -215,15 +235,17 @@ const LISTS = {
   },
   members: {
     title: '회원가입 현황',
-    description: '사이트 회원의 가입 방식(이메일·네이버·Google)과 인증·로그인 여부를 확인합니다.',
+    description: '같은 이름의 계정이 여러 개면 이메일 인증을 마친 계정을 먼저 표시합니다. 동명이인일 수 있으니 소속과 이메일을 확인하세요.',
     rpc: 'staff_list_members',
     search: '이름, 소속, 이메일',
     filters: [
       ['provider', '가입 방식', PROVIDERS, (row) => row.providers || []],
       ['verified', '이메일 인증', { yes: '인증 완료', no: '인증 전' }, (row) => row.verified ? 'yes' : 'no'],
+      ['same-name', '같은 이름의 계정', { all: '2개 이상', one: '인증 1개', multiple: '인증 2개 이상', none: '모두 인증 전' },
+        (row) => row.sameName ? ['all', row.sameName] : []],
     ],
     columns: [
-      ['회원', memberName, (r) => detail(r.affiliation, r.email), null, nameAction],
+      ['회원', memberName, (r) => detail(r.affiliation, r.email, r.nameNote), null, nameAction],
       ['가입 방식', providerText],
       ['이메일 인증', (r) => r.verified ? '인증 완료' : '인증 전', null, (r) => r.verified ? 'active' : 'pending'],
       ['가입일', (r) => dateTime(r.signed_up_at)],
@@ -232,14 +254,14 @@ const LISTS = {
     summary(rows) {
       const by = (key) => count(rows, (r) => (r.providers || []).includes(key));
       return metrics([
-        ['전체 회원', rows.length, '명', `인증 전 ${NUMBER.format(count(rows, (r) => !r.verified))}명 포함`],
-        ['이메일', by('email'), '명', '이메일·비밀번호 가입'],
-        ['네이버', by('naver'), '명', '네이버 로그인'],
-        ['Google', by('google'), '명', 'Google 로그인'],
+        ['전체 계정', rows.length, '개', `인증 완료 ${NUMBER.format(count(rows, (r) => r.verified))}개 · 인증 전 ${NUMBER.format(count(rows, (r) => !r.verified))}개`],
+        ['이메일', by('email'), '개', '이메일·비밀번호 가입'],
+        ['네이버', by('naver'), '개', '네이버 로그인'],
+        ['Google', by('google'), '개', 'Google 로그인'],
       ]) + breakdowns(breakdown('가입 방식', '여러 방식을 연결한 회원은 각 방식에 한 번씩 집계합니다.',
-        Object.entries(PROVIDERS).map(([key, text]) => [text, by(key)]), rows.length, '명'),
-      breakdown('이용 현황', '전체 회원 기준',
-        [['이메일 인증 완료', count(rows, (r) => r.verified)], ['로그인한 적 있음', count(rows, (r) => r.last_sign_in_at)]], rows.length, '명'));
+        Object.entries(PROVIDERS).map(([key, text]) => [text, by(key)]), rows.length, '개'),
+      breakdown('이용 현황', '전체 계정 기준',
+        [['이메일 인증 완료', count(rows, (r) => r.verified)], ['로그인한 적 있음', count(rows, (r) => r.last_sign_in_at)]], rows.length, '개'));
     },
   },
   committee: {
@@ -430,7 +452,7 @@ async function load(list, refresh = false) {
     const data = isSessionReport && !$('#staff-session-point').value
       ? [] : await readPages(spec.rpc, args, controller.signal);
     if (controller.signal.aborted) return;
-    rows = data;
+    rows = list === 'members' ? groupMemberAccounts(data) : data;
     renderFilters();
     $('#staff-summary').innerHTML = spec.summary?.(rows) || '';
     $('#staff-summary').hidden = !$('#staff-summary').childElementCount;
@@ -521,6 +543,7 @@ $('#staff-name-form').addEventListener('submit', async (event) => {
     }));
     if (!rows.includes(row)) return;
     row.full_name = saved;
+    if (current === 'members') rows = groupMemberAccounts(rows);
     nameDialog.close();
     const table = $('#staff-table-wrap');
     const scrollTop = table.scrollTop;

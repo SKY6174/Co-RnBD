@@ -25,20 +25,25 @@
         <section id="auth-panel" class="portal-card auth-card" data-page-view="work" data-view-label="투고 작업" aria-labelledby="auth-title" hidden>
           <div><span class="portal-kicker">START HERE</span><h2 id="auth-title">계정으로 시작하기</h2><p id="auth-description">이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.</p></div>
           <div class="auth-actions">
+            <label id="uc-account-option"><input type="checkbox" id="uc-account" /> 울산과학대학교 사무국 (@uc.ac.kr)</label>
+            <p id="uc-account-help" class="field-help" hidden>사무국 명단에 등록된 학교 이메일을 사용하세요. 초대 메일을 받았다면 새로 가입하지 말고 메일의 인증 링크를 열어 주세요.</p>
             <form id="email-auth-form" class="email-auth-form">
-              <label>이메일 <input id="auth-email" type="email" autocomplete="email" required placeholder="name@example.edu" /></label>
+              <label>이메일 <span class="account-address"><input id="auth-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
               <label>비밀번호 <input id="auth-password" type="password" autocomplete="current-password" required placeholder="비밀번호 입력" /></label>
               <button type="submit" class="portal-button">이메일로 로그인</button>
               <div class="auth-links"><button type="button" data-auth-mode="signup">이메일 회원가입</button><button type="button" id="request-reset">비밀번호 재설정</button></div>
             </form>
             <form id="signup-form" class="email-auth-form" hidden>
+              <div class="existing-account">
+                <p class="field-help">이미 가입하셨나요? 다른 이메일로 가입하면 기존 참가 신청과 투고 내역이 연결되지 않습니다. 인증을 마친 계정으로 로그인해 주세요.</p>
+                <div class="auth-links"><button type="button" data-auth-mode="login">기존 계정 로그인</button><button type="button" data-auth-mode="login" id="signup-recover">비밀번호 재설정</button></div>
+              </div>
               <label>이름 (필수) <input id="signup-name" type="text" autocomplete="name" maxlength="120" required placeholder="성명을 입력해 주세요" /></label>
-              <label>이메일 <input id="signup-email" type="email" autocomplete="email" required placeholder="name@example.edu" /></label>
+              <label>이메일 <span class="account-address"><input id="signup-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
               <label>비밀번호 <input id="signup-password" type="password" autocomplete="new-password" minlength="10" required placeholder="10자 이상" /></label>
               <label>비밀번호 확인 <input id="signup-confirm" type="password" autocomplete="new-password" minlength="10" required placeholder="비밀번호 다시 입력" /></label>
               <p class="field-help">비밀번호를 지금 설정합니다. 가입은 이메일 확인 링크를 누른 뒤 완료됩니다.</p>
               <button type="submit" class="portal-button">가입 확인 메일 받기</button>
-              <div class="auth-links"><button type="button" data-auth-mode="login">로그인으로 돌아가기</button></div>
             </form>
             <div id="signup-pending" class="email-auth-form" hidden>
               <strong>이메일 확인 대기 중</strong>
