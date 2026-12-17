@@ -1,4 +1,4 @@
-import { operationsRole, conferenceClient, escapeHtml as esc, requireData } from './conference-client.js';
+import { portalSession, conferenceClient, escapeHtml as esc, requireData } from './conference-client.js';
 import { loadCommittee, hideCommittee } from './committee.js';
 import { REGISTRATION_COLUMNS, BILLING, STATES, cards, one, money, date, issue, friendly, registrationNo, depositorName } from './member-documents.js';
 const $=s=>document.querySelector(s);
@@ -55,20 +55,18 @@ function renderConsent(row){
 }
 async function load(){
  const ticket=++generation;
- const auth=await client.auth.getUser();
+ const session=await portalSession(client);
  if(ticket!==generation)return;
- if(auth.error&&!/Auth session missing/i.test(auth.error.message))throw auth.error;
- user=auth.data?.user;
+ user=session.user;
  if(!user){clear();notice('로그인하면 본인의 참가 내역과 증빙을 확인할 수 있습니다.');return;}
- const [profileResult,rowsResult,issuersResult,roleResult,consentResult]=await Promise.all([
+ const [profileResult,rowsResult,issuersResult,consentResult]=await Promise.all([
   client.from('profiles').select('full_name,affiliation,email').eq('user_id',user.id).single(),
   client.from('attendee_registrations').select(REGISTRATION_COLUMNS).eq('user_id',user.id).order('edition_year',{ascending:false}),
   client.from('document_issuers').select('edition_year,enabled,attendance_available_at'),
-  operationsRole(client,user.id),
   client.from('marketing_consents').select('consented,consented_at,withdrawn_at').eq('user_id',user.id).maybeSingle()
  ]);
  if(ticket!==generation)return;
- const profile=requireData(profileResult),rows=requireData(rowsResult),issuers=requireData(issuersResult),role=roleResult;
+ const profile=requireData(profileResult),rows=requireData(rowsResult),issuers=requireData(issuersResult),role=session.access.role;
  renderConsent(requireData(consentResult));
  $('#member-account').textContent=`${profile.full_name||'회원'} · ${profile.affiliation||'소속 미입력'} · ${profile.email||user.email}`;
  $('#member-login').hidden=true;$('#member-workspace').hidden=false;$('#member-admin').hidden=!role;

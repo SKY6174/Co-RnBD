@@ -38,12 +38,18 @@ begin
   set local role authenticated;
   assert not public.is_conference_admin();
   assert exists(select 1 from public.chair_list_staff(2026));
+  assert not has_function_privilege('anon','public.portal_access()','execute');
+  assert not (select prosecdef from pg_proc where oid='public.portal_access()'::regprocedure);
+  assert public.portal_access() @> jsonb_build_object('user_id',boss,'role','super_admin',
+    'staff_role','chair','desk_role','chair','edition',jsonb_build_object('year',2026));
   assert exists(select 1 from jsonb_array_elements(public.permission_group_members(2026)) m
     where m->>'email'='delegate-pending@example.test' and m->>'group_key'='secretariat_1'
       and not (m->>'active')::boolean and m->>'appointment_id' is not null);
   perform set_config('request.jwt.claim.sub',manager::text,true);
   assert public.is_conference_admin() and public.review_desk_role() is null;
   assert (select staff_role from public.staff_my_access(2026))='secretariat';
+  assert public.portal_access() @> jsonb_build_object('user_id',manager,'role','admin',
+    'staff_role','secretariat','desk_role',null,'session_chair',false);
   assert not has_table_privilege('authenticated','app_private.conference_staff','update');
   assert not has_function_privilege('anon','public.is_conference_admin()','execute');
   assert not exists(select 1 from public.profiles where user_id=author_id);
@@ -71,6 +77,9 @@ begin
   insert into public.program_speakers(id,full_name,edition_year) values(speaker,'합성 연사',2026);
   insert into public.program_session_speakers(session_id,speaker_id) values(sid,speaker);
   insert into public.session_chairs(session_id,user_id) values(sid,author_id);
+  perform set_config('request.jwt.claim.sub',author_id::text,true);
+  assert public.portal_access() @> jsonb_build_object('user_id',author_id,'role',null,'session_chair',true);
+  perform set_config('request.jwt.claim.sub',manager::text,true);
   assert exists(select 1 from public.admin_contacts(array[author_id]));
   mail := public.chair_announcement_save(null,'registrants_active','합성 공지','발송하지 않는 공지 초안입니다.');
   assert exists(select 1 from public.chair_announcements() where id=mail);
@@ -116,6 +125,7 @@ begin
   assert public.issue_registration_document(reg,'receipt') is not null;
   perform set_config('request.jwt.claim.sub',pending::text,true);
   assert not public.is_conference_admin();
+  assert public.portal_access()->>'role' is null;
   reset role;
   update auth.users set email_confirmed_at=now() where id=pending;
   assert public.is_conference_admin();
@@ -133,6 +143,7 @@ begin
   assert public.is_conference_admin();
   update app_private.conference_staff set revoked_at=now(),revoked_by=boss where user_id=manager;
   assert not public.is_conference_admin();
+  assert public.portal_access()->>'role' is null;
   raise notice 'PASS ordinary staff, pending verification, ban, identity and revocation';
 
   insert into app_private.committee_roster(edition_year,staff_role,full_name,invited_email,user_id,invited_by)

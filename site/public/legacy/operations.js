@@ -1,4 +1,4 @@
-import { operationsRole, operationsContacts, conferenceClient, currentEdition, editionDateRange, escapeHtml, kstTime, requireData } from './conference-client.js';
+import { portalSession, operationsContacts, conferenceClient, editionDateRange, escapeHtml, kstTime, requireData } from './conference-client.js';
 
 import { permissionPanel } from './permission-groups.js';
 
@@ -693,18 +693,52 @@ function opsTabFor(hash) {
   const target = id ? document.getElementById(id) : null;
   return target?.closest('[data-ops-panel]')?.dataset.opsPanel || OPS_DEFAULT_TAB;
 }
-function showOpsTab(tab) {
-  if (delegated && ['committee', 'editions'].includes(tab)) tab = OPS_DEFAULT_TAB;
-  if (tab === 'permissions') {
-    if (!showPermissions) tab = OPS_DEFAULT_TAB;
-    else void showPermissions();
-  }
-  document.querySelectorAll('[data-ops-panel]').forEach((panel) => { panel.hidden = panel.dataset.opsPanel !== tab; });
+// Retain initialized forms so changing tabs preserves edits. Share a pending
+// load on rapid navigation, but allow a failed tab to be retried independently.
+const tabLoads = new Map();
+const tabLoaders = {
+  papers: loadPaperSettings,
+  registration: loadRegistrations,
+  program: async () => { await loadProgram(); await refreshSessionChairs(); },
+  announcements: () => Promise.all([loadAnnouncements(), previewAnnouncement()]),
+  committee: loadStaff,
+  editions: loadEditions,
+  permissions: () => showPermissions(),
+};
+let selectedTab;
+async function showOpsTab(tab) {
+  if (!edition) return;
+  if ((delegated && ['committee', 'editions'].includes(tab)) ||
+      (tab === 'permissions' && !showPermissions)) tab = OPS_DEFAULT_TAB;
+  if (selectedTab === tab) return;
+  selectedTab = tab;
   document.querySelectorAll('[data-ops-tab]').forEach((link) => {
     if (link.dataset.opsTab === tab) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
   centerOpsTab();
+  document.querySelectorAll('[data-ops-panel]').forEach(panel => { panel.hidden = true; });
+  notice('선택한 메뉴의 데이터를 불러오고 있습니다.');
+  try {
+    if (!tabLoads.has(tab)) tabLoads.set(tab, tabLoaders[tab]());
+    await tabLoads.get(tab);
+    // Memberships may have changed in another view. Fetch on each return.
+    if (tab === 'permissions') tabLoads.delete(tab);
+    if (tab !== selectedTab) return;
+    document.querySelector(`[data-ops-panel="${tab}"]`).hidden = false;
+    notice('운영 데이터를 불러왔습니다. 공개 설정을 변경하면 사이트에 바로 반영됩니다.');
+  } catch {
+    tabLoads.delete(tab);
+    if (tab !== selectedTab) return;
+    selectedTab = null;
+    notice('선택한 메뉴의 데이터를 불러오지 못했습니다. ', true);
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'operations-button secondary';
+    retry.textContent = '다시 시도';
+    retry.addEventListener('click', () => showOpsTab(tab));
+    $('#operations-message').append(retry);
+  }
 }
 // 좁은 화면에서는 메뉴가 가로로 스크롤되므로, 페이지는 그대로 두고 메뉴 줄만 현재 화면 쪽으로 옮깁니다.
 function centerOpsTab() {
@@ -727,7 +761,6 @@ document.querySelectorAll('[data-ops-tab]').forEach((link) => {
 });
 window.addEventListener('popstate', () => showOpsTab(opsTabFor(location.hash)));
 window.addEventListener('hashchange', () => showOpsTab(opsTabFor(location.hash)));
-showOpsTab(opsTabFor(location.hash));
 function syncOpsHeaderHeight() {
   const header = document.querySelector('.site-header');
   if (header) document.documentElement.style.setProperty('--ops-header-h', `${header.offsetHeight}px`);
@@ -738,19 +771,28 @@ window.addEventListener('resize', syncOpsHeaderHeight);
 async function start() {
   try {
     client = await conferenceClient();
-    const auth = await client.auth.getUser();
-    if (auth.error && !/Auth session missing/i.test(auth.error.message)) throw auth.error;
-    const user = auth.data?.user;
+    const { user, access } = await portalSession(client);
     if (!user) throw new Error('관리자 또는 위원장 계정으로 로그인해 주세요.');
-    const [role, current] = await Promise.all([operationsRole(client, user.id), currentEdition(client)]);
+    const { role, edition: current } = access;
     if (!role) throw new Error('관리자 또는 위원장 권한이 필요합니다.');
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== user.id)) {
+        $('#operations-workspace').hidden = true;
+        location.reload();
+      }
+    });
     edition = current;
     delegated = role === 'admin';
     const permissionsLink = $('[data-ops-tab="permissions"]');
     if (role === 'super_admin') {
-      showPermissions = permissionPanel(client, edition.year, loadStaff);
+      showPermissions = permissionPanel(client, edition.year, async () => {
+        // Avoid fetching staff and audit records for an unopened tab.
+        if (tabLoads.has('committee')) {
+          await tabLoads.get('committee');
+          await loadStaff();
+        }
+      });
       permissionsLink.hidden = false;
-      showOpsTab(opsTabFor(location.hash));
     } else {
       permissionsLink.remove();
       $('[data-ops-panel="permissions"]').remove();
@@ -768,7 +810,6 @@ async function start() {
       $('#operations-workspace a[href="./chair.html"]').textContent = '원고 심사 현황';
       document.querySelectorAll('[data-ops-tab="committee"], [data-ops-tab="editions"]')
         .forEach((node) => node.remove());
-      showOpsTab(opsTabFor(location.hash));
     }
     document.title = `학회 운영 관리 | ${edition.title}`;
     if (edition.start_date && edition.end_date) {
@@ -777,12 +818,8 @@ async function start() {
       $('#session-end').min = `${edition.start_date}T00:00`;
       $('#session-end').max = `${edition.end_date}T23:59`;
     }
-    await Promise.all([loadPaperSettings(), loadRegistrations(), loadProgram(), loadAnnouncements(), previewAnnouncement(),
-      ...(delegated ? [] : [loadEditions(), loadStaff()])]);
-    await refreshSessionChairs();
     $('#operations-workspace').hidden = false;
-    centerOpsTab();
-    notice('운영 데이터를 불러왔습니다. 공개 설정을 변경하면 사이트에 바로 반영됩니다.');
+    await showOpsTab(opsTabFor(location.hash));
   } catch (error) { notice(error.message, true); }
 }
 start();

@@ -179,21 +179,11 @@ function bindMenu() {
   });
 }
 
-async function loadRoles(client, user) {
-  const { currentEdition, operationsRole } = await import('./conference-client.js');
-  const edition = await currentEdition(client);
-  const [access, role, desk, chairs] = await Promise.all([
-    client.rpc('staff_my_access', { p_year: edition.year }),
-    operationsRole(client, user.id),
-    client.rpc('review_desk_role'),
-    client.from('session_chairs').select('session_id').eq('user_id', user.id).limit(1),
-  ]);
-  const staffRole = access.data?.[0]?.staff_role || null;
+function navigationRoles({ staff_role: staffRole, role, desk_role: deskRole, session_chair: sessionChair }) {
   return {
     staffRole: staffRole === 'secretariat' && role === 'admin' ? 'admin' : staffRole,
     superAdmin: staffRole === 'chair' && role === 'super_admin',
-    deskRole: desk.data,
-    sessionChair: Boolean(chairs.data?.length),
+    deskRole, sessionChair,
   };
 }
 
@@ -202,32 +192,31 @@ async function start() {
   // 로그인 기록이 없는 방문자에게는 데이터 연결을 불러오지 않습니다(로그인 화면이 있는 페이지는 예외).
   if (!hasStoredSession() && !nav.hasAttribute('data-auth-page')) return;
   try {
-    const { conferenceClient } = await import('./conference-client.js');
+    const { conferenceClient, portalSession } = await import('./conference-client.js');
     const client = await conferenceClient();
     bindMenu();
     let generation = 0;
     let shownUserId = null;
-    const refresh = async (user) => {
-      if ((user?.id || null) === shownUserId) return;
+    const refresh = async () => {
       const ticket = ++generation;
-      shownUserId = user?.id || null;
       hide();
       renderSitemap([], null);
-      if (!user) return;
-      const roles = await loadRoles(client, user);
+      const { user, access } = await portalSession(client);
       if (ticket !== generation) return;
+      shownUserId = user?.id || null;
+      if (!user) return;
+      const roles = navigationRoles(access);
       const groups = groupsFor(roles);
       render(groups);
       renderSitemap(groups, roles);
     };
-    const { data } = await client.auth.getUser();
-    await refresh(data?.user || null);
     client.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-        setTimeout(() => refresh(session?.user || null).catch(() => {}), 0);
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== shownUserId)) {
+        setTimeout(() => refresh().catch(hide), 0);
       }
     });
     window.addEventListener('hashchange', updateCurrentLink);
+    await refresh();
   } catch {
     hide();
   }

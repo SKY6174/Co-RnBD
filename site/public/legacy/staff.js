@@ -1,4 +1,4 @@
-import { operationsRole, conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
+import { portalSession, conferenceClient, escapeHtml, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ROLES = { chair: '위원장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
@@ -608,9 +608,7 @@ async function start() {
   const message = $('#staff-message');
   try {
     client = await conferenceClient();
-    const auth = await client.auth.getUser();
-    if (auth.error && !/Auth session missing/i.test(auth.error.message)) throw auth.error;
-    const user = auth.data?.user;
+    const { user, access: result } = await portalSession(client);
     if (!user) {
       message.textContent = '운영 현황을 보려면 운영진 계정으로 로그인해 주세요.';
       $('#staff-login').hidden = false;
@@ -628,15 +626,9 @@ async function start() {
       }
     });
 
-    edition = await currentEdition(client);
-    const [staff, desk, assignments, role] = await Promise.all([
-      client.rpc('staff_my_access', { p_year: edition.year }),
-      client.rpc('review_desk_role'),
-      client.from('session_chairs').select('session_id').eq('user_id', user.id).limit(1),
-      operationsRole(client, user.id),
-    ]);
-    const access = requireData(staff)?.[0];
-    const hasSession = Boolean(assignments.data?.length);
+    edition = result.edition;
+    const { role, desk_role: deskRole, session_chair: hasSession } = result;
+    const access = result.staff_role ? result : null;
     sessionChairOnly = !access && hasSession;
     if (!access && !hasSession) {
       message.textContent = '현재 회차의 명단 열람 권한이 없습니다. 위원회 위원은 마이페이지의 위원회 업무에서 집계를 확인할 수 있습니다.';
@@ -648,7 +640,7 @@ async function start() {
       : access.expires_at ? `열람 기한 · ${dateTime(access.expires_at)} KST` : '현재 회차 열람 권한';
     $('#staff-access-card').hidden = false;
     $('#staff-chair-link').hidden = !hasSession;
-    reviewManagement = (role === 'admin' && !desk.data) || ['chair', 'co_chair', 'program_chair'].includes(desk.data);
+    reviewManagement = (role === 'admin' && !deskRole) || ['chair', 'co_chair', 'program_chair'].includes(deskRole);
     $('#staff-academic-link').hidden = sessionChairOnly || reviewManagement;
     $('#staff-review-link').hidden = sessionChairOnly || !reviewManagement;
     if (sessionChairOnly) {

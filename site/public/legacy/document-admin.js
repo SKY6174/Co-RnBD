@@ -1,4 +1,4 @@
-import { operationsRole, operationsContacts, conferenceClient, escapeHtml as esc, requireData } from './conference-client.js';
+import { portalSession, operationsContacts, conferenceClient, escapeHtml as esc, requireData } from './conference-client.js';
 import { REGISTRATION_COLUMNS, KINDS, BILLING, STATES, one, cards, issue, date, friendly, registrationNo, depositorName } from './member-documents.js';
 const $=s=>document.querySelector(s);
 let delegated=false;
@@ -22,12 +22,11 @@ $('#documents-current').addEventListener('click',event=>{const b=event.target.cl
 $('#documents-history').addEventListener('click',event=>{const b=event.target.closest('[data-revoke]');if(!b)return;const reason=window.prompt('발급 취소 사유를 5자 이상 입력해 주세요. 이미 저장·인쇄한 사본은 회수할 수 없습니다.');if(reason===null)return;run(async ticket=>{if(reason.trim().length<5)throw new Error('사유를 5자 이상 입력해 주세요.');requireData(await client.rpc('revoke_registration_document',{p_id:b.dataset.revoke,p_reason:reason.trim()}));if(ticket!==generation)return;await loadYear();notice('발급을 취소했습니다. 마이페이지에서 필요하면 새 문서를 발급할 수 있습니다.');});});
 async function boot(){
   const ticket=++generation;
-  const auth=await client.auth.getUser();
+  const session=await portalSession(client);
   if(ticket!==generation)return;
-  user=auth.data?.user;
+  user=session.user;
   if(!user){clear();notice('관리자 또는 위원장 계정으로 로그인해 주세요.');return;}
-  const role=await operationsRole(client,user.id);
-  if(ticket!==generation)return;
+  const {role}=session.access;
   if(!role){clear();notice('증빙 관리 권한이 필요합니다.',true);return;}
   delegated=role==='admin';
   let query=client.from('conference_editions').select('year,title,status');

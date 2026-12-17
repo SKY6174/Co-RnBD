@@ -41,14 +41,14 @@ function supabaseOrigins(): string[] {
 const isDev = process.env.NODE_ENV === "development";
 
 // Next.js App Router emits inline bootstrap scripts on static pages, so scripts
-// allow 'unsafe-inline' but only from this site and the pinned supabase-js CDN.
+// allow 'unsafe-inline'. External scripts are served from this site.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  `connect-src 'self' https://cdn.jsdelivr.net ${supabaseOrigins().join(" ")}`,
+  `connect-src 'self' ${supabaseOrigins().join(" ")}`,
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",
