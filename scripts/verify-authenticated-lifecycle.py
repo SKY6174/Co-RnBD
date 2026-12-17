@@ -108,12 +108,14 @@ def chair_paper(page):
     expect(page.locator('#chair-message')).to_contain_text('최신')
 
 
-def assign(page, role):
+def assign(page, role, count):
     page.locator('#chair-review-tab').click()
     page.locator('#chair-reviewer').select_option(ACTORS[role]['id'])
     page.locator('#chair-assignment-form button[type=submit]').click()
     expect(page.locator('#chair-message')).to_contain_text('배정과 원고 상태를 저장')
-    expect(page.locator('#chair-assignment-form button[type=submit]')).to_be_enabled()
+    expect(page.locator('#chair-review-progress')).to_contain_text(f'배정 {count}/2명')
+    if count == 2:
+        expect(page.locator('#chair-assignment-submit')).to_be_disabled()
 
 
 def review(page, draft=False, recommendation='accept'):
@@ -173,6 +175,51 @@ def document_issue(page, rid, kind):
     return did
 
 
+def check_registration_loading(browser, member, local_only):
+    # Hold the provider check open. Email login and calendar must still work.
+    guest = browser.new_page(viewport={'width': 390, 'height': 900}, service_workers='block')
+    guest.route('**/*', local_only)
+    held = []
+    guest.route(API + '/auth/v1/settings', lambda route: held.append(route))
+    guest.goto(BASE + '/registration.html', wait_until='domcontentloaded')
+    expect(guest.locator('.registration-email-link a')).to_be_visible()
+    expect(guest.locator('#registration-intro .operations-spec-grid')).to_be_visible()
+    expect(guest.locator('#registration-form')).to_be_hidden()
+    assert len(held) == 1
+    held[0].abort()
+    expect(guest.locator('#registration-auth-availability')).to_contain_text('이메일')
+    assert guest.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    guest.close()
+
+    paths = []
+    def collect(request):
+        if request.url.startswith(API + '/') and request.method != 'OPTIONS':
+            paths.append(urlparse(request.url).path)
+    member.on('request', collect)
+    try:
+        fresh(member, '/registration.html')
+        expect(member.locator('#registration-form')).to_be_visible()
+        for path in ['conference_editions', 'profiles', 'attendee_registrations',
+                     'rpc/presenter_registration_eligible']:
+            assert paths.count('/rest/v1/' + path) == 1, paths
+        assert '/rest/v1/conference_settings' not in paths and '/auth/v1/settings' not in paths
+        assert paths.count('/auth/v1/user') == 1, paths
+        member.locator('#registration-category').select_option('industry')
+        member.locator('[name=attendance-day]').first.check()
+        paths.clear()
+        assert member.evaluate("""async () => {
+          const { conferenceClient } = await import('/legacy/conference-client.js');
+          return !(await (await conferenceClient()).auth.refreshSession()).error;
+        }""")
+        member.wait_for_load_state('networkidle')
+        expect(member.locator('#registration-category')).to_have_value('industry')
+        expect(member.locator('[name=attendance-day]').first).to_be_checked()
+        assert not any(path.startswith('/rest/v1/') for path in paths), paths
+    finally:
+        member.remove_listener('request', collect)
+    record('registration-provider-delay-joined-settings-deduplicated-auth-and-unsaved-input')
+
+
 def business_flow(browser):
     global PID
     for role in ['chair', 'author', 'reviewer-a', 'reviewer-b', 'outsider']:
@@ -216,6 +263,7 @@ def business_flow(browser):
         expect(page.locator('#profile-name')).to_have_value('로컬 검증 ' + role)
     record('01-email-login-and-profile-persistence', actors=5)
     chair, author, a, b, outsider = [PAGES[r] for r in ['chair', 'author', 'reviewer-a', 'reviewer-b', 'outsider']]
+    check_registration_loading(browser, author, local_only)
     stages(chair)
     fresh(author, '/submission.html')
     author.locator('#new-paper').click()
@@ -266,8 +314,8 @@ def business_flow(browser):
         })
     chair_paper(chair)
     expect(chair.locator('#chair-decision-submit')).to_be_disabled()
-    assign(chair, 'reviewer-a')
-    assign(chair, 'reviewer-b')
+    assign(chair, 'reviewer-a', 1)
+    assign(chair, 'reviewer-b', 2)
     assert len([r for r in paper()['reviews'] if not r['revoked_at']]) == 2
     assert request('reviewer-a', 'GET', stored) == (200, v1.read_bytes())
     chair.locator('#chair-manuscript-tab').click()
@@ -366,6 +414,11 @@ def business_flow(browser):
     for field, value in {'organization': 'LOCAL TEST 학회', 'representative': '합성 대표',
         'address': '테스트 환경', 'contact_email': 'issuer@example.test'}.items():
         chair.locator('#issuer-' + field).fill(value)
+    chair.locator('#signatory-1-organization').fill('로컬 검증 학회')
+    chair.locator('#signatory-1-title').fill('검증 대표')
+    chair.locator('#signatory-1-name').fill('합성 발급자')
+    # Allow the isolated attendee to retrieve the certificate before the real event.
+    chair.locator('#issuer-attendance_available_at').fill('2026-01-01T12:00')
     chair.locator('#issuer-enabled').check()
     chair.locator('#issuer-verified').check()
     chair.locator('#issuer-form button').click()
