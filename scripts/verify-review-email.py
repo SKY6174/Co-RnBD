@@ -4,6 +4,7 @@ Runs the real editorial browser workflow, pg_net/cron, Next API and a loopback R
 Never reads production credentials or sends an external email.
 """
 import argparse
+from html import unescape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -30,6 +31,7 @@ TOKEN = secrets.token_urlsafe(48)
 RECEIPTS, REQUESTS, ERRORS, CHECKS = {}, [], [], []
 LOCK = threading.Lock()
 LOST_RESPONSES = set()
+REGISTRATION_KEYS = set()
 STOP = threading.Event()
 
 
@@ -55,10 +57,13 @@ class Collector(BaseHTTPRequestHandler):
             assert self.path == '/emails'
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             assert len(body['to']) == 1 and body['to'][0].endswith('@example.test')
-            assert body['from'] == 'TVET Co-R&BD Conference 2026 <no-reply@co-rnbd.org>'
             assert not body.get('attachments') and 'signedUrl' not in json.dumps(body)
             key = self.headers['Idempotency-Key']
             assert key.startswith('co-rnbd-review/')
+            committee = 'TVET Co-R&BD 조직위원회' if key in REGISTRATION_KEYS else 'TVET Co-R&BD 학술위원회'
+            assert body['from'] == f'{committee} <no-reply@co-rnbd.org>'
+            assert unescape(body['html']).count(committee) == 2  # banner and footer
+            assert body['text'].endswith(committee)
             with LOCK:
                 if key in RECEIPTS:
                     assert RECEIPTS[key]['body'] == body, 'Retry changed provider payload'
@@ -167,6 +172,16 @@ try:
         b = RECEIPTS['co-rnbd-review/' + v4['eventId']]['body']
         assert '2026-11-08 00:00:00 KST' in b['text'] and '&lt;script&gt;' in b['html']
         assert 'https://co-rnbd.org/submission.html' in b['text']
+    for action, status in [('received', 'applied'), ('confirmed', 'confirmed'), ('cancelled', 'cancelled')]:
+        registration = {
+            'version': 5, 'kind': 'registration_' + action, 'eventId': str(uuid.uuid4()),
+            'registrationId': str(uuid.uuid4()), 'registrationStatus': status, 'category': 'faculty',
+            'attendanceDays': ['2027-01-20'], 'recipient': 'guest@example.test', 'recipientName': '합성 참가자',
+            'conferenceTitle': event['conferenceTitle'], 'editionYear': 2026, 'note': '', 'test': True,
+        }
+        REGISTRATION_KEYS.add('co-rnbd-review/' + registration['eventId'])
+        assert hook(registration)[0] == 200
+    record('committee-identity-in-from-banner-footer-and-text')
     record('hook-auth-legacy-and-v8-mail-compatibility-input-limits-and-provider-idempotency')
     assert child.wait(timeout=240) == 0, 'Editorial browser workflow failed'
     for _ in range(20):
@@ -197,7 +212,7 @@ try:
         decision_body = RECEIPTS['co-rnbd-review/' + row['id']]['body']
         assert '같은 접수번호' in decision_body['text'] and '최초 제출 파일' in decision_body['text']
     assert sum(r['attempts'] > 1 for r in rows) == 4 and LOST_RESPONSES == {1, 2, 3, 4}
-    assert len(RECEIPTS) == 38 and len(REQUESTS) == 43
+    assert len(RECEIPTS) == 38 + len(REGISTRATION_KEYS) and len(REQUESTS) == 43 + len(REGISTRATION_KEYS)
     assert all('reviewer1' not in r['body']['text'] and 'reviewer2' not in r['body']['text'] for r in RECEIPTS.values() if r['body']['to'] == ['author@example.test'])
     submitted = [r for r in rows if r['kind'] == 'review_submitted']
     assert len(submitted) == 12
