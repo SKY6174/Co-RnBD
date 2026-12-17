@@ -18,7 +18,28 @@
         <a href="#announcement-management" data-ops-tab="announcements"><span class="ops-tab-index" aria-hidden="true">04</span>공지 메일</a>
         <a href="#staff-management" data-ops-tab="committee"><span class="ops-tab-index" aria-hidden="true">05</span>위원회·권한</a>
         <a href="#edition-management" data-ops-tab="editions"><span class="ops-tab-index" aria-hidden="true">06</span>연도·아카이브</a>
+        <a href="#permission-management" data-ops-tab="permissions" hidden><span class="ops-tab-index" aria-hidden="true">07</span>권한 설정</a>
       </nav>
+      <div class="operations-grid" data-ops-panel="permissions" hidden>
+        <section id="permission-management" class="operations-card full" aria-labelledby="permission-title">
+          <span class="operations-kicker">SUPER ADMIN</span>
+          <div class="ops-card-head">
+            <h2 id="permission-title">그룹별 권한 설정</h2>
+            <button id="permission-refresh" type="button" class="operations-button secondary">새로고침</button>
+          </div>
+          <p class="operations-meta">현재 회차의 그룹을 선택해 업무 범위와 담당자를 확인하세요. 인원수는 권한이 활성화된 사람 기준입니다.</p>
+          <p id="permission-status" role="status" aria-live="polite"></p>
+          <div class="permission-layout">
+            <div id="permission-groups" role="group" aria-label="사용자 그룹"></div>
+            <section id="permission-detail" aria-labelledby="permission-name" hidden>
+              <h3 id="permission-name"></h3>
+              <p id="permission-scope"></p>
+              <div class="operations-actions" id="permission-actions"></div>
+              <ul id="permission-people" aria-label="그룹 명단"></ul>
+            </section>
+          </div>
+        </section>
+      </div>
       <div class="operations-grid" data-ops-panel="papers">
         <section id="paper-management" class="operations-card full" aria-labelledby="paper-management-title">
           <span class="operations-kicker">SUBMISSION &amp; REVIEW</span>

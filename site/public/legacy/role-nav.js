@@ -8,6 +8,7 @@ const panel = nav?.querySelector('.work-menu-panel');
 const PAGES = {
   operations: ['./operations.html', '학회 운영 관리'],
   chair: ['./chair.html', '원고 심사 관리'],
+  permissions: ['./operations.html#permission-management', '권한 설정'],
   staff: ['./staff.html', '운영 현황'],
   committee: ['./mypage.html#committee-workspace', '위원회 업무'],
   sessionChair: ['./session-chair.html', '좌장 업무'],
@@ -34,7 +35,7 @@ function hasStoredSession() {
 function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
   const groups = [];
   if (staffRole === 'chair') {
-    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff'] });
+    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff', ...(superAdmin ? ['permissions'] : [])] });
   } else if (staffRole === 'admin') {
     groups.push({ label: '관리자', pages: ['operations', 'chair', 'staff'] });
   } else if (staffRole === 'secretariat') {

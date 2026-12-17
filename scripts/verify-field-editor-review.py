@@ -169,6 +169,54 @@ def submit(track='master_eng'):
     return pid
 
 
+def verify_group_permissions(chief, manager):
+    endpoint = '/rest/v1/rpc/permission_group_members'
+    update = '/rest/v1/rpc/manage_permission_member'
+    base = {'p_year':2026, 'p_group':'secretariat_1', 'p_email':'outsider@example.test',
+            'p_action':'switch_tier', 'p_id':None}
+    for role in [None, 'outsider', 'cochair', 'programchair']:
+        denied(role,'POST',endpoint,{'p_year':2026})
+        denied(role,'POST',update,base)
+    denied('chief','POST',endpoint,{'p_year':2099})
+    denied('chief','POST',update,{**base,'p_action':'appoint','p_email':'chief@example.test'})
+    denied('chief','POST',update,{**base,'p_action':'appoint','p_group':'super_admin'})
+    fresh(manager, '/operations.html#permission-management')
+    expect(manager.locator('#operations-workspace')).to_be_visible()
+    expect(manager.locator('[data-ops-tab=permissions],#permission-management')).to_have_count(0)
+    fresh(chief,'/operations.html#permission-management')
+    expect(chief.locator('[data-permission-group]')).to_have_count(9)
+    expect(chief.locator('#permission-people')).not_to_contain_text('chief@example.test')
+    expect(chief.locator('#permission-people')).to_contain_text('cochair@example.test')
+    for group, href in [('reviewer','./chair.html#reviewers'), ('session_chair','#session-chair-management')]:
+        chief.locator(f'[data-permission-group={group}]').click()
+        expect(chief.locator('#permission-actions a')).to_have_attribute('href',href)
+    chief.locator('[data-permission-group=secretariat_1]').click()
+    person = chief.locator('#permission-people li').filter(has_text='outsider@example.test')
+    expect(person).to_have_count(1)
+    for width in [1440,390]:
+        chief.set_viewport_size({'width':width,'height':1250})
+        assert chief.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        chief.locator('#permission-management').screenshot(path=str(OUT / f'permissions-{width}.png'))
+    chief.once('dialog', lambda dialog:dialog.dismiss())
+    person.locator('[data-member-action=switch_tier]').click()
+    assert ok('outsider','POST','/rest/v1/rpc/is_conference_admin',{}) is True
+    for tier, is_admin in [(2,False),(1,True)]:
+        chief.once('dialog', lambda dialog:dialog.accept())
+        person.locator('[data-member-action=switch_tier]').click()
+        expect(chief.locator('#permission-name')).to_have_text(f'사무국 {tier}티어')
+        assert ok('outsider','POST','/rest/v1/rpc/is_conference_admin',{}) is is_admin
+    chief.locator('[data-permission-group=organizing_member]').click()
+    chief.locator('#permission-appoint input').fill('author@example.test')
+    chief.once('dialog', lambda dialog:dialog.accept())
+    chief.locator('#permission-appoint button').click()
+    member = chief.locator('#permission-people li').filter(has_text='author@example.test')
+    expect(member).to_have_count(1)
+    chief.once('dialog', lambda dialog:dialog.accept())
+    member.locator('[data-member-action=remove]').click()
+    expect(member).to_have_count(0)
+    record('super-only-nine-groups-cancel-promote-demote-appoint-revoke-desktop-and-mobile')
+
+
 def verify_admin_roster(pid):
     # The disposable editor flow has already checked ordinary staff and chair access.
     chief, manager = PAGES['chief'], PAGES['outsider']
@@ -238,6 +286,8 @@ def verify_admin_roster(pid):
     record('delegated-admin-read-only-four-tabs-desktop-mobile-and-navigation')
 
     reviews = {r['id'] for r in paper(pid)['reviews']}
+    # Hash-only navigation reuses the chair session loaded before the fixture's role change.
+    chief.reload(wait_until='networkidle')
     fresh(chief, '/chair.html#reviewers')
     target = chief.locator('#committee-list tr').filter(has_text=email)
     expect(target.get_by_role('button')).to_have_text('관리')
@@ -274,7 +324,14 @@ def verify_admin_roster(pid):
     chief.locator('#removal-confirm').click()
     expect(single).to_have_count(0)
     assert ok('outsider','POST','/rest/v1/rpc/is_conference_admin',{}) is True
+    # Re-enrol the synthetic reviewer before the subsequent mail assignment fixtures.
+    for entry in entries:
+        if entry['committee_role'] == 'reviewer':
+            ok('chief', 'POST', '/rest/v1/review_committee',
+               {key:entry[key] for key in ['edition_year','track','committee_role','display_name','email','active']})
+    assert len(ok('chief','GET',path)) == len(entries)
     record('super-manage-cancel-remove-field-and-account-memberships-preserve-editor-user-and-reviews')
+    verify_group_permissions(chief, manager)
 
 
 def flow(browser):
