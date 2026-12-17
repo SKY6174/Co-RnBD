@@ -31,10 +31,12 @@ begin
     (suppressed, 'an-suppressed@example.test', 'authenticated', 'authenticated', now(), '{}'),
     (member, 'an-member@example.test', 'authenticated', 'authenticated', now(), '{}');
   update public.profiles set full_name = '합성 회원', affiliation = '로컬 검증 기관' where user_id in (chair, confirmed, applied, author, drafter, reviewer, unverified, suppressed, member);
-  insert into public.staff_roles (user_id, role) values (chair, 'chair');
+  -- The sender should not be enrolled automatically as a recipient.
+  insert into public.staff_roles (user_id, role, is_super_admin) values (chair, 'chair', true);
   update app_private.review_email_config set enabled = false;
   -- Registrations: bypass the public-window guard by inserting directly as the table owner.
   alter table public.attendee_registrations disable trigger user;
+  alter table public.attendee_registrations enable trigger assign_registration_serial;
   insert into public.attendee_registrations (user_id, category, attendance_days, status, edition_year) values
     (confirmed, 'faculty', array['2026-12-17'::date], 'confirmed', y),
     (applied, 'student', array['2026-12-17'::date], 'applied', y),

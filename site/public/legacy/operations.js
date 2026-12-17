@@ -1,4 +1,4 @@
-import { conferenceClient, currentEdition, editionDateRange, escapeHtml, kstTime, requireData } from './conference-client.js';
+import { operationsRole, operationsContacts, conferenceClient, currentEdition, editionDateRange, escapeHtml, kstTime, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 // Narrow screens show the program panel's lists and forms as separate views (components/page-views.tsx).
@@ -12,6 +12,7 @@ let links = [];
 let sessionChairs = [];
 let sessionPresentations = [];
 let edition;
+let delegated = false;
 
 const kstInputPartsFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -144,15 +145,14 @@ async function loadSessionChairs() {
     client.from('session_presentations')
       .select('id,session_id,paper_id,paper_title,presenter_name,attendance,award_recommended,chair_note')
       .in('session_id', ids).order('created_at'),
-    client.from('papers')
-      .select('id,title,final_presentation').eq('edition_year', edition.year).eq('status', 'accepted').order('title'),
+    (delegated ? client.rpc('admin_paper_overview') : client.from('papers').select('id,title,final_presentation'))
+      .eq('edition_year', edition.year).eq('status', 'accepted').order('title'),
   ]);
   sessionChairs = requireData(chairsResult);
   sessionPresentations = requireData(presentationsResult);
   const accepted = requireData(acceptedResult);
   const userIds = [...new Set(sessionChairs.map((row) => row.user_id))];
-  const profiles = userIds.length ? requireData(await client.from('profiles')
-    .select('user_id,full_name,email').in('user_id', userIds)) : [];
+  const profiles = userIds.length ? requireData(await operationsContacts(client, delegated, userIds)) : [];
   const people = new Map(profiles.map((row) => [row.user_id, row]));
   const scheduled = new Set(sessionPresentations.map((row) => row.paper_id));
   $('#session-chair-list').innerHTML = eligible.map((session) => {
@@ -427,7 +427,9 @@ $('#session-chair-list').addEventListener('submit', async (event) => {
   try {
     if (assign) {
       const email = assign.elements.email.value.trim().toLowerCase();
-      const profile = requireData(await client.from('profiles').select('user_id').ilike('email', email).maybeSingle());
+      const lookup = delegated ? client.rpc('admin_contacts', { p_email: email })
+        : client.from('profiles').select('user_id').ilike('email', email);
+      const profile = requireData(await lookup.maybeSingle());
       if (!profile) throw new Error('가입된 계정을 찾을 수 없습니다. 좌장이 먼저 로그인했는지 확인해 주세요.');
       const existing = sessionChairs.find((row) => row.session_id === assign.dataset.session);
       if (existing) requireData(await client.from('session_chairs').update({ user_id: profile.user_id })
@@ -689,6 +691,7 @@ function opsTabFor(hash) {
   return target?.closest('[data-ops-panel]')?.dataset.opsPanel || OPS_DEFAULT_TAB;
 }
 function showOpsTab(tab) {
+  if (delegated && ['committee', 'editions'].includes(tab)) tab = OPS_DEFAULT_TAB;
   document.querySelectorAll('[data-ops-panel]').forEach((panel) => { panel.hidden = panel.dataset.opsPanel !== tab; });
   document.querySelectorAll('[data-ops-tab]').forEach((link) => {
     if (link.dataset.opsTab === tab) link.setAttribute('aria-current', 'page');
@@ -731,17 +734,24 @@ async function start() {
     const auth = await client.auth.getUser();
     if (auth.error && !/Auth session missing/i.test(auth.error.message)) throw auth.error;
     const user = auth.data?.user;
-    if (!user) throw new Error('위원장 계정으로 로그인해 주세요. 상단의 투고·심사 관리에서 로그인할 수 있습니다.');
-    // 권한 확인과 현재 학회 회차 조회를 병렬(Promise.all)로 동시에 수행
-    const [roleResult, currentEditionData] = await Promise.all([
-      client.from('staff_roles').select('role').eq('user_id', user.id).maybeSingle(),
-      currentEdition(client),
-    ]);
-    const role = requireData(roleResult);
-    if (role?.role !== 'chair') throw new Error('위원장 계정만 이 화면을 이용할 수 있습니다.');
-    edition = currentEditionData;
-    $('#operations-edition-label').textContent = `TVET CO-R&BD ${edition.year} / CHAIR DESK`;
-    $('#operations-intro').textContent = `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
+    if (!user) throw new Error('관리자 또는 위원장 계정으로 로그인해 주세요.');
+    const [role, current] = await Promise.all([operationsRole(client, user.id), currentEdition(client)]);
+    if (!role) throw new Error('관리자 또는 위원장 권한이 필요합니다.');
+    edition = current;
+    delegated = role === 'admin';
+    const label = { admin: '관리자', super_admin: '슈퍼 관리자', chair: '위원장' }[role];
+    $('#operations-edition-label').textContent = `TVET CO-R&BD ${edition.year} / ${label}`;
+    $('#operations-intro').textContent = delegated
+      ? `${edition.title}의 접수 일정, 참가 신청, 프로그램과 공지 메일을 관리합니다.`
+      : `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
+    if (delegated) {
+      document.querySelectorAll('[data-ops-tab="committee"], [data-ops-tab="editions"], #operations-workspace a[href="./chair.html"]')
+        .forEach((node) => node.remove());
+      showOpsTab(opsTabFor(location.hash));
+    } else {
+      $('#operations-review-link').hidden = false;
+      $('#operations-monitor-link').hidden = true;
+    }
     document.title = `학회 운영 관리 | ${edition.title}`;
     if (edition.start_date && edition.end_date) {
       $('#session-start').min = `${edition.start_date}T00:00`;
@@ -749,7 +759,8 @@ async function start() {
       $('#session-end').min = `${edition.start_date}T00:00`;
       $('#session-end').max = `${edition.end_date}T23:59`;
     }
-    await Promise.all([loadPaperSettings(), loadRegistrations(), loadProgram(), loadEditions(), loadStaff(), loadAnnouncements(), previewAnnouncement()]);
+    await Promise.all([loadPaperSettings(), loadRegistrations(), loadProgram(), loadAnnouncements(), previewAnnouncement(),
+      ...(delegated ? [] : [loadEditions(), loadStaff()])]);
     await refreshSessionChairs();
     $('#operations-workspace').hidden = false;
     centerOpsTab();

@@ -1,4 +1,4 @@
-import { conferenceClient, escapeHtml as esc, requireData } from './conference-client.js';
+import { operationsRole, conferenceClient, escapeHtml as esc, requireData } from './conference-client.js';
 import { loadCommittee, hideCommittee } from './committee.js';
 import { REGISTRATION_COLUMNS, BILLING, STATES, cards, one, money, date, issue, friendly, registrationNo, depositorName } from './member-documents.js';
 const $=s=>document.querySelector(s);
@@ -64,21 +64,21 @@ async function load(){
   client.from('profiles').select('full_name,affiliation,email').eq('user_id',user.id).single(),
   client.from('attendee_registrations').select(REGISTRATION_COLUMNS).eq('user_id',user.id).order('edition_year',{ascending:false}),
   client.from('document_issuers').select('edition_year,enabled,attendance_available_at'),
-  client.from('staff_roles').select('role').eq('user_id',user.id).maybeSingle(),
+  operationsRole(client,user.id),
   client.from('marketing_consents').select('consented,consented_at,withdrawn_at').eq('user_id',user.id).maybeSingle()
  ]);
  if(ticket!==generation)return;
- const profile=requireData(profileResult),rows=requireData(rowsResult),issuers=requireData(issuersResult),role=requireData(roleResult);
+ const profile=requireData(profileResult),rows=requireData(rowsResult),issuers=requireData(issuersResult),role=roleResult;
  renderConsent(requireData(consentResult));
  $('#member-account').textContent=`${profile.full_name||'회원'} · ${profile.affiliation||'소속 미입력'} · ${profile.email||user.email}`;
- $('#member-login').hidden=true;$('#member-workspace').hidden=false;$('#member-admin').hidden=role?.role!=='chair';
+ $('#member-login').hidden=true;$('#member-workspace').hidden=false;$('#member-admin').hidden=!role;
  $('#member-history').innerHTML=rows.length?rows.map(row=>{
   const edition=one(row.conference_editions),bill=one(row.registration_billing);
   return `<section class="operations-card" data-registration-id="${row.id}"><div class="document-section-head"><div><span class="operations-kicker">${row.edition_year} EDITION</span><h2>${esc(edition?.title||`TVET Co-R&BD ${row.edition_year}`)}</h2></div><span class="document-status">${STATES[row.status]}</span></div><p class="document-summary">${esc(row.attendance_days.map(date).join(' · '))} · ${row.checked_in_at?'체크인 완료':'체크인 전'}</p><p class="document-summary">등록비 ${bill?money(bill.amount):'미설정'} · ${bill?BILLING[bill.status]:'납부 안내 준비 중'}</p><p class="document-summary">등록연번 ${registrationNo(row)}${row.status!=='cancelled'&&(!bill||bill.status==='unpaid')?` · 개인 계좌이체 입금자명 ${esc(depositorName(profile?.full_name,row))}`:''}</p>${cards(row,issuers.find(i=>i.edition_year===row.edition_year))}</section>`;
  }).join(''):'<div class="operations-empty"><h2>참가 신청 내역이 없습니다.</h2><p>일반 참가 신청을 완료하면 이곳에서 내역과 증빙을 관리할 수 있습니다.</p><a class="operations-button" href="./registration.html">참가 신청하기</a></div>';
  notice('참가확인증은 현장 체크인 후 행사 종료 시점부터, 영수증은 실제 납부 확인 후 발급됩니다.');
  loadPass(ticket,profile).catch(error=>{if(ticket===generation){hidePass();console.warn('checkin pass',error);}});
- loadCommittee(client).catch(error=>{if(ticket===generation){hideCommittee();console.warn('committee access',error);}});
+ loadCommittee(client,role).catch(error=>{if(ticket===generation){hideCommittee();console.warn('committee access',error);}});
 }
 $('#member-history').addEventListener('click',async event=>{
  const button=event.target.closest('[data-issue]');if(!button)return;

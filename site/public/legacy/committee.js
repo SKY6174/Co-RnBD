@@ -71,7 +71,7 @@ async function refresh() {
 
 export function hideCommittee() { ticket++; data = null; $('#committee-workspace').hidden = true; }
 
-export async function loadCommittee(supabase) {
+export async function loadCommittee(supabase, role) {
   client = supabase;
   const mine = ++ticket;
   const edition = await currentEdition(client);
@@ -79,7 +79,8 @@ export async function loadCommittee(supabase) {
   if (mine !== ticket) return;
   if (!access) { hideCommittee(); return; }
   year = edition.year;
-  $('#committee-role').textContent = `${edition.year} ${ROLES[access.staff_role] || access.staff_role}`
+  const designation = { super_admin: '슈퍼 관리자', admin: '관리자' }[role];
+  $('#committee-role').textContent = `${edition.year} ${designation || ROLES[access.staff_role] || access.staff_role}`
     + (access.expires_at ? ` · ${DATE_TIME.format(new Date(access.expires_at))}까지` : '');
   $('#committee-lists').hidden = !access.can_view_lists;
   $('#committee-workspace').hidden = false;
