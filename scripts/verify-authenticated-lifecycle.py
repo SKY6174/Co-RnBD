@@ -414,6 +414,11 @@ def business_flow(browser):
     for field, value in {'organization': 'LOCAL TEST 학회', 'representative': '합성 대표',
         'address': '테스트 환경', 'contact_email': 'issuer@example.test'}.items():
         chair.locator('#issuer-' + field).fill(value)
+    chair.locator('#signatory-1-organization').fill('로컬 검증 학회')
+    chair.locator('#signatory-1-title').fill('검증 대표')
+    chair.locator('#signatory-1-name').fill('합성 발급자')
+    # Allow the isolated attendee to retrieve the certificate before the real event.
+    chair.locator('#issuer-attendance_available_at').fill('2026-01-01T12:00')
     chair.locator('#issuer-enabled').check()
     chair.locator('#issuer-verified').check()
     chair.locator('#issuer-form button').click()
