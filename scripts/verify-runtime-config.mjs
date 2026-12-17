@@ -41,3 +41,56 @@ await assert.rejects(load(), /사이트 데이터 연결/);
 fail = false;
 assert.equal((await load()).publishableKey, config.publishableKey, 'A failed request can be retried');
 console.log('PASS: concurrent requests, cache hit, expiry, malformed/invalid/future cache, blocked storage, retry');
+
+let identity = 'first', verified = 0, reads = 0, change, resolveAccess;
+const client = {
+  auth: {
+    getSession: async () => ({ data: { session: identity ? { user: { id: identity } } : null } }),
+    getUser: async () => { verified++; return { data: { user: { id: identity } } }; },
+    onAuthStateChange: (callback) => { change = callback; },
+  },
+  rpc: (name) => {
+    assert.equal(name, 'portal_access');
+    reads++;
+    return new Promise(resolve => { resolveAccess = resolve; });
+  },
+};
+context.createClient = () => client;
+context.config = config;
+context.client = await vm.runInContext('conferenceClient(config)', context);
+const session = () => vm.runInContext('portalSession(client)', context);
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const response = (id) => ({ data: { user_id: id, edition: { year: 2026 } } });
+const both = Promise.all([session(), session()]);
+await tick();
+assert.deepEqual([verified, reads], [1, 1]);
+change('SIGNED_IN', { user: { id: identity } });
+resolveAccess(response(identity));
+assert.equal((await both)[0].user.id, identity);
+
+const old = session();
+await tick();
+const finishOld = resolveAccess;
+identity = 'second';
+change('SIGNED_IN', { user: { id: identity } });
+const next = session();
+await tick();
+finishOld(response('first'));
+await assert.rejects(old, /계정/);
+resolveAccess(response(identity));
+assert.equal((await next).user.id, identity);
+const mismatch = session();
+await tick();
+resolveAccess(response('first'));
+await assert.rejects(mismatch, /계정/);
+
+const retry = session();
+await tick();
+assert.equal(reads, 5);
+change('SIGNED_OUT', null);
+resolveAccess(response(identity));
+await assert.rejects(retry, /계정/);
+identity = null;
+assert.equal((await session()).access, null);
+assert.equal(reads, 5);
+console.log('PASS: single in-flight lookup, refresh, user mismatch, retry, sign-out and guest');

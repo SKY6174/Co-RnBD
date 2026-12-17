@@ -18,6 +18,13 @@ export function LegacyPage({ pageId }: LegacyPageProps) {
 
   return (
     <>
+      {script && (
+        <>
+          <link rel="modulepreload" href="/vendor/supabase-2.57.0.js" />
+          <link rel="modulepreload" href="/legacy/conference-client.js" />
+          <link rel="modulepreload" href={`/legacy/${script}`} />
+        </>
+      )}
       <div dangerouslySetInnerHTML={{ __html: pageBody(pageId) }} />
       {pageId === "index" ? <HomeViews /> : null}
       {pageId === "checkin-scan" ? <CheckinCamera /> : null}

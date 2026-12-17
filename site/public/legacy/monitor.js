@@ -1,4 +1,4 @@
-import { operationsRole, operationsContacts, conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
+import { portalSession, operationsContacts, conferenceClient, escapeHtml, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const REGISTRATION_STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -274,10 +274,9 @@ $('#monitor-paper-reset').addEventListener('click', () => {
 async function start() {
   try {
     client = await conferenceClient();
-    const auth = await client.auth.getUser();
-    if (auth.error && !/Auth session missing/i.test(auth.error.message)) throw auth.error;
-    if (!auth.data?.user) throw new Error('관리자 계정으로 로그인해 주세요. 투고·심사 화면에서 로그인할 수 있습니다.');
-    const role = await operationsRole(client, auth.data.user.id);
+    const { user, access } = await portalSession(client);
+    if (!user) throw new Error('관리자 계정으로 로그인해 주세요. 투고·심사 화면에서 로그인할 수 있습니다.');
+    const { role } = access;
     delegated = role === 'admin';
     if (!delegated && role !== 'super_admin') throw new Error('관리자 권한이 필요합니다.');
     if (delegated) {
@@ -286,7 +285,7 @@ async function start() {
       $('#monitor-papers a[href="./chair.html"]').remove();
       $('#monitor-papers .monitor-rule p').textContent = '현재 회차에 제출된 원고만 집계합니다.';
     }
-    edition = await currentEdition(client);
+    edition = access.edition;
     $('#monitor-edition-label').textContent = `TVET CO-R&BD ${edition.year} / ${delegated ? '관리자' : '슈퍼 관리자'}`;
     $('#monitor-intro').textContent = `${edition.title}의 참가신청과 논문투고를 모니터링합니다.`;
     document.title = `참가·투고 현황 | ${edition.title}`;

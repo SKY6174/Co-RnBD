@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/+esm';
+import { createClient } from '/vendor/supabase-2.57.0.js';
 
 const CONFIG_CACHE_KEY = 'co_rnbd_runtime_config_v1';
 const CONFIG_TTL_MS = 5 * 60 * 1000;
@@ -44,15 +44,32 @@ export function requireData(result) {
   return result.data;
 }
 
-// Operational delegation never makes a member a conference or review chair.
-export async function operationsRole(client, userId) {
-  const [role, admin] = await Promise.all([
-    client.from('staff_roles').select('role,is_super_admin').eq('user_id', userId).maybeSingle(),
-    client.rpc('is_conference_admin'),
-  ]);
-  const own = requireData(role);
-  if (own?.role === 'chair') return own.is_super_admin ? 'super_admin' : 'chair';
-  return requireData(admin) === true ? 'admin' : null;
+// Only concurrent reads share a result. A stored session is a hint for
+// scheduling, never a source of authority: verify both responses server-side.
+const pendingAccess = new WeakMap();
+
+export async function portalSession(client) {
+  const { session } = requireData(await client.auth.getSession());
+  const id = session?.user?.id;
+  if (!id) return { user: null, access: null };
+  const pending = pendingAccess.get(client);
+  if (pending?.id === id) return pending.promise;
+
+  const entry = { id };
+  entry.promise = Promise.all([client.auth.getUser(), client.rpc('portal_access')])
+    .then(([auth, result]) => {
+      const { user } = requireData(auth);
+      const access = requireData(result);
+      if (pendingAccess.get(client) !== entry || user?.id !== id ||
+          access?.user_id !== id || !access.edition?.year) {
+        throw new Error('현재 계정과 학회 정보를 다시 확인해 주세요.');
+      }
+      return { user, access };
+    }).finally(() => {
+      if (pendingAccess.get(client) === entry) pendingAccess.delete(client);
+    });
+  pendingAccess.set(client, entry);
+  return entry.promise;
 }
 
 export function operationsContacts(client, delegated, ids) {
@@ -112,7 +129,14 @@ export async function conferenceClient(config) {
   if (!url || !publishableKey) throw new Error('사이트 데이터 설정이 완료되지 않았습니다.');
   const key = `${url}::${publishableKey}`;
   if (!cachedClient || cachedClientKey !== key) {
-    cachedClient = createClient(url, publishableKey);
+    const client = createClient(url, publishableKey);
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || event === 'USER_UPDATED' ||
+          (event === 'SIGNED_IN' && pendingAccess.get(client)?.id !== session?.user?.id)) {
+        pendingAccess.delete(client);
+      }
+    });
+    cachedClient = client;
     cachedClientKey = key;
   }
   return cachedClient;

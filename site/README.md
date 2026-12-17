@@ -116,6 +116,14 @@ on conflict (user_id) do update set role = excluded.role;
 
 관련 설계: [`docs/02-design/features/paper-submission-system.design.md`](../docs/02-design/features/paper-submission-system.design.md). [Google OAuth](https://supabase.com/docs/guides/auth/social-login/auth-google), [사용자 지정 OAuth](https://supabase.com/docs/guides/auth/custom-oauth-providers), [Naver API](https://developers.naver.com/docs/login/api/api.md).
 
+## DB 연결과 화면 응답
+
+웹 배포 전에 `20261217220000_portal_access.sql`을 적용합니다. `portal_access()`는 로그인 본인의 회차·역할만 조회하고 기존 RLS와 역할 함수를 따릅니다. 공통 메뉴와 본문은 진행 중인 계정 확인을 공유합니다. 완료된 권한을 캐시하지 않으며 학회 운영의 각 탭은 선택 시 로드합니다.
+
+브라우저용 Supabase JS는 잠금 파일에 고정한 공식 UMD 번들을 빌드에서 정적 모듈로 제공합니다. 버전을 올릴 때 `app/vendor/` 경로 및 버전 검사, `components/legacy-page.tsx` 사전 로드와 `public/legacy/conference-client.js`의 import 주소를 함께 갱신합니다. 정적 모듈에 프로젝트 키나 세션을 넣지 않습니다.
+
+[측정 조건과 검증 결과](../docs/03-analysis/db-integration-performance.analysis.md)를 참고하세요. 이전 버전으로 복구할 경우 웹을 먼저 되돌린 뒤 추가한 함수의 실행 권한을 회수합니다.
+
 ## 업무 메뉴와 사이트맵
 
 업무 메뉴 마지막의 `사이트맵`은 학회 안내·참여 페이지와 로그인한 운영진에게 허용된 업무 및 하위 메뉴를 보여 줍니다. 운영 현황은 위원장·위원·사무국에 등록 현황(등록 확인), 회원가입 현황, 위원회 현황, 좌장 현황, 세션 참석 현황을 제공합니다. 좌장 단독 계정은 담당 세션의 좌장 현황과 세션 참석 현황만 조회합니다. 등록 확인은 운영 현황의 등록 현황에서, 증빙 발급은 학회 운영 관리의 참가 신청 설정에서 엽니다.

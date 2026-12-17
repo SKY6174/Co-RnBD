@@ -1,4 +1,4 @@
-import { conferenceClient, conferenceConfig, renderConferenceContext } from './conference-client.js';
+import { portalSession, conferenceClient, conferenceConfig, renderConferenceContext } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -323,25 +323,17 @@ function loadWorkspace() {
 }
 
 async function refreshWorkspace(generation) {
-  const sessionResult = await client.auth.getSession();
-  if (generation !== workspaceGeneration) return;
-  let session = sessionResult.data?.session;
-  if (sessionResult.error) {
-    if (!/Auth session missing/i.test(sessionResult.error.message)) throw sessionResult.error;
+  let current = null;
+  let access;
+  try {
+    ({ user: current, access } = await portalSession(client));
+  } catch (error) {
+    if (generation !== workspaceGeneration) return;
+    if (!/Auth session missing/i.test(error.message)) throw error;
     await client.auth.signOut({ scope: 'local' });
     message('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
-    session = null;
   }
-  let current = null;
-  if (session) {
-    const result = await client.auth.getUser();
-    if (generation !== workspaceGeneration) return;
-    if (result.error) {
-      if (!/Auth session missing/i.test(result.error.message)) throw result.error;
-      await client.auth.signOut({ scope: 'local' });
-      message('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
-    } else current = result.data.user;
-  }
+  if (generation !== workspaceGeneration) return;
   if (!current || current.id !== user?.id) {
     $('#review-form').hidden = true;
     $('#review-form').reset();
@@ -361,17 +353,13 @@ async function refreshWorkspace(generation) {
     if (reviewerEntry && !isRecovery) requestAnimationFrame(() => $('#auth-panel').scrollIntoView({ block: 'start' }));
     return;
   }
-  const [profileResult, roleResult, committeeResult, deskResult, adminResult] = await Promise.all([
+  const [profileResult, committeeResult] = await Promise.all([
     client.from('profiles').select('*').eq('user_id', user.id).single(),
-    client.from('staff_roles').select('role,is_super_admin').eq('user_id', user.id).maybeSingle(),
     client.from('review_committee').select('committee_role,active,edition_year').eq('user_id', user.id),
-    client.rpc('review_desk_role'),
-    client.rpc('is_conference_admin'),
   ]);
   if (generation !== workspaceGeneration) return;
   profile = check(profileResult);
-  const role = check(roleResult);
-  isChair = role?.role === 'chair';
+  isChair = ['super_admin', 'chair'].includes(access.role);
   $('#welcome').textContent = `${profile.full_name || '회원'}님의 작업 공간`;
   $('#account-email').textContent = profile.email || user.email || '이메일 정보 없음';
   $('#profile-name').value = profile.full_name || '';
@@ -388,8 +376,8 @@ async function refreshWorkspace(generation) {
   const committeeRows = check(committeeResult);
   // Reviewers on this year's active roster need no separate expertise selection (same rule as the DB).
   onReviewRoster = committeeRows.some((c) => c.active && c.edition_year === edition.year);
-  const adminView = adminResult.data === true && !isChair && !deskResult.data;
-  $('#submission-chair-links').hidden = !isChair && !deskResult.data && !adminView;
+  const adminView = access.role === 'admin' && !access.desk_role;
+  $('#submission-chair-links').hidden = !isChair && !access.desk_role && !adminView;
   $('#submission-chair-links strong').textContent = adminView ? '원고 심사 현황 →' : '원고 배정·심사 관리 →';
   const missingName = !profile.full_name?.trim();
   const promptProfile = missingName || ((reviewerEntry || location.hash === '#profile') && !hasCompleteProfile());

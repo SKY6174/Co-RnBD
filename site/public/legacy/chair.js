@@ -1,4 +1,4 @@
-import { conferenceClient, currentEdition, operationsRole, escapeHtml as esc, requireData as data } from './conference-client.js';
+import { conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
@@ -657,18 +657,19 @@ $('#committee-list').addEventListener('click',toggleMembership);
 $('#committee-fields-list').addEventListener('click',toggleMembership);
 async function start() {
   try {
-    client=await conferenceClient();const auth=await client.auth.getUser();
-    if(auth.error&&!/Auth session missing/i.test(auth.error.message))throw auth.error;
-    user=auth.data?.user;
+    client=await conferenceClient();
+    const session=await portalSession(client);
+    user=session.user;
     if(!user){$('#chair-access').hidden=false;notice('위원장 계정으로 로그인해 주세요.');return;}
-    const [desk,role]=await Promise.all([client.rpc('review_desk_role'),operationsRole(client,user.id)]);
-    deskRole=data(desk);
+    const {access}=session;
+    const {role}=access;
+    deskRole=access.desk_role;
     adminView=role==='admin'&&!deskRole;
     canRemove=role==='super_admin'&&deskRole==='chair';
     isChief=deskRole==='chair';
     canAssign=isChief||deskRole==='co_chair'||deskRole==='program_chair';
     if(!deskRole&&!adminView){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정의 심사 관리 권한을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('운영 관리자와 심사 담당자가 이용할 수 있습니다.',true);return;}
-    edition=await currentEdition(client);
+    edition=access.edition;
     client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){papers=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
     document.title=`원고 심사 관리 | ${edition.title}`;$('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     document.querySelectorAll('[data-chief-only]').forEach(el=>el.hidden=!isChief);
@@ -681,11 +682,8 @@ async function start() {
     $('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / ${adminView?'관리자 · 조회':canRemove?'슈퍼 관리자':DESK_ROLES[deskRole]}`;
     $('#committee-track').innerHTML='<option value="">분야를 선택하세요</option>'+ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
     $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
-    const [, staffAccess] = await Promise.all([
-      load(),
-      canAssign||adminView ? client.rpc('staff_my_access', { p_year: edition.year }) : null,
-    ]);
-    if (staffAccess?.data?.length) {
+    await load();
+    if ((canAssign || adminView) && access.staff_role) {
       document.querySelectorAll('[data-chair-staff-list]').forEach(link => { link.hidden = false; });
     }
     openOverviewFromHash();

@@ -169,6 +169,43 @@ def submit(track='master_eng'):
     return pid
 
 
+def verify_portal_loading(chief):
+    requests = []
+    def capture(r):
+        if r.url.startswith(API + '/') and r.method != 'OPTIONS':
+            requests.append(urlparse(r.url).path)
+    chief.on('request', capture)
+    try:
+        fresh(chief, '/operations.html')
+        expect(chief.locator('#paper-management')).to_be_visible()
+        assert sorted(requests) == sorted(['/auth/v1/user', '/rest/v1/rpc/portal_access',
+                                           '/rest/v1/conference_settings']), requests
+        assert not chief.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('cdn.jsdelivr.net'))")
+        chief.locator('#paper-notice').fill('보존할 편집 내용')
+        for tab in ['registration', 'program', 'committee', 'editions']:
+            chief.locator(f'[data-ops-tab={tab}]').click()
+            expect(chief.locator(f'[data-ops-panel={tab}]')).to_be_visible()
+        assert '/rest/v1/rpc/chair_announcements' not in requests
+        assert '/rest/v1/rpc/permission_group_members' not in requests
+        chief.route('**/rpc/chair_announcements', lambda route: route.fulfill(
+            status=503, json={'message': 'local test'}, headers={'access-control-allow-origin': BASE}), times=1)
+        chief.locator('[data-ops-tab=announcements]').click()
+        expect(chief.locator('#announcement-management')).to_be_hidden()
+        chief.locator('#operations-message button').click()
+        expect(chief.locator('#announcement-management')).to_be_visible()
+        chief.locator('[data-ops-tab=permissions]').click()
+        expect(chief.locator('#permission-detail')).to_be_visible()
+        chief.go_back()
+        expect(chief.locator('#announcement-management')).to_be_visible()
+        chief.locator('[data-ops-tab=papers]').click()
+        expect(chief.locator('#paper-notice')).to_have_value('보존할 편집 내용')
+        assert requests.count('/rest/v1/rpc/portal_access') == 1
+        assert requests.count('/rest/v1/rpc/chair_announcements') == 2
+        record('self-only-access-shared-once-and-lazy-operations-tabs-retry-history-and-unsaved-edits')
+    finally:
+        chief.remove_listener('request', capture)
+
+
 def verify_group_permissions(chief, manager):
     endpoint = '/rest/v1/rpc/permission_group_members'
     update = '/rest/v1/rpc/manage_permission_member'
@@ -332,6 +369,7 @@ def verify_admin_roster(pid):
     assert len(ok('chief','GET',path)) == len(entries)
     record('super-manage-cancel-remove-field-and-account-memberships-preserve-editor-user-and-reviews')
     verify_group_permissions(chief, manager)
+    verify_portal_loading(chief)
 
 
 def flow(browser):
