@@ -338,6 +338,39 @@ def flow(browser):
         ok('programchair', 'PATCH', '/rest/v1/review_committee?id=eq.' + row['id'], {'active': True})
     assign(pid, 'cochair')
     current = paper(pid)
+    rid = next(row['id'] for row in current['reviews'] if row['reviewer_id'] == ACTORS['reviewer1']['id'])
+    link = '/submission.html#review=' + rid
+    fresh(PAGES['outsider'], link)
+    expect(PAGES['outsider'].locator('#message')).to_contain_text('이 심사 배정을 열 수 없습니다')
+    expect(PAGES['outsider'].locator('#review-form')).to_be_hidden()
+    guest = browser.new_context(viewport={'width': 1360, 'height': 1000}, service_workers='block')
+    guest.route('**/*', local_only)
+    entry = guest.new_page()
+    fresh(entry, link)
+    expect(entry.locator('#reviewer-guide ol')).to_be_visible()
+    expect(entry.locator('#review-form')).to_be_hidden()
+    entry.locator('#auth-panel').screenshot(path=str(OUT / 'reviewer-login.png'))
+    entry.locator('#email-auth-form [data-auth-mode=signup]').click()
+    expect(entry.locator('#signup-password-help')).to_contain_text('10자 이상')
+    entry.locator('#auth-panel').screenshot(path=str(OUT / 'reviewer-signup.png'))
+    entry.fill('#signup-password', PASSWORD[:9])
+    assert entry.locator('#signup-password').evaluate('el => el.validity.tooShort')
+    entry.fill('#signup-password', PASSWORD[:10])
+    assert entry.locator('#signup-password').evaluate('el => el.validity.valid')
+    entry.locator('#signup-form [data-auth-mode=login]').first.click()
+    entry.fill('#auth-email', ACTORS['reviewer1']['email'])
+    entry.fill('#auth-password', PASSWORD)
+    entry.click('#email-auth-form button[type=submit]')
+    expect(entry.locator('#review-id')).to_have_value(rid)
+    expect(entry.locator('#review-due')).to_contain_text('1차 심사 마감')
+    expect(entry.locator('#review-file-links')).to_be_visible()
+    for width in [1360, 390]:
+        entry.set_viewport_size({'width': width, 'height': 1400})
+        entry.locator('#review-form').evaluate("el => el.scrollIntoView({behavior:'instant', block:'center'})")
+        assert entry.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        entry.locator('#review-form').screenshot(path=str(OUT / f'reviewer-input-{width}.png'))
+    guest.close()
+    record('reviewer-signup-guide-deep-link-after-login-and-wrong-account-denial')
     denied('programchair', 'POST', '/rest/v1/rpc/chair_assign_reviewer', {
         **params, 'p_reviewer_id': ACTORS['outsider']['id'],
         'p_replace_review_id': current['reviews'][0]['id'], 'p_reason': '교체 후보는 다른 분야만 등록했습니다.'})
@@ -424,6 +457,34 @@ def flow(browser):
     assert ok('reviewer1', 'GET', revised_path) == (OUT / 'revision.pdf').read_bytes()
     assert ok('author', 'GET', original_path) == original_bytes
     assert ok('author', 'POST', '/rest/v1/rpc/author_review_feedback', {'p_id': pid}) == []
+    # Accelerate the deadline only in a rolled-back local transaction. Previous
+    # submitted versions must never receive a reminder, nor may CCs be copied.
+    sql = """
+      begin;
+      select pg_advisory_xact_lock(6182741301);
+      update public.conference_settings set review_deadline=now()-interval '1 day',
+        re_review_deadline=now()+interval '24 hours' where edition_year=2026;
+      select app_private.enqueue_review_reminders();
+      do $check$ begin
+        assert (select count(*)=2 and bool_and(payload->>'reReview'='true'
+            and payload->>'reminderDays'='1' and not (payload ? 'cc'))
+          from app_private.review_email_outbox where kind='review_reminder');
+        update public.conference_settings set re_review_deadline=null where edition_year=2026;
+        assert not exists(select 1 from app_private.due_review_reminders);
+      end $check$;
+      rollback;
+    """
+    subprocess.run(['docker', 'exec', '-i', 'supabase_db_' + META['project'], 'psql', '-U', 'postgres',
+                    '-v', 'ON_ERROR_STOP=1', '-q'], input=sql, text=True, check=True)
+    fresh(PAGES['reviewer1'], link)
+    expect(PAGES['reviewer1'].locator('#review-form')).to_be_hidden()
+    latest = next(r['id'] for r in current if r['reviewer_id'] == ACTORS['reviewer1']['id'])
+    fresh(PAGES['reviewer1'], '/submission.html#review=' + latest)
+    expect(PAGES['reviewer1'].locator('#review-id')).to_have_value(latest)
+    expect(PAGES['reviewer1'].locator('#review-due')).to_contain_text('수정본 재심 마감')
+    PAGES['reviewer1'].set_viewport_size({'width': 1440, 'height': 1400})
+    PAGES['reviewer1'].locator('#review-form').evaluate("el => el.scrollIntoView({behavior:'instant', block:'center'})")
+    PAGES['reviewer1'].locator('#review-form').screenshot(path=str(OUT / 'reviewer-revised.png'))
     record('revision-notification-anonymous-feedback-resubmit-and-automatic-review-assignment')
     review('reviewer1', pid, 'accept', revised=True)
     review('reviewer2', pid, 'accept', revised=True)

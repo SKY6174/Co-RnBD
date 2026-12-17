@@ -151,6 +151,22 @@ try:
     for invalid_cc in ['chair@example.test', ['CHIEF@example.test'], ['a@example.test', 'A@example.test'], ['a@example.test\r\nBcc:b@example.test']]:
         assert hook({**v9, 'cc': invalid_cc})[0] == 400
     assert hook({**v8, 'cc': ['cochair@example.test']})[0] == 400
+    reminder = {**v9, 'kind': 'review_reminder', 'version': 10, 'reviewId': str(uuid.uuid4()),
+                'recipient': 'reviewer1@example.test', 'recipientName': '테스트 심사위원', 'paperTitle': '심사 절차 확인용 합성 원고',
+                'reviewDeadline': '2027-01-04T03:00:00+00:00', 'reReview': False, 'reminderDays': 3}
+    for invalid in [{'cc': ['other@example.test']}, {'reviewId': 'bad'}, {'reminderDays': 2},
+                    {'reviewDeadline': None}, {'reviewDeadline': 'invalid'}, {'reReview': 'false'}]:
+        assert hook({**reminder, **invalid})[0] == 400
+    for days in [3, 1]:
+        sample = {**reminder, 'reminderDays': days, 'reReview': days == 1, 'eventId': str(uuid.uuid4())}
+        assert hook(sample)[0] == 200
+        rendered = RECEIPTS['co-rnbd-review/' + sample['eventId']]['body']
+        assert 'cc' not in rendered and f'마감 {days}일 전' in rendered['subject']
+        (OUT / f'reminder-{days}.html').write_text(rendered['html'])
+        for part in ['text', 'html']:
+            assert '2027년 1월 4일' in rendered[part] and '12:00' in rendered[part]
+            assert '#review=' + reminder['reviewId'] in rendered[part]
+    record('reviewer-only-deadline-reminder-validation-html-and-text')
     v2 = {**event, 'version': 2, 'eventId': str(uuid.uuid4()), 'kind': 'review_submitted', 'reviewId': str(uuid.uuid4()), 'reviewFingerprint': '0' * 32, 'note': ''}
     assert hook({**v2, 'version': 1})[0] == 400
     assert hook({**v2, 'note': 'PRIVATE REVIEW CONTENT'})[0] == 400
@@ -201,9 +217,15 @@ try:
     for row in (r for r in rows if r['kind'] == 'reviewer_assignment'):
         body = RECEIPTS['co-rnbd-review/' + row['id']]['body']
         assert body['to'] == [row['recipient']]
+        for part in ['text', 'html']:
+            assert '심사에 참여해 주셔서 감사합니다' in body[part] and '분야 적합성' in body[part]
+            assert '심사 제출' in body[part] and '마감' in body[part]
+            assert '10자 이상 비밀번호' in body[part] and '8자리 인증번호' in body[part]
+            assert 'submission.html#review=' + row['review_id'] in body[part]
+        (OUT / f"assignment-{row['version']}.html").write_text(body['html'])
         if row['version'] == '9':
             assert body['cc'] == ['cochair@example.test', 'programchair@example.test']
-            assert '수정본 재심 요청' in body['subject'] and '채택·추가 수정·반려 권고' in body['text']
+            assert '수정본 재심 요청' in body['subject'] and '이전 원고와 비교' in body['text']
         else:
             assert row['version'] == '1' and 'cc' not in body
     assert {r['recipient'] for r in rows if r['kind'] == 'decision'} == {'author@example.test'}
@@ -212,7 +234,7 @@ try:
         decision_body = RECEIPTS['co-rnbd-review/' + row['id']]['body']
         assert '같은 접수번호' in decision_body['text'] and '최초 제출 파일' in decision_body['text']
     assert sum(r['attempts'] > 1 for r in rows) == 4 and LOST_RESPONSES == {1, 2, 3, 4}
-    assert len(RECEIPTS) == 38 + len(REGISTRATION_KEYS) and len(REQUESTS) == 43 + len(REGISTRATION_KEYS)
+    assert len(RECEIPTS) == 40 + len(REGISTRATION_KEYS) and len(REQUESTS) == 45 + len(REGISTRATION_KEYS)
     assert all('reviewer1' not in r['body']['text'] and 'reviewer2' not in r['body']['text'] for r in RECEIPTS.values() if r['body']['to'] == ['author@example.test'])
     submitted = [r for r in rows if r['kind'] == 'review_submitted']
     assert len(submitted) == 12
