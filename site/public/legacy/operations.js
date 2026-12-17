@@ -744,13 +744,15 @@ async function start() {
     $('#operations-intro').textContent = delegated
       ? `${edition.title}의 접수 일정, 참가 신청, 프로그램과 공지 메일을 관리합니다.`
       : `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
+    $('#operations-review-link').hidden = false;
+    $('#operations-monitor-link').hidden = !delegated;
     if (delegated) {
-      document.querySelectorAll('[data-ops-tab="committee"], [data-ops-tab="editions"], #operations-workspace a[href="./chair.html"]')
+      $('#operations-review-link span').textContent = '원고 심사 관리';
+      $('#operations-review-link small').textContent = '접수·심사 현황과 발표 편성';
+      $('#operations-workspace a[href="./chair.html"]').textContent = '원고 심사 현황';
+      document.querySelectorAll('[data-ops-tab="committee"], [data-ops-tab="editions"]')
         .forEach((node) => node.remove());
       showOpsTab(opsTabFor(location.hash));
-    } else {
-      $('#operations-review-link').hidden = false;
-      $('#operations-monitor-link').hidden = true;
     }
     document.title = `학회 운영 관리 | ${edition.title}`;
     if (edition.start_date && edition.end_date) {

@@ -1,7 +1,7 @@
 <a class="skip-link" href="#main">본문으로 바로가기</a>
 <!--site-header-->
 <main id="main" class="chair-main shell ops-desk">
-  <header class="chair-heading ops-hero"><div><p id="chair-edition" class="section-index">TVET CO-R&amp;BD / CHAIR DESK</p><h1>원고 심사 관리<span class="chair-heading-accent">Review, connected.</span></h1><p>배정부터 판정까지, 다음 업무를 한눈에.<br>분야별 전문성과 2인의 심사의견을 연결합니다.</p></div><a data-chief-only href="./operations.html#paper-management" class="operations-button secondary">접수·심사 단계 설정 ↗</a></header>
+  <header class="chair-heading ops-hero"><div><p id="chair-edition" class="section-index">TVET CO-R&amp;BD / CHAIR DESK</p><h1>원고 심사 관리<span class="chair-heading-accent">Review, connected.</span></h1><p>배정부터 판정까지, 다음 업무를 한눈에.<br>분야별 전문성과 2인의 심사의견을 연결합니다.</p></div><a data-chief-only hidden href="./operations.html#paper-management" class="operations-button secondary">접수·심사 단계 설정 ↗</a></header>
   <div id="chair-message" class="operations-note" role="status" aria-live="polite">위원장 권한을 확인하고 있습니다.</div>
   <section id="chair-access" class="chair-card" hidden><h2>심사 관리 권한이 있는 계정으로 로그인하세요</h2><p id="chair-access-text">로그인 후 이 화면으로 돌아옵니다.</p><a id="chair-login" href="./submission.html?returnTo=chair" class="operations-button">로그인하기</a></section>
   <div id="chair-workspace" hidden>
@@ -19,7 +19,7 @@
       </section>
       <section id="chair-list-panel" class="chair-card" role="tabpanel" aria-labelledby="chair-list-tab" tabindex="0" hidden>
         <header class="chair-view-heading"><h2 id="chair-list-title">접수 원고</h2><div class="operations-actions"><a class="operations-button secondary" href="./staff.html#submissions" data-chair-staff-list hidden>접수·판정 통계</a><button id="chair-refresh" class="operations-button secondary" type="button">새로고침</button></div></header>
-        <div class="chair-filter-heading"><span>원고를 빠르게 찾아보세요</span><button id="chair-reset-filters" class="chair-reset" type="button">필터 초기화</button></div><div class="chair-filters"><label>원고 검색<input id="chair-search" type="search" aria-controls="chair-table" placeholder="접수번호, 제목, 저자, 소속" /></label><label>진행 상태<select id="chair-status-filter"><option value="all">전체 접수</option><option value="unassigned">배정 필요</option><option value="reviewing">심사 중</option><option value="ready">판정 대기</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option><option value="final_pending">최종본 확인 대기</option></select></label><label>모집 분야<select id="chair-track-filter"><option value="all">전체 분야</option></select></label></div>
+        <div class="chair-filter-heading"><span>원고를 빠르게 찾아보세요</span><button id="chair-reset-filters" class="chair-reset" type="button">필터 초기화</button></div><div class="chair-filters"><label>원고 검색<input id="chair-search" type="search" aria-controls="chair-table" placeholder="접수번호, 제목, 저자, 소속" /></label><label>진행 상태<select id="chair-status-filter"><option value="all">전체 접수</option><option value="unassigned">배정 필요</option><option value="reviewing">심사 중</option><option value="ready">판정 대기</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option><option value="withdrawn">철회</option><option value="final_pending">최종본 확인 대기</option></select></label><label>모집 분야<select id="chair-track-filter"><option value="all">전체 분야</option></select></label></div>
         <p id="chair-count" class="operations-meta" aria-live="polite"></p>
         <div id="chair-empty" class="chair-empty" hidden>접수된 원고가 없습니다. 저자가 제출을 완료하면 여기에 표시됩니다.</div>
         <table id="chair-table" class="chair-table"><caption class="sr-only">접수 원고와 심사 진행 현황</caption><thead><tr><th scope="col">원고</th><th scope="col">대표저자 / 제출</th><th scope="col">심사위원 / 진행</th><th scope="col">판정 / 최종본</th><th scope="col">관리</th></tr></thead><tbody id="chair-rows"></tbody></table>
@@ -27,7 +27,7 @@
       <section id="committee-panel" class="chair-card" role="tabpanel" aria-labelledby="chair-committee-tab" tabindex="0" hidden>
         <header class="chair-view-heading"><h2>분야별 심사위원 풀·판정 담당 구성</h2></header>
         <div class="chair-section-head chair-committee-toolbar">
-          <p class="operations-meta"><strong id="committee-count"></strong> 가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</p>
+          <p class="operations-meta"><strong id="committee-count"></strong> <span id="committee-hint">가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</span></p>
           <div class="operations-actions"><a class="operations-button secondary" href="./staff.html#reviewers" data-chair-staff-list hidden>심사위원 활동</a><button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button></div>
         </div>
         <div class="chair-data-scroll" tabindex="0" role="region" aria-labelledby="committee-table-caption">
@@ -91,7 +91,19 @@
     </form>
     <p id="committee-fields-account" class="operations-meta"></p>
     <ul id="committee-fields-list"></ul>
+    <button type="button" id="committee-remove-all" class="chair-open committee-remove" data-chair-write hidden>심사위원 풀에서 삭제</button>
     <p id="committee-fields-status" class="committee-form-status" role="status"></p>
+  </dialog>
+  <dialog id="committee-removal" class="chair-dialog committee-dialog" aria-labelledby="removal-title" aria-describedby="removal-target removal-note">
+    <h2 id="removal-title">심사위원 풀에서 삭제할까요?</h2>
+    <p id="removal-target"></p>
+    <ul id="removal-tracks"></ul>
+    <p id="removal-note" class="operations-meta">선택한 분야의 새 심사 배정과 자동 재심에서 제외됩니다. 회원 계정, 기존 배정과 심사 기록, 분야 담당 학술위원 역할은 유지됩니다.</p>
+    <p id="removal-error" role="alert" class="committee-form-status error"></p>
+    <div class="operations-actions">
+      <button type="button" id="removal-cancel" class="chair-open" data-chair-write autofocus>취소</button>
+      <button type="button" id="removal-confirm" class="chair-open committee-remove" data-chair-write>삭제 확인</button>
+    </div>
   </dialog>
   <dialog id="committee-dialog" class="chair-dialog committee-dialog" aria-labelledby="committee-dialog-title">
     <h1 id="committee-dialog-title">심사위원 추가</h1>

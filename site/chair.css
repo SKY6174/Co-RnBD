@@ -195,7 +195,18 @@
 }
 #committee-fields-list small { display:block; color:#536b5e; margin:4px 0 8px; }
 #committee-fields-list .chair-open { flex:none; }
-#committee-fields-status:empty { margin:0; }
+#committee-fields-status:empty, #removal-error:empty { margin:0; }
+.committee-field-actions { display:grid; flex:none; gap:6px; }
+.chair-open.committee-remove { background:#fff; color:#9b3021; border-color:#ddb4ab; }
+.chair-open.committee-remove:hover { background:#fff2ed; }
+#committee-remove-all { margin-top:16px; width:100%; }
+#committee-removal { overflow-wrap:anywhere; word-break:keep-all; }
+#committee-removal h2 { margin:0 0 16px; font-size:22px; }
+#removal-target { font-weight:700; }
+#removal-tracks { padding-inline-start:20px; line-height:1.65; }
+#committee-removal .operations-actions { justify-content:flex-end; margin-top:20px; }
+#removal-confirm { background:#a33424; color:white; border-color:#a33424; }
+#removal-confirm:hover { background:#842517; }
 .committee-dialog { overscroll-behavior:contain; }
 .committee-dialog::backdrop { overscroll-behavior:contain; overflow:hidden; }
 .committee-dialog h1 { margin:0 0 20px; font-size:clamp(23px, 4vw, 28px); }

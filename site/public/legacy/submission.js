@@ -361,11 +361,12 @@ async function refreshWorkspace(generation) {
     if (reviewerEntry && !isRecovery) requestAnimationFrame(() => $('#auth-panel').scrollIntoView({ block: 'start' }));
     return;
   }
-  const [profileResult, roleResult, committeeResult, deskResult] = await Promise.all([
+  const [profileResult, roleResult, committeeResult, deskResult, adminResult] = await Promise.all([
     client.from('profiles').select('*').eq('user_id', user.id).single(),
     client.from('staff_roles').select('role,is_super_admin').eq('user_id', user.id).maybeSingle(),
     client.from('review_committee').select('committee_role,active,edition_year').eq('user_id', user.id),
     client.rpc('review_desk_role'),
+    client.rpc('is_conference_admin'),
   ]);
   if (generation !== workspaceGeneration) return;
   profile = check(profileResult);
@@ -387,7 +388,9 @@ async function refreshWorkspace(generation) {
   const committeeRows = check(committeeResult);
   // Reviewers on this year's active roster need no separate expertise selection (same rule as the DB).
   onReviewRoster = committeeRows.some((c) => c.active && c.edition_year === edition.year);
-  $('#submission-chair-links').hidden = !isChair && !deskResult.data;
+  const adminView = adminResult.data === true && !isChair && !deskResult.data;
+  $('#submission-chair-links').hidden = !isChair && !deskResult.data && !adminView;
+  $('#submission-chair-links strong').textContent = adminView ? '원고 심사 현황 →' : '원고 배정·심사 관리 →';
   const missingName = !profile.full_name?.trim();
   const promptProfile = missingName || ((reviewerEntry || location.hash === '#profile') && !hasCompleteProfile());
   $('#profile-name-prompt').hidden = !missingName;

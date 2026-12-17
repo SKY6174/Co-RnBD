@@ -36,7 +36,7 @@ function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
   if (staffRole === 'chair') {
     groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff'] });
   } else if (staffRole === 'admin') {
-    groups.push({ label: '관리자', pages: ['operations', 'staff', ...(deskRole ? ['chair'] : [])] });
+    groups.push({ label: '관리자', pages: ['operations', 'chair', 'staff'] });
   } else if (staffRole === 'secretariat') {
     groups.push({ label: '사무국', pages: ['staff', ...(deskRole ? ['chair'] : [])] });
   } else if (staffRole || deskRole) {
@@ -51,7 +51,7 @@ function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
 }
 
 function subpagesFor({ staffRole, superAdmin, deskRole }) {
-  const hasPool = ['chair', 'co_chair', 'program_chair'].includes(deskRole);
+  const hasPool = (staffRole === 'admin' && !deskRole) || ['chair', 'co_chair', 'program_chair'].includes(deskRole);
   const delegated = staffRole === 'admin';
   const handlesRegistrations = superAdmin || delegated || staffRole === 'secretariat';
   const academicLists = [
