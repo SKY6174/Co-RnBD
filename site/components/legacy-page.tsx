@@ -15,9 +15,14 @@ const VIEW_PAGES: ReadonlySet<PageId> = new Set<PageId>([
 
 export function LegacyPage({ pageId }: LegacyPageProps) {
   const script = pageScript(pageId);
+  const api = process.env.SUPABASE_URL;
+  const preconnect = pageId === "registration" && api && URL.canParse(api)
+    && new URL(api).protocol === "https:" ? new URL(api).origin : null;
 
   return (
     <>
+      {preconnect && <link rel="preconnect" href={preconnect} crossOrigin="anonymous" />}
+      {pageId === "registration" && <link rel="modulepreload" href="/legacy/member-documents.js" />}
       {script && (
         <>
           <link rel="modulepreload" href="/vendor/supabase-2.57.0.js" />

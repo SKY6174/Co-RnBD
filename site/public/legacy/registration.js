@@ -1,10 +1,11 @@
-import { conferenceClient, conferenceConfig, currentEdition, renderConferenceContext, escapeHtml, requireData } from './conference-client.js';
+import { conferenceClient, conferenceConfig, portalSession, renderConferenceContext, escapeHtml, requireData } from './conference-client.js';
 import { registrationNo, depositorName, one } from './member-documents.js';
 
 const $ = (selector) => document.querySelector(selector);
 const STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
 const CATEGORIES = { student: '학생·졸업생', faculty: '교원·연구자', industry: '기업·기관', other: '기타', presenter: '논문·사례 발표자' };
 let client;
+let config;
 let user;
 let registration;
 let open = false;
@@ -49,19 +50,29 @@ function showWaiver(waived) {
   $('#registration-waiver').hidden = !waived;
 }
 
-function showSignedOut() {
+function clearAccount() {
   showWaiver(false);
+  user = null;
   registration = null;
-  $('#registration-account').textContent = '참가 신청에는 계정 로그인이 필요합니다.';
+  $('#registration-account').textContent = '로그인 상태를 확인하는 중입니다.';
+  $('#registration-login').hidden = true;
   $('#registration-sign-out-actions').hidden = true;
   $('#registration-current').replaceChildren();
   $('#registration-current').hidden = true;
   $('#registration-form').reset();
   $('#registration-form').hidden = true;
+}
+
+function showSignedOut() {
+  clearAccount();
+  $('#registration-account').textContent = '참가 신청에는 계정 로그인이 필요합니다.';
   $('#registration-login').hidden = false;
+  void loadAuthAvailability(config);
 }
 
 async function loadAuthAvailability(config) {
+  const naverReady = config.naverEnabled === true;
+  $('[data-registration-login="custom:naver"]').disabled = !naverReady;
   let settings = {};
   try {
     const settingsResponse = await fetch(`${config.url}/auth/v1/settings`, {
@@ -70,9 +81,7 @@ async function loadAuthAvailability(config) {
     if (settingsResponse.ok) settings = await settingsResponse.json();
   } catch { /* 제공자 설정을 읽지 못해도 이메일 로그인 링크는 이용할 수 있습니다. */ }
   const googleReady = settings.external?.google === true;
-  const naverReady = config.naverEnabled === true;
   $('[data-registration-login="google"]').disabled = !googleReady;
-  $('[data-registration-login="custom:naver"]').disabled = !naverReady;
   $('#registration-auth-availability').textContent = googleReady || naverReady
     ? '이메일 로그인과 연결된 소셜 계정을 이용할 수 있습니다.'
     : '간편로그인은 연동 준비 중입니다. 이메일로 가입하거나 로그인할 수 있습니다.';
@@ -95,15 +104,24 @@ $('#registration-login').addEventListener('click', async (event) => {
 });
 
 async function load() {
-  const generation = authGeneration;
-  // 학회 참가 설정(conference_settings)과 로그인 사용자 확인(getUser)을 병렬(Promise.all)로 동시에 수행
-  const [settingsResult, auth] = await Promise.all([
-    client.from('conference_settings')
-      .select('registration_open,registration_deadline,final_deadline').eq('edition_year', edition.year).single(),
-    client.auth.getUser(),
+  const generation = ++authGeneration;
+  const [editionResult, session] = await Promise.all([
+    client.from('conference_editions')
+      .select('year,title,start_date,end_date,venue,status,conference_settings(registration_open,registration_deadline,final_deadline)')
+      .eq('status', 'current').single(),
+    portalSession(client).then(account => {
+      // Email login does not depend on the event calendar or OAuth providers.
+      if (generation === authGeneration && !account.user) showSignedOut();
+      return account;
+    }),
   ]);
   if (generation !== authGeneration) return;
-  const settings = requireData(settingsResult);
+  const currentEdition = requireData(editionResult);
+  const settings = one(currentEdition.conference_settings);
+  if (!settings || (session.user && session.access.edition.year !== currentEdition.year)) {
+    throw new Error('현재 학회와 신청 설정을 확인하지 못했습니다. 새로고침해 주세요.');
+  }
+  edition = currentEdition;
   open = Boolean(edition.start_date && settings.registration_open
     && Date.now() <= new Date(settings.registration_deadline).getTime());
   presenterOpen = Boolean(edition.start_date && (settings.final_deadline
@@ -126,33 +144,30 @@ async function load() {
     </div>
   `;
   document.title = `참가 신청 | ${edition.title}`;
-  if (auth.error && !/Auth session missing/i.test(auth.error.message)) throw auth.error;
-  user = auth.data?.user;
+  user = session.user;
   $('#registration-login').hidden = Boolean(user);
   $('#registration-sign-out-actions').hidden = !user;
   if (!user) {
-    showSignedOut();
     notice(open ? '신청을 받는 중입니다. 로그인 후 참가 날짜를 선택해 주세요.' : '참가 신청은 현재 열려 있지 않습니다.');
     return;
   }
   const currentUser = user;
-  // 회원 프로필과 기존 참가 신청 내역을 병렬(Promise.all)로 동시에 조회
-  const [profileResult, registrationResult] = await Promise.all([
+  const [profileResult, registrationResult, eligibilityResult] = await Promise.all([
     client.from('profiles')
       .select('full_name,affiliation,email').eq('user_id', currentUser.id).single(),
     client.from('attendee_registrations')
       .select('id,registration_serial,category,attendance_days,status,checked_in_at,created_at,staff_registered,registration_billing(status)')
       .eq('edition_year', edition.year).eq('user_id', currentUser.id).maybeSingle(),
+    client.rpc('presenter_registration_eligible', { p_year: edition.year }),
   ]);
   if (generation !== authGeneration || user?.id !== currentUser.id) return;
   const profile = requireData(profileResult);
+  registration = requireData(registrationResult);
+  presenterEligible = Boolean(requireData(eligibilityResult));
   const complete = Boolean(profile.full_name?.trim() && profile.affiliation?.trim());
   $('#registration-account').innerHTML = complete
     ? `<strong>${escapeHtml(profile.full_name)}</strong> · ${escapeHtml(profile.affiliation)}<br><small>${escapeHtml(profile.email || currentUser.email)}</small>`
     : '참가 신청에는 이름과 소속기관이 필요합니다. <a href="./submission.html?returnTo=registration#profile">내 정보 입력하기 →</a>';
-  registration = requireData(registrationResult);
-  presenterEligible = Boolean(requireData(await client.rpc('presenter_registration_eligible', { p_year: edition.year })));
-  if (generation !== authGeneration || user?.id !== currentUser.id) return;
   const presenterOption = $('#registration-category option[value="presenter"]');
   const presenterOnly = !open && presenterEligible && presenterOpen;
   presenterOption.hidden = presenterOption.disabled = !(presenterEligible && presenterOpen) && registration?.category !== 'presenter';
@@ -212,9 +227,6 @@ $('#registration-sign-out').addEventListener('click', async () => {
   try {
     const { error } = await client.auth.signOut();
     if (error) throw error;
-    authGeneration++;
-    user = null;
-    showSignedOut();
     notice('로그아웃했습니다.');
   } catch (error) {
     notice(`로그아웃하지 못했습니다: ${error.message}`, true);
@@ -250,17 +262,20 @@ $('#registration-form').addEventListener('submit', async (event) => {
 
 async function start() {
   try {
-    const config = await conferenceConfig();
+    config = await conferenceConfig();
     client = await conferenceClient(config);
-    [, edition] = await Promise.all([loadAuthAvailability(config), currentEdition(client)]);
-    await load();
+    let accountId = requireData(await client.auth.getSession()).session?.user?.id;
     client.auth.onAuthStateChange((event, session) => {
-      // Startup already loaded the account. Token refresh/focus must not reset an edited form.
-      if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
-      if (event === 'SIGNED_IN' && session?.user?.id === user?.id) return;
-      if (event === 'SIGNED_OUT') authGeneration++;
-      setTimeout(() => load().catch((error) => notice(error.message, true)), 0);
+      const nextId = session?.user?.id;
+      if (event === 'TOKEN_REFRESHED' || (event !== 'USER_UPDATED' && nextId === accountId)) return;
+      accountId = nextId;
+      const ticket = ++authGeneration;
+      clearAccount();
+      setTimeout(() => {
+        if (ticket === authGeneration) load().catch(error => notice(error.message, true));
+      }, 0);
     });
+    await load();
   } catch (error) {
     const preparing = ['PGRST204', 'PGRST205', '42703'].includes(error.code)
       || /could not find (the table|the .*column)/i.test(error.message);
