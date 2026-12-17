@@ -169,6 +169,171 @@ def submit(track='master_eng'):
     return pid
 
 
+def verify_group_permissions(chief, manager):
+    endpoint = '/rest/v1/rpc/permission_group_members'
+    update = '/rest/v1/rpc/manage_permission_member'
+    base = {'p_year':2026, 'p_group':'secretariat_1', 'p_email':'outsider@example.test',
+            'p_action':'switch_tier', 'p_id':None}
+    for role in [None, 'outsider', 'cochair', 'programchair']:
+        denied(role,'POST',endpoint,{'p_year':2026})
+        denied(role,'POST',update,base)
+    denied('chief','POST',endpoint,{'p_year':2099})
+    denied('chief','POST',update,{**base,'p_action':'appoint','p_email':'chief@example.test'})
+    denied('chief','POST',update,{**base,'p_action':'appoint','p_group':'super_admin'})
+    fresh(manager, '/operations.html#permission-management')
+    expect(manager.locator('#operations-workspace')).to_be_visible()
+    expect(manager.locator('[data-ops-tab=permissions],#permission-management')).to_have_count(0)
+    fresh(chief,'/operations.html#permission-management')
+    expect(chief.locator('[data-permission-group]')).to_have_count(9)
+    expect(chief.locator('#permission-people')).not_to_contain_text('chief@example.test')
+    expect(chief.locator('#permission-people')).to_contain_text('cochair@example.test')
+    for group, href in [('reviewer','./chair.html#reviewers'), ('session_chair','#session-chair-management')]:
+        chief.locator(f'[data-permission-group={group}]').click()
+        expect(chief.locator('#permission-actions a')).to_have_attribute('href',href)
+    chief.locator('[data-permission-group=secretariat_1]').click()
+    person = chief.locator('#permission-people li').filter(has_text='outsider@example.test')
+    expect(person).to_have_count(1)
+    for width in [1440,390]:
+        chief.set_viewport_size({'width':width,'height':1250})
+        assert chief.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        chief.locator('#permission-management').screenshot(path=str(OUT / f'permissions-{width}.png'))
+    chief.once('dialog', lambda dialog:dialog.dismiss())
+    person.locator('[data-member-action=switch_tier]').click()
+    assert ok('outsider','POST','/rest/v1/rpc/is_conference_admin',{}) is True
+    for tier, is_admin in [(2,False),(1,True)]:
+        chief.once('dialog', lambda dialog:dialog.accept())
+        person.locator('[data-member-action=switch_tier]').click()
+        expect(chief.locator('#permission-name')).to_have_text(f'사무국 {tier}티어')
+        assert ok('outsider','POST','/rest/v1/rpc/is_conference_admin',{}) is is_admin
+    chief.locator('[data-permission-group=organizing_member]').click()
+    chief.locator('#permission-appoint input').fill('author@example.test')
+    chief.once('dialog', lambda dialog:dialog.accept())
+    chief.locator('#permission-appoint button').click()
+    member = chief.locator('#permission-people li').filter(has_text='author@example.test')
+    expect(member).to_have_count(1)
+    chief.once('dialog', lambda dialog:dialog.accept())
+    member.locator('[data-member-action=remove]').click()
+    expect(member).to_have_count(0)
+    record('super-only-nine-groups-cancel-promote-demote-appoint-revoke-desktop-and-mobile')
+
+
+def verify_admin_roster(pid):
+    # The disposable editor flow has already checked ordinary staff and chair access.
+    chief, manager = PAGES['chief'], PAGES['outsider']
+    email = ACTORS['reviewer1']['email']
+    path = '/rest/v1/review_committee?email=eq.' + email
+    entries = ok('chief', 'GET', path)
+    ids = [r['id'] for r in entries if r['committee_role'] == 'reviewer']
+    editor = next(r['id'] for r in entries if r['committee_role'] == 'associate_editor')
+    assert len(ids) == 2
+    rpc = '/rest/v1/rpc/remove_pool_reviewers'
+    payload = {'p_year': 2026, 'p_email': email, 'p_ids': ids}
+    for role in [None, 'cochair', 'programchair', 'reviewer1', 'outsider', 'chief']:
+        denied(role, 'POST', rpc, payload)
+    denied('chief', 'DELETE', path)
+    assert len(ok('chief', 'GET', path)) == 3
+
+    sql = """
+      update public.staff_roles set is_super_admin=true where user_id='%s';
+      insert into app_private.committee_roster(edition_year,staff_role,full_name,invited_email,user_id,invited_by)
+      values(2026,'secretariat','합성 관리자','outsider@example.test','%s','%s');
+      insert into app_private.conference_staff(edition_year,user_id,staff_role,expires_at,is_admin,granted_by)
+      values(2026,'%s','secretariat',now()+interval '1 day',true,'%s');
+    """ % (chief_id, ACTORS['outsider']['id'], chief_id, ACTORS['outsider']['id'], chief_id)
+    subprocess.run(['docker','exec','-i','supabase_db_' + META['project'],'psql','-U','postgres',
+                    '-v','ON_ERROR_STOP=1','-q'], input=sql, text=True, check=True)
+    denied('outsider', 'POST', rpc, payload)
+    denied('chief', 'POST', rpc, {**payload, 'p_ids': [ids[0], editor]})
+    denied('chief', 'POST', rpc, {**payload, 'p_ids': [ids[0], ids[0]]})
+    denied('chief', 'POST', rpc, {**payload, 'p_year': 2025})
+    denied('chief', 'POST', rpc, {**payload, 'p_email': 'reviewer2@example.test'})
+    assert len(ok('chief', 'GET', path)) == 3
+    record('super-only-removal-denies-direct-delete-wrong-year-email-duplicate-and-mixed-roles')
+
+    requested = []
+    manager.on('request', lambda r: requested.append(urlparse(r.url).path))
+    fresh(manager, '/chair.html#reviewers')
+    expect(manager.locator('#chair-workspace')).to_be_visible()
+    expect(manager.locator('#chair-overview-tabs [role=tab]:visible')).to_have_count(4)
+    expect(manager.locator('#committee-list')).to_contain_text(email)
+    expect(manager.locator('#committee-list button, #committee-add:visible')).to_have_count(0)
+    expect(manager.locator('#committee-table th[scope=col]')).to_have_count(5)
+    for width in [1440, 390]:
+        manager.set_viewport_size({'width': width, 'height': 1100})
+        manager.locator('#chair-committee-tab').click()
+        expect(manager.locator('#committee-list')).to_contain_text(email)
+        assert manager.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        manager.locator('#chair-overview').screenshot(path=str(OUT / f'admin-pool-{width}.png'))
+        manager.locator('#chair-dashboard-tab').click()
+        manager.locator('[data-filter=accepted]').click()
+        expect(manager.locator('#chair-rows tr')).to_have_count(1)
+        expect(manager.locator('#chair-rows')).to_contain_text('의견 제출 2/2명')
+        expect(manager.locator('#chair-rows button, #chair-detail:visible')).to_have_count(0)
+        assert manager.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        manager.locator('#chair-program-tab').click()
+        expect(manager.locator('#chair-program-stats table')).to_be_visible()
+    assert not set(requested).intersection('/rest/v1/' + endpoint for endpoint in
+        ['review_committee', 'reviews', 'papers', 'profiles', 'paper_files', 'rpc/review_desk_pool_accounts'])
+    manager.set_viewport_size({'width': 1440, 'height': 1100})
+    fresh(manager, '/site-map.html')
+    expect(manager.locator('#work-sitemap-links a[href="./chair.html#reviewers"]')).to_be_visible()
+    expect(manager.locator('#work-sitemap-links a[href*="staff-management"], #work-sitemap-links a[href*="edition-management"]')).to_have_count(0)
+    fresh(manager, '/operations.html#staff-management')
+    expect(manager.locator('#operations-review-link')).to_be_visible()
+    expect(manager.locator('[data-ops-tab="committee"],[data-ops-tab="editions"]')).to_have_count(0)
+    fresh(manager, '/staff.html#reviewers')
+    expect(manager.locator('#staff-review-workspace')).to_have_attribute('href','./chair.html#reviewers')
+    record('delegated-admin-read-only-four-tabs-desktop-mobile-and-navigation')
+
+    reviews = {r['id'] for r in paper(pid)['reviews']}
+    # Hash-only navigation reuses the chair session loaded before the fixture's role change.
+    chief.reload(wait_until='networkidle')
+    fresh(chief, '/chair.html#reviewers')
+    target = chief.locator('#committee-list tr').filter(has_text=email)
+    expect(target.get_by_role('button')).to_have_text('관리')
+    for width in [1440, 390]:
+        chief.set_viewport_size({'width': width, 'height': 1100})
+        chief.locator('#chair-overview').screenshot(path=str(OUT / f'super-pool-{width}.png'))
+        target.locator('[data-committee-manage]').click()
+        fields = chief.locator('#committee-fields-dialog')
+        expect(fields.locator('[data-remove-field]')).to_have_count(2)
+        fields.screenshot(path=str(OUT / f'super-manage-{width}.png'))
+        fields.locator('[data-remove-field]').first.click()
+        expect(chief.locator('#removal-cancel')).to_be_focused()
+        expect(chief.locator('#removal-tracks li')).to_have_count(1)
+        chief.locator('#removal-cancel').click()
+        expect(fields.locator('li')).to_have_count(3)
+        chief.keyboard.press('Escape')
+        expect(fields).to_be_hidden()
+    target.locator('[data-committee-manage]').click()
+    fields.locator('[data-remove-field]').first.click()
+    chief.locator('#removal-confirm').click()
+    expect(chief.locator('#chair-message')).to_contain_text('1개 분야 등록을 삭제')
+    assert len(ok('chief', 'GET', path)) == 2
+    denied('chief','POST',rpc,payload)
+    assert len(ok('chief', 'GET', path)) == 2
+    target.locator('[data-committee-manage]').click()
+    chief.locator('#committee-remove-all').click()
+    chief.locator('#removal-confirm').click()
+    expect(target.locator('button[data-committee-toggle]')).to_have_count(1)
+    assert [r['id'] for r in ok('chief','GET',path)] == [editor]
+    assert {r['id'] for r in paper(pid)['reviews']} == reviews and reviews
+    single = chief.locator('#committee-list tr').filter(has_text='outsider@example.test')
+    single.locator('[data-committee-manage]').click()
+    chief.locator('#committee-remove-all').click()
+    chief.locator('#removal-confirm').click()
+    expect(single).to_have_count(0)
+    assert ok('outsider','POST','/rest/v1/rpc/is_conference_admin',{}) is True
+    # Re-enrol the synthetic reviewer before the subsequent mail assignment fixtures.
+    for entry in entries:
+        if entry['committee_role'] == 'reviewer':
+            ok('chief', 'POST', '/rest/v1/review_committee',
+               {key:entry[key] for key in ['edition_year','track','committee_role','display_name','email','active']})
+    assert len(ok('chief','GET',path)) == len(entries)
+    record('super-manage-cancel-remove-field-and-account-memberships-preserve-editor-user-and-reviews')
+    verify_group_permissions(chief, manager)
+
+
 def flow(browser):
     for role in ACTORS:
         # The production CSP permits the hosted Supabase URL, while this disposable fixture uses localhost.
@@ -621,6 +786,7 @@ def flow(browser):
     ok('chief', 'PATCH', '/rest/v1/review_committee?id=eq.' + roster['id'], {'active': False})
     denied('reviewer1', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
     denied(None, 'GET', '/rest/v1/review_committee')
+    verify_admin_roster(pid)
     assert not RESULT['browser_errors'], RESULT['browser_errors']
     assert not RESULT['blocked_requests'], RESULT['blocked_requests']
     record('coauthor-conflict-role-revocation-anonymous-denial-no-production-requests')

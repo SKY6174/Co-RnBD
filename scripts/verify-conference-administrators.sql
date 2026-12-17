@@ -4,6 +4,7 @@ do $test$
 declare
   boss uuid := gen_random_uuid(); manager uuid := gen_random_uuid(); desk uuid := gen_random_uuid();
   pending uuid := gen_random_uuid(); author_id uuid := gen_random_uuid(); reg uuid;
+  test_staff_id uuid; initial_expiry timestamptz;
   sid uuid := gen_random_uuid(); speaker uuid := gen_random_uuid(); doc uuid; mail uuid; other_mail uuid;
 begin
   if exists (select 1 from auth.users where email is null or email not like '%@example.test') then
@@ -37,6 +38,9 @@ begin
   set local role authenticated;
   assert not public.is_conference_admin();
   assert exists(select 1 from public.chair_list_staff(2026));
+  assert exists(select 1 from jsonb_array_elements(public.permission_group_members(2026)) m
+    where m->>'email'='delegate-pending@example.test' and m->>'group_key'='secretariat_1'
+      and not (m->>'active')::boolean and m->>'appointment_id' is not null);
   perform set_config('request.jwt.claim.sub',manager::text,true);
   assert public.is_conference_admin() and public.review_desk_role() is null;
   assert (select staff_role from public.staff_my_access(2026))='secretariat';
@@ -130,5 +134,34 @@ begin
   update app_private.conference_staff set revoked_at=now(),revoked_by=boss where user_id=manager;
   assert not public.is_conference_admin();
   raise notice 'PASS ordinary staff, pending verification, ban, identity and revocation';
+
+  insert into app_private.committee_roster(edition_year,staff_role,full_name,invited_email,user_id,invited_by)
+    values(2026,'co_chair','합성 슈퍼 관리자','delegate-boss@example.test',boss,boss);
+  update public.profiles set full_name='신규 사무국 테스트',affiliation='격리 기관' where user_id=author_id;
+  perform set_config('request.jwt.claim.sub',boss::text,true);
+  assert not exists(select 1 from jsonb_array_elements(public.permission_group_members(2026)) m
+    where m->>'email'='delegate-boss@example.test');
+  perform public.manage_permission_member(2026,'secretariat_1','delegate-author@example.test','appoint',null);
+  select id,expires_at into strict test_staff_id,initial_expiry from app_private.conference_staff
+    where user_id=author_id and revoked_at is null;
+  perform set_config('request.jwt.claim.sub',author_id::text,true);
+  assert public.is_conference_admin();
+  begin
+    perform public.manage_permission_member(2026,'secretariat_1','delegate-author@example.test','remove',test_staff_id);
+    raise exception 'Delegated manager changed staff';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',boss::text,true);
+  perform public.manage_permission_member(2026,'secretariat_1','delegate-author@example.test','switch_tier',test_staff_id);
+  assert exists(select 1 from app_private.conference_staff where id=test_staff_id
+    and expires_at=initial_expiry and not is_admin and revoked_at is null);
+  begin
+    perform public.manage_permission_member(2026,'secretariat_1','delegate-author@example.test','switch_tier',test_staff_id);
+    raise exception 'Stale tier selection accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'Appointment changed' then raise; end if;
+  end;
+  perform public.manage_permission_member(2026,'secretariat_2','delegate-author@example.test','remove',test_staff_id);
+  assert exists(select 1 from app_private.conference_staff where id=test_staff_id and revoked_by=boss);
+  raise notice 'PASS protected super administrator, new secretariat, tier eligibility, expiry, stale requests and removal';
 end; $test$;
 rollback;

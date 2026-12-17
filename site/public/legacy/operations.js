@@ -1,5 +1,7 @@
 import { operationsRole, operationsContacts, conferenceClient, currentEdition, editionDateRange, escapeHtml, kstTime, requireData } from './conference-client.js';
 
+import { permissionPanel } from './permission-groups.js';
+
 const $ = (selector) => document.querySelector(selector);
 // Narrow screens show the program panel's lists and forms as separate views (components/page-views.tsx).
 const NARROW = window.matchMedia('(max-width: 1000px)');
@@ -13,6 +15,7 @@ let sessionChairs = [];
 let sessionPresentations = [];
 let edition;
 let delegated = false;
+let showPermissions;
 
 const kstInputPartsFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -692,6 +695,10 @@ function opsTabFor(hash) {
 }
 function showOpsTab(tab) {
   if (delegated && ['committee', 'editions'].includes(tab)) tab = OPS_DEFAULT_TAB;
+  if (tab === 'permissions') {
+    if (!showPermissions) tab = OPS_DEFAULT_TAB;
+    else void showPermissions();
+  }
   document.querySelectorAll('[data-ops-panel]').forEach((panel) => { panel.hidden = panel.dataset.opsPanel !== tab; });
   document.querySelectorAll('[data-ops-tab]').forEach((link) => {
     if (link.dataset.opsTab === tab) link.setAttribute('aria-current', 'page');
@@ -739,18 +746,29 @@ async function start() {
     if (!role) throw new Error('관리자 또는 위원장 권한이 필요합니다.');
     edition = current;
     delegated = role === 'admin';
+    const permissionsLink = $('[data-ops-tab="permissions"]');
+    if (role === 'super_admin') {
+      showPermissions = permissionPanel(client, edition.year, loadStaff);
+      permissionsLink.hidden = false;
+      showOpsTab(opsTabFor(location.hash));
+    } else {
+      permissionsLink.remove();
+      $('[data-ops-panel="permissions"]').remove();
+    }
     const label = { admin: '관리자', super_admin: '슈퍼 관리자', chair: '위원장' }[role];
     $('#operations-edition-label').textContent = `TVET CO-R&BD ${edition.year} / ${label}`;
     $('#operations-intro').textContent = delegated
       ? `${edition.title}의 접수 일정, 참가 신청, 프로그램과 공지 메일을 관리합니다.`
       : `${edition.title}의 논문투고·심사, 참가신청, 프로그램과 연도별 학회 기록을 관리합니다.`;
+    $('#operations-review-link').hidden = false;
+    $('#operations-monitor-link').hidden = !delegated;
     if (delegated) {
-      document.querySelectorAll('[data-ops-tab="committee"], [data-ops-tab="editions"], #operations-workspace a[href="./chair.html"]')
+      $('#operations-review-link span').textContent = '원고 심사 관리';
+      $('#operations-review-link small').textContent = '접수·심사 현황과 발표 편성';
+      $('#operations-workspace a[href="./chair.html"]').textContent = '원고 심사 현황';
+      document.querySelectorAll('[data-ops-tab="committee"], [data-ops-tab="editions"]')
         .forEach((node) => node.remove());
       showOpsTab(opsTabFor(location.hash));
-    } else {
-      $('#operations-review-link').hidden = false;
-      $('#operations-monitor-link').hidden = true;
     }
     document.title = `학회 운영 관리 | ${edition.title}`;
     if (edition.start_date && edition.end_date) {

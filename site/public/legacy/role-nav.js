@@ -8,6 +8,7 @@ const panel = nav?.querySelector('.work-menu-panel');
 const PAGES = {
   operations: ['./operations.html', '학회 운영 관리'],
   chair: ['./chair.html', '원고 심사 관리'],
+  permissions: ['./operations.html#permission-management', '권한 설정'],
   staff: ['./staff.html', '운영 현황'],
   committee: ['./mypage.html#committee-workspace', '위원회 업무'],
   sessionChair: ['./session-chair.html', '좌장 업무'],
@@ -34,9 +35,9 @@ function hasStoredSession() {
 function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
   const groups = [];
   if (staffRole === 'chair') {
-    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff'] });
+    groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff', ...(superAdmin ? ['permissions'] : [])] });
   } else if (staffRole === 'admin') {
-    groups.push({ label: '관리자', pages: ['operations', 'staff', ...(deskRole ? ['chair'] : [])] });
+    groups.push({ label: '관리자', pages: ['operations', 'chair', 'staff'] });
   } else if (staffRole === 'secretariat') {
     groups.push({ label: '사무국', pages: ['staff', ...(deskRole ? ['chair'] : [])] });
   } else if (staffRole || deskRole) {
@@ -51,7 +52,7 @@ function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
 }
 
 function subpagesFor({ staffRole, superAdmin, deskRole }) {
-  const hasPool = ['chair', 'co_chair', 'program_chair'].includes(deskRole);
+  const hasPool = (staffRole === 'admin' && !deskRole) || ['chair', 'co_chair', 'program_chair'].includes(deskRole);
   const delegated = staffRole === 'admin';
   const handlesRegistrations = superAdmin || delegated || staffRole === 'secretariat';
   const academicLists = [

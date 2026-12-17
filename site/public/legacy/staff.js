@@ -648,7 +648,7 @@ async function start() {
       : access.expires_at ? `열람 기한 · ${dateTime(access.expires_at)} KST` : '현재 회차 열람 권한';
     $('#staff-access-card').hidden = false;
     $('#staff-chair-link').hidden = !hasSession;
-    reviewManagement = ['chair', 'co_chair', 'program_chair'].includes(desk.data);
+    reviewManagement = (role === 'admin' && !desk.data) || ['chair', 'co_chair', 'program_chair'].includes(desk.data);
     $('#staff-academic-link').hidden = sessionChairOnly || reviewManagement;
     $('#staff-review-link').hidden = sessionChairOnly || !reviewManagement;
     if (sessionChairOnly) {
