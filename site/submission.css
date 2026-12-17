@@ -446,3 +446,25 @@
   .author-followup { padding:14px; }
   .author-followup dl { grid-template-columns:minmax(0, 1fr); }
 }
+/* Reviewer entry from the mail link and the pre-assignment signup guide. */
+.portal-main.reviewer-entry .portal-intro { display: none; }
+.reviewer-entry #auth-panel, #review-form { scroll-margin-top: 112px; }
+#reviewer-guide { margin-top: 22px; border-top: 1px solid #c5dacf; padding-top: 17px; }
+#reviewer-guide summary { color: #174b3e; font-weight: 800; font-size: 15px; cursor: pointer; }
+#reviewer-guide ol { list-style: none; padding: 0; margin: 18px 0 0; counter-reset: guide; }
+#reviewer-guide li { position: relative; padding-left: 36px; margin-top: 17px; font-size: 14px; line-height: 1.7; color: #415f55; word-break: keep-all; }
+#reviewer-guide li::before { counter-increment: guide; content: counter(guide); position: absolute; inset: 0 auto auto 0; background: #205747; color: white; width: 25px; height: 25px; text-align: center; line-height: 25px; border-radius: 50%; font-size: 12px; font-weight: 800; }
+#reviewer-guide strong { display: block; margin-bottom: 3px; color: #123a32; font-size: 15px; }
+#reviewer-guide li span { display: block; margin-top: 7px; }
+#reviewer-guide .text-action { min-height: 0; padding: 0; color: #175642; font: inherit; font-weight: 800; text-decoration: underline; }
+.auth-card .password-help { font-size: 13px; line-height: 1.55; padding: 10px 12px; border-radius: 8px; background: #eef6ef; color: #345247; }
+.password-help strong { color: #124938; }
+#review-form .review-due { margin: 0 0 16px; padding: 12px 16px; color: #154936; background: #edf6ee; border-left: 3px solid #347e61; font-weight: 750; }
+#review-form .file-list { margin: 0 0 18px; }
+#review-form .file-list button { overflow-wrap: anywhere; max-width: 100%; }
+#review-form #review-criteria { font-size: 13px; line-height: 1.65; word-break: keep-all; }
+@media (max-width: 760px) {
+  #reviewer-guide li { padding-left: 30px; }
+  #review-form .review-due { font-size: 14px; padding: 11px 10px; }
+  #review-form .form-heading h3 { word-break: keep-all; overflow-wrap: anywhere; }
+}

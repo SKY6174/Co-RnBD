@@ -23,7 +23,22 @@
         <div id="phase-overview" class="phase-overview" aria-label="투고 운영 단계"></div>
 
         <section id="auth-panel" class="portal-card auth-card" data-page-view="work" data-view-label="투고 작업" aria-labelledby="auth-title" hidden>
-          <div><span class="portal-kicker">START HERE</span><h2 id="auth-title">계정으로 시작하기</h2><p id="auth-description">이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.</p></div>
+          <div>
+            <span class="portal-kicker" id="auth-kicker">START HERE</span>
+            <h2 id="auth-title">계정으로 시작하기</h2>
+            <p id="auth-description">이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.</p>
+            <details id="reviewer-guide">
+              <summary>심사위원 가입·로그인 안내</summary>
+              <ol>
+                <li><strong>심사위원으로 등록한 이메일을 확인하세요.</strong>이미 가입했다면 같은 계정으로 로그인하세요. 다른 주소로 가입하면 배정된 원고가 보이지 않습니다.</li>
+                <li><strong>처음이라면 한 가지 방법을 선택하세요.</strong>
+                  <b>이메일로 가입</b> · <button type="button" class="text-action" data-guide-mode="signup">이메일 회원가입</button>에서 이름과 이메일, 10자 이상 비밀번호를 입력하세요. ‘가입 확인 메일 받기’를 누른 뒤 48시간 안에 메일의 링크를 열거나 <button type="button" class="text-action" data-guide-mode="pending">이메일 인증</button>에서 8자리 인증번호를 입력하세요.
+                  <span><b>네이버·Google(Gmail)로 가입</b> · 해당 로그인 버튼을 누르고 심사위원으로 등록한 이메일 계정을 선택해 동의하세요. 학회용 비밀번호를 따로 만들 필요가 없습니다.</span>
+                </li>
+                <li><strong>내 정보를 저장한 뒤 심사를 시작하세요.</strong>이름과 소속기관을 저장하고 ‘심사 배정’을 여세요. 인증을 마친 뒤 담당자가 배정하면 원고가 표시됩니다. 배정 메일을 받았다면 ‘담당 원고 심사하기’를 다시 눌러도 됩니다.</li>
+              </ol>
+            </details>
+          </div>
           <div class="auth-actions">
             <label id="uc-account-option"><input type="checkbox" id="uc-account" /> 울산과학대학교 사무국 (@uc.ac.kr)</label>
             <p id="uc-account-help" class="field-help" hidden>사무국 명단에 등록된 학교 이메일을 사용하세요. 초대받은 분은 새로 가입할 필요 없이 이메일 인증을 진행하세요.</p>
@@ -41,9 +56,10 @@
               </div>
               <label>이름 (필수) <input id="signup-name" type="text" autocomplete="name" maxlength="120" required placeholder="성명을 입력해 주세요" /></label>
               <label>이메일 <span class="account-address"><input id="signup-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
-              <label>비밀번호 <input id="signup-password" type="password" autocomplete="new-password" minlength="10" required placeholder="10자 이상" /></label>
+              <label>비밀번호 <input id="signup-password" aria-describedby="signup-password-help" type="password" autocomplete="new-password" minlength="10" required placeholder="10자 이상" /></label>
+              <p id="signup-password-help" class="field-help password-help"><strong>10자 이상 필수</strong> · 두 칸에 같은 비밀번호를 입력하세요. 영문 대·소문자, 숫자, 특수문자를 섞는 것을 권장합니다.</p>
               <label>비밀번호 확인 <input id="signup-confirm" type="password" autocomplete="new-password" minlength="10" required placeholder="비밀번호 다시 입력" /></label>
-              <p class="field-help">비밀번호를 지금 설정합니다. 메일의 링크 또는 인증번호로 이메일을 확인하면 가입이 완료됩니다.</p>
+              <p class="field-help">48시간 안에 메일의 링크를 열거나 8자리 인증번호를 입력하면 가입이 완료됩니다. 메일이 보이지 않으면 스팸함도 확인하세요.</p>
               <button type="submit" class="portal-button">가입 확인 메일 받기</button>
             </form>
             <form id="signup-pending" class="email-auth-form" hidden>
@@ -66,7 +82,7 @@
         </section>
         <section id="recovery-panel" class="portal-card recovery-card" data-page-view="work" aria-labelledby="recovery-title" hidden>
           <span class="portal-kicker">ACCOUNT RECOVERY</span><h2 id="recovery-title">새 비밀번호 설정</h2>
-          <p>이메일 인증이 완료되었습니다. 새 비밀번호를 입력해 주세요.</p>
+          <p>이메일 인증이 완료되었습니다. 새 비밀번호는 10자 이상으로 설정하고 두 칸에 똑같이 입력하세요. 영문 대·소문자, 숫자, 특수문자를 섞는 것을 권장합니다.</p>
           <form id="recovery-form" class="portal-form"><label>새 비밀번호 <input id="recovery-password" type="password" autocomplete="new-password" minlength="10" placeholder="10자 이상" required /></label><label>새 비밀번호 확인 <input id="recovery-confirm" type="password" autocomplete="new-password" minlength="10" placeholder="10자 이상" required /></label><button type="submit" class="portal-button">비밀번호 변경</button></form>
         </section>
 
@@ -138,11 +154,12 @@
             <div class="section-head"><div><span class="portal-kicker">REVIEWER DESK</span><h2>배정된 원고</h2></div></div><div class="workspace-filters"><label for="reviewer-search">배정 원고 검색<input id="reviewer-search" type="search" placeholder="제목 또는 접수번호" aria-controls="review-list" /></label><label for="reviewer-filter">내 심사 상태<select id="reviewer-filter" aria-controls="review-list"><option value="all">전체 배정</option><option value="pending">심사 작성 대기</option><option value="submitted">심사 제출 완료</option><option value="declined">배정 거절</option></select></label><button type="button" class="text-action" data-reset-list="reviewer">필터 초기화</button></div><p id="reviewer-count" class="workspace-count" role="status"></p><div id="review-list" class="paper-grid"></div>
             <form id="review-form" class="portal-card portal-form" hidden>
               <div class="form-heading"><h3 id="review-title">심사 입력</h3><button type="button" id="cancel-review" class="text-action">닫기</button></div>
+              <p id="review-due" class="review-due"></p>
               <input type="hidden" id="review-id" /><p id="review-paper-summary"></p><div id="review-authors" class="muted-list"></div><p id="review-state-notice" class="field-help"></p>
               <label class="checkbox-row"><input id="review-conflict" type="checkbox" required /> 저자·소속·과제 관계를 확인했으며 이해관계가 없습니다.</label>
               <label>권고 <select id="review-recommendation" required><option value="">선택하세요</option><option value="accept">Accept · 채택 권고</option><option value="revise">Accept after revision · 수정 후 채택 권고</option><option value="reject">Reject · 반려 권고</option></select></label>
               <label>저자에게 전할 의견 <textarea id="review-comments" aria-describedby="review-criteria" required minlength="10" rows="5"></textarea></label>
-              <p id="review-criteria" class="field-help">분야 적합성, 연구·사례의 근거와 검증, 기여를 평가해 주세요. 수정이 필요하면 필수 보완 사항을 구체적으로 적어 주세요. 제출자에게 익명으로 공개되므로 심사위원 이름·소속은 적지 마세요.</p>
+              <p id="review-criteria" class="field-help">분야 적합성, 연구·사례의 근거와 검증, 기여를 평가해 주세요. 수정이 필요하면 필수 보완 사항을 구체적으로 적어 주세요. 의견은 10자 이상 작성하세요. 저자에게 익명으로 공개되므로 이름과 소속은 적지 마세요.</p>
               <div class="form-actions"><button type="submit" class="portal-button secondary" data-review-action="draft" formnovalidate>임시저장</button><button type="submit" class="portal-button" data-review-action="submit">심사 제출</button></div>
               <details id="review-decline-panel" class="conflict-action"><summary>이해관계가 있어 심사를 맡을 수 없나요?</summary><label>배정 거절 사유 <textarea id="review-decline-reason" rows="3" maxlength="1000" placeholder="저자·소속·과제 등 이해관계를 간략히 적어 주세요."></textarea></label><button type="button" id="decline-review" class="portal-button secondary">배정 거절</button></details>
             </form>

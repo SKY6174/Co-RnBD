@@ -71,6 +71,29 @@ try {
   if (Object.hasOwn(RETURN_DESTINATIONS, returnTo)) sessionStorage.setItem('co_rnbd_return_to', returnTo);
 } catch { /* Fixed query destinations work without session storage. */ }
 const emailLinkParams = new URLSearchParams(location.hash.slice(1));
+// The assignment ID is a navigation hint only. Never fetch or authorize a review by this value.
+const reviewLinkId = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value || '') ? value.toLowerCase() : null;
+let linkedReview = reviewLinkId(emailLinkParams.get('review'));
+let reviewerEntry = Boolean(linkedReview) || new URLSearchParams(location.search).get('reviewer') === '1';
+const REVIEW_RETURN = 'co_rnbd_review_return';
+try {
+  const stored = JSON.parse(sessionStorage.getItem(REVIEW_RETURN) || 'null');
+  sessionStorage.removeItem(REVIEW_RETURN);
+  if (!reviewerEntry && !returnTo && stored?.until > Date.now()) {
+    linkedReview = reviewLinkId(stored.id);
+    reviewerEntry = true;
+  }
+  if (reviewerEntry) sessionStorage.removeItem('co_rnbd_return_to');
+} catch { /* Direct links work without session storage. */ }
+if (reviewerEntry) {
+  returnTo = null;
+  $('.portal-main').classList.add('reviewer-entry');
+  $('#reviewer-guide').open = true;
+  $('#auth-kicker').textContent = 'REVIEWER DESK';
+  $('#auth-title').textContent = '심사위원 로그인';
+  $('#auth-description').textContent = '심사위원으로 등록한 이메일로 로그인하세요. 처음이라면 아래 순서대로 가입해 주세요.';
+  $('#uc-account-option').hidden = true;
+}
 const emailLink = Object.entries(EMAIL_LINK_TYPES)
   .map(([name, type]) => ({ token_hash: emailLinkParams.get(name), type }))
   .find(({ token_hash }) => token_hash);
@@ -144,11 +167,12 @@ function showAuthMode(mode) {
   $('#signup-form').hidden = mode !== 'signup';
   $('#signup-pending').hidden = mode !== 'pending';
   updateAddressFields();
-  $('#auth-title').textContent = mode === 'signup' ? '이메일 회원가입' : mode === 'pending' ? '이메일 인증' : '계정으로 시작하기';
+  $('#auth-title').textContent = mode === 'signup' ? '이메일 회원가입' : mode === 'pending' ? '이메일 인증' : reviewerEntry ? '심사위원 로그인' : '계정으로 시작하기';
   $('#auth-description').textContent = mode === 'signup'
-    ? '참가자 명단과 증빙에 사용할 이름을 입력하고 이메일 인증을 진행해 주세요.'
+    ? reviewerEntry ? '심사위원으로 등록한 이름과 이메일을 입력하고 이메일 인증을 마쳐 주세요.' : '참가자 명단과 증빙에 사용할 이름을 입력하고 이메일 인증을 진행해 주세요.'
     : mode === 'pending' ? '가입·초대 메일을 확인하세요. 버튼이 열리지 않으면 이 화면에 인증번호를 입력하세요. 발송 후 48시간 동안 한 번만 사용할 수 있습니다.'
-      : '이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.';
+      : reviewerEntry ? '심사위원으로 등록한 이메일로 로그인하세요. 처음이라면 아래 순서대로 가입해 주세요.'
+        : '이메일로 가입하거나 로그인해 원고를 관리하세요. 심사위원에게는 배정된 원고가 추가로 표시됩니다.';
 }
 
 function openVerification() {
@@ -159,7 +183,7 @@ function openVerification() {
 // A mail link opened in the same tab can change only the fragment, without rerunning start().
 window.addEventListener('hashchange', () => {
   const params = new URLSearchParams(location.hash.slice(1));
-  if (Object.keys(EMAIL_LINK_TYPES).some((key) => params.get(key))) location.reload();
+  if (reviewLinkId(params.get('review')) || Object.keys(EMAIL_LINK_TYPES).some((key) => params.get(key))) location.reload();
   else if (location.hash === '#email-verification' && !user && !isRecovery) openVerification();
 });
 
@@ -318,12 +342,23 @@ async function refreshWorkspace(generation) {
       message('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
     } else current = result.data.user;
   }
+  if (!current || current.id !== user?.id) {
+    $('#review-form').hidden = true;
+    $('#review-form').reset();
+    $('#review-id').value = '';
+    $('#review-title').textContent = '심사 입력';
+    for (const id of ['review-authors', 'review-paper-summary', 'review-state-notice', 'review-due']) {
+      document.getElementById(id).textContent = '';
+    }
+    document.getElementById('review-file-links')?.remove();
+  }
   user = current;
   $('.portal-main').classList.toggle('has-workspace', Boolean(user) && !isRecovery);
   $('#recovery-panel').hidden = !isRecovery;
   $('#auth-panel').hidden = Boolean(user) || isRecovery;
   if (!user || isRecovery) {
     $('#workspace').hidden = true;
+    if (reviewerEntry && !isRecovery) requestAnimationFrame(() => $('#auth-panel').scrollIntoView({ block: 'start' }));
     return;
   }
   const [profileResult, roleResult, committeeResult, deskResult] = await Promise.all([
@@ -354,7 +389,7 @@ async function refreshWorkspace(generation) {
   onReviewRoster = committeeRows.some((c) => c.active && c.edition_year === edition.year);
   $('#submission-chair-links').hidden = !isChair && !deskResult.data;
   const missingName = !profile.full_name?.trim();
-  const promptProfile = missingName || (location.hash === '#profile' && !hasCompleteProfile());
+  const promptProfile = missingName || ((reviewerEntry || location.hash === '#profile') && !hasCompleteProfile());
   $('#profile-name-prompt').hidden = !missingName;
   if (Object.hasOwn(RETURN_DESTINATIONS, returnTo) && !isRecovery && !promptProfile) {
     try { sessionStorage.removeItem('co_rnbd_return_to'); } catch {}
@@ -374,6 +409,18 @@ async function refreshWorkspace(generation) {
           $(missingName ? '#profile-name' : '#profile-affiliation').focus();
         }
       });
+    } else if (linkedReview) {
+      const match = reviewRows.find((row) => row.id === linkedReview && row.review_state !== 'declined');
+      if (match) {
+        showTab('reviewer');
+        await openReview(match.paper_id, match.id);
+        linkedReview = null;
+      } else {
+        $('#review-form').hidden = true;
+        message('현재 계정에서 이 심사 배정을 열 수 없습니다. 배정 메일을 받은 계정으로 로그인했는지, 배정이 변경되었는지 확인해 주세요.', true);
+      }
+    } else if (reviewerEntry && reviewRows.length) {
+      showTab('reviewer');
     }
   }
 }
@@ -696,7 +743,7 @@ function showFiles(files, container, elementId, latestIsRevision = false) {
     return `<button type="button" data-file="${esc(file.storage_path)}" data-filename="${esc(file.original_name)}">${stage} v${file.version} · ${esc(file.original_name)}</button>`;
   }).join('')}`;
   if (isAuthorView) $('#paper-receipt').after(list);
-  else container.append(list);
+  else $('#review-state-notice').after(list);
 }
 
 async function savePaper(event) {
@@ -745,14 +792,17 @@ async function savePaper(event) {
   } catch (error) { message(friendly(error, '저장 중 오류가 발생했습니다.'), true); }
 }
 
-async function openReview(paperId) {
-  const review = reviewRows.find((row) => row.paper_id === paperId);
+async function openReview(paperId, reviewId) {
+  const generation = workspaceGeneration;
+  const review = reviewRows.find((row) => row.paper_id === paperId && (!reviewId || row.id === reviewId));
   if (!review) return;
+  $('#review-form').hidden = true;
   const declined = review.review_state === 'declined';
   const assigned = !declined && review.papers?.status === 'under_review';
   const isReReview = reReviewIds.has(review.id);
   const editable = assigned && reviewOpenFor(review);
   $('#review-id').value = review.id;
+  $('#review-due').textContent = `${isReReview ? '수정본 재심' : '1차 심사'} 마감 · ${formatKst(reviewDeadlineFor(review))}`;
   $('#review-title').textContent = review.papers?.title || '배정 거절 내역';
   $('#review-paper-summary').textContent = review.papers?.abstract || '거절한 원고는 더 이상 열람할 수 없습니다.';
   $('#review-conflict').checked = review.conflict_confirmed;
@@ -780,6 +830,7 @@ async function openReview(paperId) {
       client.from('paper_authors').select('full_name,affiliation').eq('paper_id', paperId).order('sort_order'),
       client.from('paper_files').select('*').eq('paper_id', paperId).order('version', { ascending: false }),
     ]);
+    if (generation !== workspaceGeneration || $('#review-id').value !== review.id) return;
     const authors = check(authorsResult);
     const files = check(filesResult);
     $('#review-authors').textContent = `저자·소속 확인: ${authors.map((author) => `${author.full_name} (${author.affiliation})`).join(', ') || '저자 정보 없음'}`;
@@ -793,6 +844,9 @@ async function openReview(paperId) {
 document.addEventListener('click', async (event) => {
   const login = event.target.closest('[data-login]');
   if (login) {
+    if (reviewerEntry && !isRecovery) {
+      try { sessionStorage.setItem(REVIEW_RETURN, JSON.stringify({ id: linkedReview, until: Date.now() + 30 * 60 * 1000 })); } catch {}
+    }
     try { check(await client.auth.signInWithOAuth({ provider: login.dataset.login, options: { redirectTo: `${location.origin}/submission.html` } })); }
     catch (error) { message(`로그인 설정을 확인해 주세요: ${error.message}`, true); }
   }
@@ -894,6 +948,9 @@ $('#consent-save').addEventListener('click', async () => {
 $('#cancel-review').addEventListener('click', () => { $('#review-form').hidden = true; });
 $('#sign-out').addEventListener('click', async () => { await client.auth.signOut(); user = null; isChair = false; onReviewRoster = false; $('#workspace').hidden = true; $('#auth-panel').hidden = false; showAuthMode('login'); showTab('author'); });
 
+document.querySelectorAll('[data-guide-mode]').forEach((button) => button.addEventListener('click', () => {
+  document.querySelector(`[data-auth-mode="${button.dataset.guideMode}"]`).click();
+}));
 document.querySelectorAll('[data-auth-mode]').forEach((button) => button.addEventListener('click', () => {
   $('#auth-password').value = '';
   $('#signup-password').value = '';
@@ -924,7 +981,7 @@ $('#email-auth-form').addEventListener('submit', async (event) => {
   try {
     const signedIn = check(await client.auth.signInWithPassword({ email, password }));
     await loadSignedInUser(signedIn);
-    if (profile?.full_name?.trim()) message('로그인했습니다.');
+    if (!reviewerEntry && profile?.full_name?.trim()) message('로그인했습니다.');
   } catch (error) {
     if (error.code === 'email_not_confirmed') {
       openVerification();
@@ -1070,7 +1127,7 @@ $('#profile-form').addEventListener('submit', async (event) => {
     if (input.orcid && !/^([0-9]{4}-){3}[0-9]{3}[0-9X]$/.test(input.orcid)) throw new Error('ORCID iD 형식을 확인해 주세요.');
     check(await client.from('profiles').update(input).eq('user_id', user.id).select('user_id').single());
     await loadWorkspace();
-    message('내 정보를 저장했습니다.');
+    if (!reviewerEntry || ($('#review-form').hidden && !linkedReview)) message('내 정보를 저장했습니다.');
   } catch (error) { message(friendly(error), true); }
 });
 
@@ -1163,7 +1220,12 @@ async function start() {
       history.replaceState(null, '', `${location.pathname}${location.search}`);
     }
     // 학회 운영 설정(loadSettings)과 사용자 워크스페이스(loadWorkspace)를 병렬(Promise.all)로 동시에 로드
-    await Promise.all([loadSettings(), loadWorkspace()]);
+    if (linkedReview) {
+      await loadSettings();
+      await loadWorkspace();
+    } else {
+      await Promise.all([loadSettings(), loadWorkspace()]);
+    }
     workspaceReady = true;
     if (!user && !isRecovery && (location.hash === '#email-verification' || emailLinkParams.get('error_code') === 'otp_expired'
       || (emailLinkError && ['email', 'invite'].includes(emailLink?.type)))) openVerification();

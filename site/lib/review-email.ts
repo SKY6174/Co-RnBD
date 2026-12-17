@@ -6,7 +6,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OFFICE_REPLY_TO = 'office@co-rnbd.org';
 const CHAIR_REPLY_TO = 'chair@co-rnbd.org';
 // Editorial mail is answered by the program chair; submission receipts and registrations by the secretariat.
-const CHAIR_KINDS = new Set(['reviewer_assignment', 'decision', 'review_submitted']);
+const CHAIR_KINDS = new Set(['reviewer_assignment', 'review_reminder', 'decision', 'review_submitted']);
 const PORTAL = 'https://co-rnbd.org/submission.html';
 const MYPAGE = 'https://co-rnbd.org/mypage.html';
 const UNSUBSCRIBE = 'https://co-rnbd.org/api/unsubscribe?t=';
@@ -23,11 +23,12 @@ const CATEGORIES: Record<string, string> = { student: '학생·졸업생', facul
 const REGISTRATION_PAGE = 'https://co-rnbd.org/registration.html';
 
 type MailEvent = {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; eventId: string; kind: 'reviewer_assignment' | 'decision' | 'review_submitted' | 'paper_submitted' | 'paper_resubmitted' | 'author_submission_receipt' | 'author_resubmission_receipt' | RegistrationKind | 'announcement' | 'consent_notice';
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10; eventId: string; kind: 'reviewer_assignment' | 'review_reminder' | 'decision' | 'review_submitted' | 'paper_submitted' | 'paper_resubmitted' | 'author_submission_receipt' | 'author_resubmission_receipt' | RegistrationKind | 'announcement' | 'consent_notice';
   recipient: string; recipientName: string; paperId: string; paperTitle: string;
   conferenceTitle: string; editionYear: number; track: string;
   replyTo?: typeof OFFICE_REPLY_TO | typeof CHAIR_REPLY_TO;
   cc?: string[];
+  reviewDeadline?: string | null; reminderDays?: 1 | 3; reReview?: boolean;
   registrationId?: string; registrationStatus?: string; category?: string; attendanceDays?: string[];
   subject?: string; body?: string; promotional?: boolean; consentedAt?: string; unsubscribeToken?: string;
   action?: 'granted' | 'withdrawn'; source?: 'mypage' | 'registration' | 'unsubscribe_link'; processedAt?: string;
@@ -63,10 +64,19 @@ export function parseMailEvent(value: unknown): MailEvent | null {
   const paperSubmission = e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted';
   const authorReceipt = e.kind === 'author_submission_receipt' || e.kind === 'author_resubmission_receipt';
   const expectedVersion = authorReceipt ? 4 : paperSubmission ? 3 : e.kind === 'review_submitted' ? 2 : 1;
-  const validVersion = e.version === expectedVersion || (e.kind === 'decision' && e.version === 8) || reReview;
+  const reminder = e.kind === 'review_reminder';
+  if (reminder || (e.kind === 'reviewer_assignment' && (e.reviewId !== undefined || e.reviewDeadline !== undefined))) {
+    if (!text(e.reviewId, 36, 36) || !UUID.test(e.reviewId) || e.note !== '' || e.exceptionReason) return null;
+    if (e.reviewDeadline !== null || reminder) {
+      if (!text(e.reviewDeadline, 40, 20) || !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(e.reviewDeadline)
+        || !Number.isFinite(Date.parse(e.reviewDeadline))) return null;
+    }
+    if (reminder && ((e.reminderDays !== 1 && e.reminderDays !== 3) || typeof e.reReview !== 'boolean')) return null;
+  }
+  const validVersion = reminder ? e.version === 10 : e.version === expectedVersion || (e.kind === 'decision' && e.version === 8) || reReview;
   if (!validVersion || !text(e.eventId, 36, 36) || !UUID.test(e.eventId)
     || !text(e.paperId, 36, 36) || !UUID.test(e.paperId)
-    || !['reviewer_assignment', 'decision', 'review_submitted', 'paper_submitted', 'paper_resubmitted', 'author_submission_receipt', 'author_resubmission_receipt'].includes(String(e.kind))
+    || !['reviewer_assignment', 'review_reminder', 'decision', 'review_submitted', 'paper_submitted', 'paper_resubmitted', 'author_submission_receipt', 'author_resubmission_receipt'].includes(String(e.kind))
     || !text(e.recipient, 254, 3) || !EMAIL.test(e.recipient)
     || !text(e.recipientName, 120, 1) || !text(e.paperTitle, 250, 5)
     || !text(e.conferenceTitle, 250, 1) || !text(e.track, 50, 1) || !Object.hasOwn(TRACKS, e.track)
@@ -103,6 +113,41 @@ function committeeMail(
   };
 }
 
+// Leave older in-flight v1/v9 events without a review ID on their original template.
+function renderReviewRequest(e: MailEvent) {
+  const reminder = e.kind === 'review_reminder';
+  const revised = e.version === 9 || (reminder && e.reReview);
+  const phase = revised ? '수정본 재심' : '논문 심사';
+  const heading = reminder ? `${phase} 마감 ${e.reminderDays}일 전`
+    : revised ? '수정본 재심 요청' : '논문 심사 배정 요청';
+  const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference ${e.editionYear}] ${heading}`;
+  const deadline = e.reviewDeadline ? kstDateTime(e.reviewDeadline) : '마감 시각 미설정 · 포털에서 일정을 확인해 주세요.';
+  const href = `${PORTAL}#review=${e.reviewId}`;
+  const greeting = `${e.recipientName}님, 심사에 참여해 주셔서 감사합니다.`;
+  const request = reminder
+    ? '아래 원고의 심사의견이 아직 제출되지 않았습니다. 임시저장한 경우에도 마감 전에 ‘심사 제출’을 눌러 주세요.'
+    : revised ? '수정본이 접수되었습니다. 이전 원고와 비교해 요청한 보완 사항이 반영됐는지 확인해 주세요.'
+      : '아래 원고의 심사를 부탁드립니다. 배정된 계정으로 로그인하면 원고와 심사 입력 화면이 열립니다.';
+  const steps = [
+    '1. 저자·소속·과제와 이해관계가 있으면 사유를 적어 배정을 거절해 주세요. 이해관계가 없으면 확인란을 선택하세요.',
+    `2. ${revised ? '수정본의 보완 여부와 ' : ''}분야 적합성, 연구·사례의 근거와 검증, 기여를 평가해 주세요. 권고는 ‘채택’, ‘수정 후 채택’, ‘반려’ 중 하나를 선택하세요.`,
+    '3. 저자에게 전달할 의견을 10자 이상 작성하고 ‘심사 제출’을 눌러 주세요. 꼭 필요한 보완 사항을 구체적으로 적고 이름과 소속은 제외해 주세요.',
+  ];
+  const access = '심사위원으로 등록한 이메일로 로그인하세요. 처음이라면 이메일 회원가입에서 10자 이상 비밀번호를 두 번 동일하게 입력하고 48시간 안에 메일 링크 또는 8자리 인증번호로 인증하세요. 같은 주소의 네이버·Google(Gmail) 계정으로도 가입할 수 있습니다. 이름과 소속기관을 저장한 뒤 ‘심사 배정’을 확인하세요.';
+  const alert = e.test ? '테스트 메일입니다. 실제 심사 요청이 아닙니다.' : undefined;
+  const facts: Array<[string, string]> = [
+    [revised ? '재심 마감' : '심사 마감', deadline], ['원고', e.paperTitle], ['접수번호', receiptNumber(e)],
+  ];
+  const lines = [alert, greeting, e.conferenceTitle, heading, request, ...facts.map(([k, v]) => `${k}: ${v}`),
+    ...steps, `담당 원고 심사하기: ${href}`, access, `심사 문의: ${CHAIR_REPLY_TO}`].filter((line): line is string => Boolean(line));
+  return committeeMail(ACADEMIC_COMMITTEE, subject, lines, {
+    preheader: `${heading} · ${deadline}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`,
+    eyebrow: e.conferenceTitle, heading, alert, paragraphs: [greeting, request], facts, after: steps,
+    cta: { label: '담당 원고 심사하기', href },
+    notice: { title: '로그인과 회원가입', body: access }, footer: [`심사 문의는 ${CHAIR_REPLY_TO}로 보내 주세요.`],
+  });
+}
+
 export function renderMail(e: MailEvent) {
   if (Object.hasOwn(REGISTRATION_KINDS, e.kind)) return renderRegistration(e);
   if (e.kind === 'announcement') return { from: CONFERENCE_FROM, ...renderAnnouncement(e) };
@@ -110,6 +155,7 @@ export function renderMail(e: MailEvent) {
   if (e.kind === 'author_submission_receipt' || e.kind === 'author_resubmission_receipt') return renderAuthorReceipt(e);
   if (e.kind === 'review_submitted') return renderReviewSubmitted(e);
   if (e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted') return renderPaperSubmitted(e);
+  if (e.kind === 'review_reminder' || (e.kind === 'reviewer_assignment' && e.reviewId)) return renderReviewRequest(e);
   const assigned = e.kind === 'reviewer_assignment';
   const reReview = assigned && e.version === 9;
   const heading = reReview ? '수정본 재심 요청' : assigned ? '논문 심사 배정 요청' : DECISIONS[e.decision!];
