@@ -37,7 +37,7 @@ export function permissionPanel(client, year, refreshStaff) {
     const [label, scope, link, action] = groups[selected];
     groupList.innerHTML = Object.entries(groups).map(([key,[name]]) =>
       `<button type="button" data-permission-group="${key}" aria-pressed="${selected===key}" aria-controls="permission-detail">
-        ${name}<span>${ofGroup(key).filter(row=>row.active).length}명</span></button>`).join('');
+        ${name}<span>${ofGroup(key).length}명</span></button>`).join('');
     $('#permission-name').textContent = label;
     $('#permission-scope').textContent = scope;
     actions.innerHTML = link
@@ -50,11 +50,11 @@ export function permissionPanel(client, year, refreshStaff) {
     people.innerHTML = rows.map((row,index) => {
       const tier = selected === 'secretariat_1' ? '2티어' : '1티어';
       const expiry = row.expires_at ? ' · ' + new Date(row.expires_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}) + ' 만료' : '';
-      return `<li><div><strong>${esc(row.name)}</strong> <small class="permission-state" data-active="${row.active}">${row.active?'활성':'권한 없음'}</small>
+      return `<li><div><strong>${esc(row.name)}</strong> <small class="permission-state" data-active="${row.active}">${row.active?'활성':row.appointment_id?'인증 대기':'권한 없음'}</small>
         <p>${esc(row.email || '이메일 미등록')}${esc(expiry)}</p>
         ${row.detail?`<p>${esc(row.detail)}</p>`:''}</div>
         ${row.appointment_id?`<div class="operations-actions">
-          ${selected.startsWith('secretariat_')?`<button type="button" class="operations-button secondary" data-index="${index}" data-member-action="switch_tier">${tier}로 변경</button>`:''}
+          ${row.active&&selected.startsWith('secretariat_')?`<button type="button" class="operations-button secondary" data-index="${index}" data-member-action="switch_tier">${tier}로 변경</button>`:''}
           <button type="button" class="operations-button secondary" data-index="${index}" data-member-action="remove">지정 해제</button>
         </div>`:''}</li>`;
     }).join('') || '<li>현재 이 그룹에 등록된 담당자가 없습니다.</li>';

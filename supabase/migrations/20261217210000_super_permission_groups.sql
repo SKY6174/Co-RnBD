@@ -9,23 +9,24 @@ begin
   end if;
   with live as (
     select s.id, s.user_id, s.staff_role, s.is_admin, s.expires_at, lower(u.email) as email,
+      u.email_confirmed_at is not null as verified,
       coalesce(nullif(btrim(p.full_name),''),'이름 미입력') as full_name
     from app_private.conference_staff s
     join auth.users u on u.id = s.user_id
     left join public.profiles p on p.user_id = u.id
     where s.edition_year=p_year and s.revoked_at is null and s.expires_at>now()
-      and u.email_confirmed_at is not null and u.deleted_at is null and not u.is_anonymous
+      and u.deleted_at is null and not u.is_anonymous
       and (u.banned_until is null or u.banned_until<=now())
   ), appointments as (
     select coalesce(s.staff_role,r.staff_role) as role, coalesce(s.user_id,r.user_id) as account,
       coalesce(r.full_name,s.full_name) as name, coalesce(s.email,r.invited_email) as email,
-      s.id, s.expires_at, s.is_admin, r.invited_email=s.email as linked
+      s.id, s.expires_at, s.is_admin, s.verified, r.invited_email=s.email as linked
     from live s full join (select * from app_private.committee_roster where edition_year=p_year) r
       on r.user_id=s.user_id and r.staff_role=s.staff_role
   ), members as (
     select case when a.role<>'secretariat' then a.role
                 when a.is_admin and a.linked then 'secretariat_1' else 'secretariat_2' end as group_key,
-      a.name, a.email, a.id as appointment_id, a.expires_at, a.id is not null as active,
+      a.name, a.email, a.id as appointment_id, a.expires_at, a.id is not null and a.verified as active,
       a.role='secretariat' and a.id is not null and coalesce(a.linked,false) as roster_linked,
       null::text as detail
     from appointments a
@@ -82,7 +83,7 @@ begin
       or (p_action='appoint')<>(p_id is null) or (p_action='switch_tier' and role_key<>'secretariat') then
     raise exception 'Invalid group action' using errcode='22023';
   end if;
-  select u.id into target_id from auth.users u where lower(u.email)=address and u.email_confirmed_at is not null
+  select u.id into target_id from auth.users u where lower(u.email)=address and (u.email_confirmed_at is not null or p_action='remove')
     and u.deleted_at is null and not u.is_anonymous and (u.banned_until is null or u.banned_until<=now())
     for update;
   if target_id is null or exists(select 1 from public.staff_roles sr where sr.user_id=target_id and sr.role='chair') then

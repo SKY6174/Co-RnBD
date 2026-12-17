@@ -38,6 +38,9 @@ begin
   set local role authenticated;
   assert not public.is_conference_admin();
   assert exists(select 1 from public.chair_list_staff(2026));
+  assert exists(select 1 from jsonb_array_elements(public.permission_group_members(2026)) m
+    where m->>'email'='delegate-pending@example.test' and m->>'group_key'='secretariat_1'
+      and not (m->>'active')::boolean and m->>'appointment_id' is not null);
   perform set_config('request.jwt.claim.sub',manager::text,true);
   assert public.is_conference_admin() and public.review_desk_role() is null;
   assert (select staff_role from public.staff_my_access(2026))='secretariat';
