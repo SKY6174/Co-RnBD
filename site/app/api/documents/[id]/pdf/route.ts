@@ -9,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JWT = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
 
 // The document is read with the caller's own access token, so Postgres RLS decides
-// who may download it (the registrant or the chair). No service key is used here.
+// who may download it (registrant, chair, or current-edition administrator). No service key is used here.
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return Response.json({ error: "Invalid document" }, { status: 400, headers: noStore });

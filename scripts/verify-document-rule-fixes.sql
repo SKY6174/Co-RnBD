@@ -38,6 +38,8 @@ begin
   perform public.issue_registration_document(r1, 'statement');
   raise notice 'PASS: statement refused for a refunded fee, still issued for a paid fee';
 
+  -- Open the local attendance window regardless of today's date.
+  update public.document_issuers set attendance_available_at=now() - interval '1 minute' where edition_year=2026;
   att := public.issue_registration_document(r1, 'attendance');
   rec := public.issue_registration_document(r1, 'receipt');
   update public.attendee_registrations set attendance_days = array[date '2027-01-20', date '2027-01-21'] where id = r1;

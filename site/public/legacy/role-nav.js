@@ -1,4 +1,4 @@
-// 운영진(슈퍼 관리자·위원장, 조직위원, 사무국)에게만 공통 헤더 첫 줄에 '업무 메뉴'를 표시합니다.
+// 운영진(슈퍼 관리자·관리자·위원장, 조직위원, 사무국)에게만 공통 헤더 첫 줄에 '업무 메뉴'를 표시합니다.
 // 일반·발표 참여자는 헤더의 마이페이지·참가 신청·논문 투고로 충분하므로 표시하지 않습니다.
 // 메뉴는 이동 편의를 위한 것이며, 각 화면과 데이터의 권한은 페이지 스크립트와 RLS가 따로 확인합니다.
 const nav = document.getElementById('role-nav');
@@ -35,6 +35,8 @@ function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
   const groups = [];
   if (staffRole === 'chair') {
     groups.push({ label: superAdmin ? '슈퍼 관리자' : '위원장', pages: ['operations', 'chair', 'staff'] });
+  } else if (staffRole === 'admin') {
+    groups.push({ label: '관리자', pages: ['operations', 'staff', ...(deskRole ? ['chair'] : [])] });
   } else if (staffRole === 'secretariat') {
     groups.push({ label: '사무국', pages: ['staff', ...(deskRole ? ['chair'] : [])] });
   } else if (staffRole || deskRole) {
@@ -50,7 +52,8 @@ function groupsFor({ staffRole, superAdmin, deskRole, sessionChair }) {
 
 function subpagesFor({ staffRole, superAdmin, deskRole }) {
   const hasPool = ['chair', 'co_chair', 'program_chair'].includes(deskRole);
-  const handlesRegistrations = superAdmin || staffRole === 'secretariat';
+  const delegated = staffRole === 'admin';
+  const handlesRegistrations = superAdmin || delegated || staffRole === 'secretariat';
   const academicLists = [
     ['./staff.html#submissions', '접수·판정 통계'],
     ['./staff.html#reviewers', '심사위원 활동'],
@@ -62,8 +65,10 @@ function subpagesFor({ staffRole, superAdmin, deskRole }) {
       ['./document-admin.html', '증빙 발급 관리'],
       ['./operations.html#program-management', '프로그램·좌장 설정'],
       ['./operations.html#announcement-management', '공지 메일'],
-      ['./operations.html#staff-management', '위원회·권한 설정'],
-      ['./operations.html#edition-management', '연도·아카이브'],
+      ...(delegated ? [] : [
+        ['./operations.html#staff-management', '위원회·권한 설정'],
+        ['./operations.html#edition-management', '연도·아카이브'],
+      ]),
     ],
     chair: [
       ['./chair.html#overview', '심사 현황'],
@@ -81,7 +86,7 @@ function subpagesFor({ staffRole, superAdmin, deskRole }) {
       ['./staff.html#session_chairs', '좌장 현황'],
       ['./staff.html#session_attendance', '세션 참석 현황'],
       ...(staffRole && !hasPool ? academicLists : []),
-      ...(superAdmin ? [['./monitor.html', '참가·투고 종합 모니터링']] : []),
+      ...(superAdmin || delegated ? [['./monitor.html', '참가·투고 종합 모니터링']] : []),
     ],
   };
 }
@@ -174,18 +179,18 @@ function bindMenu() {
 }
 
 async function loadRoles(client, user) {
-  const { currentEdition } = await import('./conference-client.js');
+  const { currentEdition, operationsRole } = await import('./conference-client.js');
   const edition = await currentEdition(client);
-  const [access, ownRole, desk, chairs] = await Promise.all([
+  const [access, role, desk, chairs] = await Promise.all([
     client.rpc('staff_my_access', { p_year: edition.year }),
-    client.from('staff_roles').select('role,is_super_admin').eq('user_id', user.id).maybeSingle(),
+    operationsRole(client, user.id),
     client.rpc('review_desk_role'),
     client.from('session_chairs').select('session_id').eq('user_id', user.id).limit(1),
   ]);
   const staffRole = access.data?.[0]?.staff_role || null;
   return {
-    staffRole,
-    superAdmin: staffRole === 'chair' && ownRole.data?.role === 'chair' && Boolean(ownRole.data?.is_super_admin),
+    staffRole: staffRole === 'secretariat' && role === 'admin' ? 'admin' : staffRole,
+    superAdmin: staffRole === 'chair' && role === 'super_admin',
     deskRole: desk.data,
     sessionChair: Boolean(chairs.data?.length),
   };

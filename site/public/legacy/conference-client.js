@@ -44,6 +44,23 @@ export function requireData(result) {
   return result.data;
 }
 
+// Operational delegation never makes a member a conference or review chair.
+export async function operationsRole(client, userId) {
+  const [role, admin] = await Promise.all([
+    client.from('staff_roles').select('role,is_super_admin').eq('user_id', userId).maybeSingle(),
+    client.rpc('is_conference_admin'),
+  ]);
+  const own = requireData(role);
+  if (own?.role === 'chair') return own.is_super_admin ? 'super_admin' : 'chair';
+  return requireData(admin) === true ? 'admin' : null;
+}
+
+export function operationsContacts(client, delegated, ids) {
+  return delegated
+    ? client.rpc('admin_contacts', { p_user_ids: ids })
+    : client.from('profiles').select('user_id,full_name,affiliation,email').in('user_id', ids);
+}
+
 function readCachedConfig() {
   try {
     const raw = window.sessionStorage.getItem(CONFIG_CACHE_KEY);

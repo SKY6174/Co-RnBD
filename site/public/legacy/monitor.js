@@ -1,4 +1,4 @@
-import { conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
+import { operationsRole, operationsContacts, conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const REGISTRATION_STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -30,6 +30,7 @@ const SESSIONS = {
 const PAGE_SIZE = 500;
 let client;
 let edition;
+let delegated = false;
 let registrations = [];
 let papers = [];
 
@@ -47,7 +48,8 @@ function dateTime(value) {
 async function allRows(table, columns, year) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = requireData(await client.from(table).select(columns)
+    const query = delegated && table === 'papers' ? client.rpc('admin_paper_overview') : client.from(table).select(columns);
+    const page = requireData(await query
       .eq('edition_year', year).order('created_at', { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1));
     rows.push(...page);
@@ -59,8 +61,7 @@ async function registrationProfiles(rows) {
   const ids = [...new Set(rows.map((row) => row.user_id))];
   const profiles = [];
   for (let offset = 0; offset < ids.length; offset += 200) {
-    profiles.push(...requireData(await client.from('profiles')
-      .select('user_id,full_name,affiliation,email').in('user_id', ids.slice(offset, offset + 200))));
+    profiles.push(...requireData(await operationsContacts(client, delegated, ids.slice(offset, offset + 200))));
   }
   return new Map(profiles.map((profile) => [profile.user_id, profile]));
 }
@@ -104,7 +105,7 @@ function renderOverview() {
   $('#monitor-overview').innerHTML = [
     kpi('참가 예정 인원', `${active}<small>명</small>`, `확정 ${confirmed} · 확인 대기 ${applied}`),
     kpi('참가 확정률', `${percent(confirmed, active)}<small>%</small>`, `체크인 ${checkedIn}명`, meter(confirmed, active, 'lime')),
-    kpi('제출된 원고', `${submitted}<small>편</small>`, `심사 대기·진행 ${reviewing} · 초안 ${paperCount('draft')}`),
+    kpi('제출된 원고', `${submitted}<small>편</small>`, `심사 대기·진행 ${reviewing}` + (delegated ? '' : ` · 초안 ${paperCount('draft')}`)),
     kpi('채택 / 편성 목표 50', `${accepted.length}<small>편</small>`, `구두 ${oral}/20 · 포스터 ${poster}/30`, meter(oral + poster, 50, 'lime')),
   ].join('');
   $('#monitor-jump-registration').textContent = registrations.length;
@@ -275,12 +276,18 @@ async function start() {
     client = await conferenceClient();
     const auth = await client.auth.getUser();
     if (auth.error && !/Auth session missing/i.test(auth.error.message)) throw auth.error;
-    if (!auth.data?.user) throw new Error('슈퍼 관리자 계정으로 로그인해 주세요. 투고·심사 화면에서 로그인할 수 있습니다.');
-    const role = requireData(await client.from('staff_roles').select('role,is_super_admin')
-      .eq('user_id', auth.data.user.id).maybeSingle());
-    if (role?.role !== 'chair' || !role.is_super_admin) throw new Error('슈퍼 관리자 계정만 현황을 볼 수 있습니다.');
+    if (!auth.data?.user) throw new Error('관리자 계정으로 로그인해 주세요. 투고·심사 화면에서 로그인할 수 있습니다.');
+    const role = await operationsRole(client, auth.data.user.id);
+    delegated = role === 'admin';
+    if (!delegated && role !== 'super_admin') throw new Error('관리자 권한이 필요합니다.');
+    if (delegated) {
+      delete PAPER_STATES.draft;
+      $('#monitor-paper-status option[value="draft"]').remove();
+      $('#monitor-papers a[href="./chair.html"]').remove();
+      $('#monitor-papers .monitor-rule p').textContent = '현재 회차에 제출된 원고만 집계합니다.';
+    }
     edition = await currentEdition(client);
-    $('#monitor-edition-label').textContent = `TVET CO-R&BD ${edition.year} / SUPER ADMIN`;
+    $('#monitor-edition-label').textContent = `TVET CO-R&BD ${edition.year} / ${delegated ? '관리자' : '슈퍼 관리자'}`;
     $('#monitor-intro').textContent = `${edition.title}의 참가신청과 논문투고를 모니터링합니다.`;
     document.title = `참가·투고 현황 | ${edition.title}`;
     $('#monitor-workspace').hidden = false;

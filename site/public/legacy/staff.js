@@ -1,4 +1,4 @@
-import { conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
+import { operationsRole, conferenceClient, currentEdition, escapeHtml, requireData } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ROLES = { chair: '위원장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
@@ -629,10 +629,11 @@ async function start() {
     });
 
     edition = await currentEdition(client);
-    const [staff, desk, assignments] = await Promise.all([
+    const [staff, desk, assignments, role] = await Promise.all([
       client.rpc('staff_my_access', { p_year: edition.year }),
       client.rpc('review_desk_role'),
       client.from('session_chairs').select('session_id').eq('user_id', user.id).limit(1),
+      operationsRole(client, user.id),
     ]);
     const access = requireData(staff)?.[0];
     const hasSession = Boolean(assignments.data?.length);
@@ -664,13 +665,11 @@ async function start() {
       });
     }
     scanAccess = ['chair', 'secretariat'].includes(access?.staff_role);
-    let canProcess = access?.staff_role === 'secretariat';
-    if (access?.staff_role === 'chair') {
-      const { data } = await client.from('staff_roles').select('is_super_admin').eq('user_id', user.id).maybeSingle();
-      superAdmin = Boolean(data?.is_super_admin);
-      canProcess = superAdmin;
-      $('#staff-admin-monitor').hidden = !canProcess;
-    }
+    superAdmin = role === 'super_admin';
+    const canProcess = superAdmin || access?.staff_role === 'secretariat';
+    if (superAdmin) $('#staff-access').textContent = '슈퍼 관리자';
+    if (role === 'admin') $('#staff-access').textContent = '관리자';
+    $('#staff-admin-monitor').hidden = !superAdmin && role !== 'admin';
     $('#staff-desk-label').hidden = !canProcess;
     if (canProcess) {
       LISTS.registrations.title = '등록 현황(등록 확인)';
