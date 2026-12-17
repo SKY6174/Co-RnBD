@@ -37,7 +37,6 @@
             <tbody id="committee-list"></tbody>
           </table>
         </div>
-        <p class="operations-meta chair-roster-scroll-hint">좌우로 스크롤하면 나머지 열을 볼 수 있습니다.</p>
       </section>
       <section id="chair-program-panel" class="chair-card" role="tabpanel" aria-labelledby="chair-program-tab" tabindex="0" hidden>
         <header class="chair-view-heading"><h2>발표 편성·분야별 현황</h2></header>
@@ -85,6 +84,15 @@
       </section>
     </section>
   </div>
+  <dialog id="committee-fields-dialog" class="chair-dialog committee-dialog" aria-labelledby="committee-fields-title" aria-describedby="committee-fields-account">
+    <form method="dialog" class="chair-section-head">
+      <h2 id="committee-fields-title">분야 관리</h2>
+      <button class="chair-open" data-chair-write autofocus>닫기</button>
+    </form>
+    <p id="committee-fields-account" class="operations-meta"></p>
+    <ul id="committee-fields-list"></ul>
+    <p id="committee-fields-status" class="committee-form-status" role="status"></p>
+  </dialog>
   <dialog id="committee-dialog" class="chair-dialog committee-dialog" aria-labelledby="committee-dialog-title">
     <h1 id="committee-dialog-title">심사위원 추가</h1>
     <form id="committee-form" class="chair-form" action="/chair.html" method="post">

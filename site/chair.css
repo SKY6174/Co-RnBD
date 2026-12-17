@@ -176,7 +176,26 @@
 }
 .chair-roster-table .chair-open { white-space:nowrap; font-size:12px; }
 .chair-roster-table .chair-roster-empty { padding-block:24px; color:#536b5e; }
-.chair-roster-scroll-hint { display:none; margin:8px 0 0; }
+.chair-roster-table .chair-badge { white-space:nowrap; }
+.committee-tracks { width:34%; }
+.committee-tracks > span { display:block; word-break:keep-all; }
+.committee-tracks > span + span { margin-top:3px; }
+.committee-roles { word-break:keep-all; }
+#committee-fields-dialog { overflow-wrap:anywhere; }
+#committee-fields-title { margin:0; }
+#committee-fields-list { list-style:none; padding:0; margin:12px 0 0; }
+#committee-fields-list li {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding-block:14px;
+  border-top:1px solid var(--desk-line);
+  word-break:keep-all;
+}
+#committee-fields-list small { display:block; color:#536b5e; margin:4px 0 8px; }
+#committee-fields-list .chair-open { flex:none; }
+#committee-fields-status:empty { margin:0; }
 .committee-dialog { overscroll-behavior:contain; }
 .committee-dialog::backdrop { overscroll-behavior:contain; overflow:hidden; }
 .committee-dialog h1 { margin:0 0 20px; font-size:clamp(23px, 4vw, 28px); }
@@ -255,7 +274,27 @@
 .chair-program-tracks tbody td:last-child { font-weight:800; color:#215847; }
 
 @media(max-width:840px) {
-  .chair-roster-scroll-hint { display:block; }
+  .chair-roster-table, .chair-roster-table tbody { display:block; min-inline-size:0; }
+  .chair-roster-table thead {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+  .chair-roster-table tbody tr {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto auto;
+    align-items:center;
+    gap:10px;
+    padding:14px;
+  }
+  .chair-roster-table tbody tr + tr { border-top:1px solid var(--desk-line); }
+  .chair-roster-table tbody :is(th,td) { min-inline-size:0; padding:0; border:0; }
+  .chair-roster-table tbody th { grid-column:1 / 3; }
+  .chair-roster-table .committee-link { grid-column:3; grid-row:1; }
+  .chair-roster-table .committee-tracks, .chair-roster-table .chair-roster-empty { grid-column:1 / -1; width:auto; }
+  .chair-roster-table td:last-child { text-align:right; }
 }
 @media(max-width:640px) {
   .chair-program-targets { gap:8px; }

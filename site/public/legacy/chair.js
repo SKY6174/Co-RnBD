@@ -75,23 +75,65 @@ async function load() {
   renderProgramStats();
 }
 const specialties = (entry) => (entry?.specialties || []).join(' · ');
+// Pool rows are keyed by the login email, including memberships awaiting verification.
+// Keep the individual records in committee for assignment and permission checks.
+const fieldsDialog=$('#committee-fields-dialog');
+const committeeEmail=entry=>entry.email.trim().toLowerCase();
+const committeeRole=entry=>entry.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원';
+const committeeTrack=entry=>TRACKS[entry.track]||entry.track;
+const canToggle=entry=>isChief||(canAssign&&entry.committee_role==='reviewer');
+function toggleButton(entry,label) {
+  if(!canToggle(entry))return '—';
+  const action=entry.active?'비활성화':'활성화';
+  return `<button type="button" class="chair-open" data-committee-toggle="${esc(entry.id)}" data-chair-write aria-label="${esc(label)} ${action}">${action}</button>`;
+}
+function renderCommitteeFields(email) {
+  const entries=committee.filter(entry=>committeeEmail(entry)===email);
+  if(!entries.length){fieldsDialog.close();return;}
+  fieldsDialog.dataset.email=email;
+  $('#committee-fields-account').textContent=`${entries[0].display_name} · ${email}`;
+  $('#committee-fields-list').innerHTML=entries.map(entry=>{
+    const label=`${committeeTrack(entry)} ${committeeRole(entry)}`;
+    return `<li>
+      <div><strong>${esc(committeeTrack(entry))}</strong>
+        <small>${esc([committeeRole(entry),specialties(entry)].filter(Boolean).join(' · '))}</small>
+        <span class="chair-badge${entry.active?' accepted':''}">${entry.active?'활성':'비활성'}</span>
+      </div>
+      ${toggleButton(entry,label)}
+    </li>`;
+  }).join('');
+}
 function renderCommittee() {
-  const active=committee.filter(entry=>entry.active && entry.committee_role==='reviewer');
-  const people=new Set(active.map(entry=>entry.email)).size;
-  $('#committee-count').textContent=`활성 심사위원 ${people}명 · 분야별 등록 ${active.length}건`;
-  $('#committee-list').innerHTML=committee.map(entry=>{
-    const name=esc(entry.display_name);
-    const action=entry.active?'비활성화':'활성화';
-    const canManage=isChief||entry.committee_role==='reviewer';
+  const byEmail=new Map();
+  for(const entry of committee){
+    const email=committeeEmail(entry);
+    if(!byEmail.has(email))byEmail.set(email,[]);
+    byEmail.get(email).push(entry);
+  }
+  const groups=[...byEmail.values()].sort((a,b)=>a[0].display_name.localeCompare(b[0].display_name,'ko'));
+  const activeReviewer=entry=>entry.active&&entry.committee_role==='reviewer';
+  const people=groups.filter(entries=>entries.some(activeReviewer)).length;
+  $('#committee-count').textContent=`활성 심사위원 ${people}명 · 분야별 등록 ${committee.filter(activeReviewer).length}건`;
+  $('#committee-list').innerHTML=groups.map(entries=>{
+    const first=entries[0], email=esc(committeeEmail(first)), name=esc(first.display_name);
+    const linked=entries.some(entry=>entry.user_id);
+    const tracks=[...new Set(entries.map(committeeTrack))];
+    const expertise=[...new Set(entries.flatMap(entry=>entry.specialties||[]))];
+    const roles=[...new Set(entries.map(committeeRole))];
+    const active=entries.filter(entry=>entry.active).length;
+    const state=active===entries.length?'활성':active?'일부 활성':'비활성';
+    const control=entries.length===1?toggleButton(first,first.display_name):
+      `<button type="button" class="chair-open" data-committee-manage="${email}" aria-haspopup="dialog" aria-label="${name} 분야 관리" data-chair-write>분야 관리</button>`;
     return `<tr>
-      <th scope="row"><strong>${name}</strong><small>${esc(entry.email)}</small></th>
-      <td>${esc(TRACKS[entry.track]||entry.track)}${specialties(entry)?`<small>${esc(specialties(entry))}</small>`:''}</td>
-      <td>${entry.committee_role==='associate_editor'?'분야 담당 학술위원':'심사위원'}</td>
-      <td><span class="chair-badge${entry.active?' accepted':''}">${entry.active?'활성':'비활성'}</span></td>
-      <td><span class="chair-badge${entry.user_id?'':' revision'}">${entry.user_id?'계정 연결 완료':'계정 연결 대기'}</span></td>
-      <td>${canManage?`<button type="button" class="chair-open" data-committee-toggle="${entry.id}" data-chair-write aria-label="${name} ${action}">${action}</button>`:'—'}</td>
+      <th scope="row"><strong>${name}</strong><small>${email}</small></th>
+      <td class="committee-tracks">${tracks.map(track=>`<span>${esc(track)}</span>`).join('')}${expertise.length?`<small>${esc(expertise.join(' · '))}</small>`:''}</td>
+      <td class="committee-roles">${roles.map(esc).join('<br>')}</td>
+      <td><span class="chair-badge${active?' accepted':''}">${state}</span></td>
+      <td class="committee-link"><span class="chair-badge${linked?'':' revision'}">${linked?'계정 연결 완료':'계정 연결 대기'}</span></td>
+      <td>${control}</td>
     </tr>`;
   }).join('')||'<tr><td colspan="6" class="chair-roster-empty">등록된 분야별 위원이 없습니다.</td></tr>';
+  if(fieldsDialog.open)renderCommitteeFields(fieldsDialog.dataset.email);
 }
 function renderProgramStats() {
   const accepted=papers.filter(paper=>paper.status==='accepted');
@@ -473,18 +515,40 @@ committeeForm.addEventListener('submit',async event=>{
   });
   if(saved)committeeDialog.close();
 });
-$('#committee-list').addEventListener('click',async event=>{
+$('#committee-list').addEventListener('click',event=>{
+  const manage=event.target.closest('[data-committee-manage]');
+  if(!manage||busy||!canAssign)return;
+  renderCommitteeFields(manage.dataset.committeeManage);
+  $('#committee-fields-status').textContent='';
+  fieldsDialog.showModal();
+});
+fieldsDialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+fieldsDialog.addEventListener('close',()=>{
+  // Saving a membership replaces the table, including the original opener.
+  $(`[data-committee-manage="${CSS.escape(fieldsDialog.dataset.email)}"]`)?.focus({preventScroll:true});
+});
+async function toggleMembership(event) {
   const button=event.target.closest('[data-committee-toggle]');
   if(!button||busy)return;
   const entry=committee.find(item=>item.id===button.dataset.committeeToggle);
-  if(!entry)return;
+  if(!entry||!canToggle(entry))return;
+  const status=$('#committee-fields-status');
   await run(async()=>{
-    data(await client.from('review_committee').update({active:!entry.active}).eq('id',entry.id).select('id').single());
-    await load();
-    notice('위원 역할 상태를 변경했습니다.');
+    try {
+      data(await client.from('review_committee').update({active:!entry.active}).eq('id',entry.id).select('id').single());
+      await load();
+      const message=`${committeeTrack(entry)} ${committeeRole(entry)} 역할을 ${entry.active?'비활성화':'활성화'}했습니다.`;
+      if(fieldsDialog.open)status.textContent=message;
+      notice(message);
+    } catch(error) {
+      if(!fieldsDialog.open)throw error;
+      status.textContent=friendly(error);
+    }
   });
   $(`[data-committee-toggle="${entry.id}"]`)?.focus({preventScroll:true});
-});
+}
+$('#committee-list').addEventListener('click',toggleMembership);
+$('#committee-fields-list').addEventListener('click',toggleMembership);
 async function start() {
   try {
     client=await conferenceClient();const auth=await client.auth.getUser();

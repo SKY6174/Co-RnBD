@@ -226,6 +226,26 @@ def flow(browser):
     expect(chief.locator('#chair-committee-tab')).to_be_focused()
     expect(program).to_be_hidden()
 
+    # The two reviewer memberships and one editor membership belong to one account.
+    account = chief.locator('#committee-list tr').filter(has_text=ACTORS['reviewer1']['email'])
+    expect(account).to_have_count(1)
+    expect(account).to_contain_text('산학공동기술개발과제')
+    expect(account).to_contain_text('전문기술석사 (공학 분야)')
+    manage = account.get_by_role('button', name='분야 관리')
+    manage.click()
+    fields = chief.get_by_role('dialog', name='분야 관리')
+    expect(fields.get_by_role('listitem')).to_have_count(3)
+    engineering = '전문기술석사 (공학 분야) 심사위원 '
+    fields.get_by_role('button', name=engineering + '비활성화', exact=True).click()
+    expect(fields.get_by_role('button', name=engineering + '활성화', exact=True)).to_be_focused()
+    expect(account).to_contain_text('일부 활성')
+    expect(fields.get_by_role('button', name='비활성화')).to_have_count(2)
+    fields.get_by_role('button', name=engineering + '활성화', exact=True).click()
+    expect(fields.get_by_role('button', name=engineering + '비활성화', exact=True)).to_be_focused()
+    chief.keyboard.press('Escape')
+    expect(manage).to_be_focused()
+    record('roster-one-account-per-email-with-independent-field-and-role-toggles')
+
     add = chief.get_by_role('button', name='심사위원 추가')
     dialog = chief.get_by_role('dialog', name='심사위원 추가')
     add.click()
@@ -277,7 +297,7 @@ def flow(browser):
         assert chief.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Desk overflow'
         if width == 390:
             table_region = chief.get_by_role('region', name='분야별 심사위원·판정 담당 명부')
-            assert table_region.evaluate('(el) => el.scrollWidth > el.clientWidth')
+            assert table_region.evaluate('(el) => el.scrollWidth <= el.clientWidth')
         chief.locator('#committee-panel').screenshot(path=str(OUT / f'committee-{width}.png'))
         chief.locator('#chair-program-tab').click()
         chief.locator('#chair-program-panel').screenshot(path=str(OUT / f'program-{width}.png'))
