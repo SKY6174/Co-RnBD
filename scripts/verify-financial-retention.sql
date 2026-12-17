@@ -22,6 +22,10 @@ begin
     where user_id in (m1, m2, m3);
   insert into public.staff_roles (user_id, role) values (chair, 'chair');
   perform set_config('request.jwt.claim.sub', chair::text, true);
+  -- A regular chair also has a waived registration for the current edition.
+  assert exists(select 1 from public.attendee_registrations r
+    join public.registration_billing b on b.registration_id=r.id
+    where r.edition_year=2026 and r.user_id=chair and b.status='waived');
 
   insert into public.document_issuers (edition_year, organization, representative, address, contact_email, enabled)
     values (2026, '로컬 검증 발급기관', '검증 대표', '로컬 주소', 'issuer@example.test', true)
@@ -39,6 +43,8 @@ begin
     values (r1, 50000, 'paid', 'transfer', now() - interval '1 day', true, chair),
            (r2, 0, 'waived', null, null, true, chair),
            (r3, 70000, 'paid', 'cash', now() - interval '1 day', true, chair);
+  -- Open attendance issuance for this rollback-only fixture, even before the event.
+  update public.document_issuers set attendance_available_at = now() - interval '1 minute' where edition_year = 2026;
   perform public.issue_registration_document(r1, 'attendance');
   perform public.issue_registration_document(r1, 'receipt');
   doc := public.issue_registration_document(r1, 'statement');
@@ -77,21 +83,21 @@ begin
   raise notice 'PASS: confirmation text and minimum 5-year retention enforced';
 
   preview := app_private.preview_registration_purge(2026);
-  assert (preview ->> 'registrations_to_delete')::int = 3, preview::text;
-  assert (preview ->> 'billing_rows_to_delete')::int = 3, preview::text;
+  assert (preview ->> 'registrations_to_delete')::int = 4, preview::text;
+  assert (preview ->> 'billing_rows_to_delete')::int = 4, preview::text;
   assert (preview ->> 'payment_records_to_archive')::int = 2, preview::text;
   assert (preview ->> 'financial_documents_to_archive')::int = 3, preview::text;
   assert (preview ->> 'attendance_documents_to_delete')::int = 2, preview::text;
   assert (preview ->> 'minimum_retain_until')::date = ((now() at time zone 'Asia/Seoul')::date + interval '5 years')::date, preview::text;
-  assert (select count(*) from public.attendee_registrations where edition_year = 2026) = 3, 'Preview must not delete';
+  assert (select count(*) from public.attendee_registrations where edition_year = 2026) = 4, 'Preview must not delete';
   raise notice 'PASS: preview counts %', preview;
 
   result := app_private.archive_and_purge_registrations(2026, date '2032-12-31', 'PURGE REGISTRATIONS 2026');
   assert (result ->> 'payment_records_archived')::int = 2, result::text;
   assert (result ->> 'financial_documents_archived')::int = 3, result::text;
   assert (result ->> 'documents_deleted')::int = 5, result::text;
-  assert (result ->> 'billing_rows_deleted')::int = 3, result::text;
-  assert (result ->> 'registrations_deleted')::int = 3, result::text;
+  assert (result ->> 'billing_rows_deleted')::int = 4, result::text;
+  assert (result ->> 'registrations_deleted')::int = 4, result::text;
   assert not exists (select 1 from public.attendee_registrations where edition_year = 2026);
   assert not exists (select 1 from public.registration_billing where registration_id in (r1, r2, r3));
   assert not exists (select 1 from public.registration_documents where registration_id in (r1, r2, r3));
