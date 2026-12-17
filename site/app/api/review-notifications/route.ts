@@ -23,9 +23,10 @@ export async function POST(request: Request) {
   // Advertising is never sent at night; 503 lets the worker retry after 08:00 KST.
   if (event.promotional && !event.test && inQuietHours()) return Response.json({ error: 'Quiet hours' }, { status: 503, headers });
   try {
+    const { from, ...mail } = renderMail(event);
     const result = await fetch(endpoint, {
       method: 'POST', headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Idempotency-Key': 'co-rnbd-review/' + event.eventId },
-      body: JSON.stringify({ from: 'TVET Co-R&BD Conference 2026 <no-reply@co-rnbd.org>', to: [event.recipient], ...(event.cc?.length ? { cc: event.cc } : {}), ...renderMail(event), ...(event.replyTo ? { reply_to: event.replyTo } : {}), tags: [{ name: 'notification_id', value: event.eventId }] }),
+      body: JSON.stringify({ from, to: [event.recipient], ...(event.cc?.length ? { cc: event.cc } : {}), ...mail, ...(event.replyTo ? { reply_to: event.replyTo } : {}), tags: [{ name: 'notification_id', value: event.eventId }] }),
       signal: AbortSignal.timeout(8000), cache: 'no-store',
     });
     const payload = await result.json().catch(() => ({}));

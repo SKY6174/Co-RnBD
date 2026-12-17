@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { renderEmailHtml } from './email-layout';
+import { renderEmailHtml, type EmailLayout } from './email-layout';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -10,7 +10,10 @@ const CHAIR_KINDS = new Set(['reviewer_assignment', 'decision', 'review_submitte
 const PORTAL = 'https://co-rnbd.org/submission.html';
 const MYPAGE = 'https://co-rnbd.org/mypage.html';
 const UNSUBSCRIBE = 'https://co-rnbd.org/api/unsubscribe?t=';
-const SENDER = 'TVET Co-R&BD 조직위원회';
+const ACADEMIC_COMMITTEE = 'TVET Co-R&BD 학술위원회';
+const ORGANIZING_COMMITTEE = 'TVET Co-R&BD 조직위원회';
+const sender = (name: string) => `${name} <no-reply@co-rnbd.org>`;
+const CONFERENCE_FROM = sender('TVET Co-R&BD Conference 2026');
 const DECISIONS: Record<string, string> = { accepted: 'Accept · 채택', revision: '수정 후 채택 검토 · 수정본 요청', rejected: 'Reject · 반려' };
 const TRACKS: Record<string, string> = { master_eng: '전문기술석사 공학', master_sci: '전문기술석사 자연과학', industry_joint: '산학공동기술개발과제', convergence_etc: '기타 산학융합과제', applied: '전문기술석사 응용연구', industry: '산학공동기술개발', convergence: '산업융합기술', education: 'TVET 정책·교육연구' };
 
@@ -89,11 +92,21 @@ const AUTHOR_DECISION_INSTRUCTIONS: Record<string, string> = {
   rejected: '심사 결과 원고가 반려되었습니다. 투고 계정으로 로그인해 내 원고에서 판정 사유와 공개된 심사의견을 확인해 주세요.',
 };
 
-// Keep version 1 rendering stable across retries.
+function committeeMail(
+  organization: typeof ACADEMIC_COMMITTEE | typeof ORGANIZING_COMMITTEE,
+  subject: string, lines: string[], layout: Omit<EmailLayout, 'organization'>,
+) {
+  return {
+    from: sender(organization), subject,
+    text: [...lines, organization].join('\n\n'),
+    html: renderEmailHtml({ ...layout, organization }),
+  };
+}
+
 export function renderMail(e: MailEvent) {
   if (Object.hasOwn(REGISTRATION_KINDS, e.kind)) return renderRegistration(e);
-  if (e.kind === 'announcement') return renderAnnouncement(e);
-  if (e.kind === 'consent_notice') return renderConsentNotice(e);
+  if (e.kind === 'announcement') return { from: CONFERENCE_FROM, ...renderAnnouncement(e) };
+  if (e.kind === 'consent_notice') return { from: CONFERENCE_FROM, ...renderConsentNotice(e) };
   if (e.kind === 'author_submission_receipt' || e.kind === 'author_resubmission_receipt') return renderAuthorReceipt(e);
   if (e.kind === 'review_submitted') return renderReviewSubmitted(e);
   if (e.kind === 'paper_submitted' || e.kind === 'paper_resubmitted') return renderPaperSubmitted(e);
@@ -122,14 +135,14 @@ export function renderMail(e: MailEvent) {
     !assigned && e.note ? `판정 사유\n${e.note}` : '',
     e.exceptionReason ? `심사위원장 예외 판정 사유\n${e.exceptionReason}` : '',
     `투고·심사 포털: ${PORTAL}`, `${portalNotice} 이 주소는 자동 발송용입니다.`].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+  return committeeMail(ACADEMIC_COMMITTEE, subject, lines, {
     preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
     alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, instruction],
     facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)],
       ...(!assigned && e.note ? [['판정 사유', e.note] as [string, string]] : []),
       ...(e.exceptionReason ? [['예외 판정 사유', e.exceptionReason] as [string, string]] : [])],
     cta: { label: '투고·심사 포털 열기', href: PORTAL },
-    notice: { title: '포털에서 확인해 주세요', body: portalNotice }, footer: [AUTO_NOTE] }) };
+    notice: { title: '포털에서 확인해 주세요', body: portalNotice }, footer: [AUTO_NOTE] });
 }
 
 export function providerEndpoint(): string | null {
@@ -156,13 +169,13 @@ function renderReviewSubmitted(e: MailEvent) {
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`,
     '원고 심사 관리에 로그인하여 최신 진행 상태와 제출된 심사의견을 확인해 주세요. 판정 전에는 현재 제출본의 심사 완료 요건을 확인해 주세요.',
     `원고 심사 관리: ${portal}`, '심사의견 본문과 심사위원 정보는 권한이 있는 계정으로 포털에서 확인해 주세요. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+  return committeeMail(ACADEMIC_COMMITTEE, subject, lines, {
     preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
     alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, '담당 원고의 심사의견이 제출되었습니다.'],
     facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)]],
     after: ['원고 심사 관리에 로그인하여 최신 진행 상태와 제출된 심사의견을 확인해 주세요. 판정 전에는 현재 제출본의 심사 완료 요건을 확인해 주세요.'],
     cta: { label: '원고 심사 관리 열기', href: portal },
-    notice: { title: '포털에서 확인해 주세요', body: '심사의견 본문과 심사위원 정보는 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] }) };
+    notice: { title: '포털에서 확인해 주세요', body: '심사의견 본문과 심사위원 정보는 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] });
 }
 
 // v3 leaves prior v1/v2 retry payloads unchanged.
@@ -176,13 +189,13 @@ function renderPaperSubmitted(e: MailEvent) {
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`,
     '원고 심사 관리에 로그인하여 현재 제출본과 진행 상태를 확인해 주세요.',
     `원고 심사 관리: ${portal}`, '원고 PDF와 저자 정보는 권한이 있는 계정으로 포털에서 확인해 주세요. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+  return committeeMail(ACADEMIC_COMMITTEE, subject, lines, {
     preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
     alert: e.test ? lines[0] : undefined,
     paragraphs: [`${e.recipientName}님,`, revision ? '담당 원고의 수정본이 재제출되었습니다.' : '담당 분야에 새 논문이 투고되었습니다.'],
     facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)]], after: ['원고 심사 관리에 로그인하여 현재 제출본과 진행 상태를 확인해 주세요.'],
     cta: { label: '원고 심사 관리 열기', href: portal },
-    notice: { title: '포털에서 확인해 주세요', body: '원고 PDF와 저자 정보는 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] }) };
+    notice: { title: '포털에서 확인해 주세요', body: '원고 PDF와 저자 정보는 권한이 있는 계정으로 포털에서 확인해 주세요.' }, footer: [AUTO_NOTE] });
 }
 
 // v4 confirms the stored submission snapshot; prior mail versions remain unchanged.
@@ -196,14 +209,14 @@ function renderAuthorReceipt(e: MailEvent) {
     `원고: ${e.paperTitle}`, `접수번호: ${e.paperId.slice(0, 8).toUpperCase()} · ${TRACKS[e.track]}`, `접수 시각: ${receivedAt}`,
     '이 메일은 위 접수 시각에 저장된 제출본의 접수 확인입니다. 내 원고에서 현재 제출본, 심사 진행과 판정을 확인해 주세요.',
     `내 원고: ${PORTAL}`, '접수 확인은 투고 계정의 인증된 이메일로 보냅니다. 이 주소는 자동 발송용입니다.'].filter(Boolean);
-  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+  return committeeMail(ACADEMIC_COMMITTEE, subject, lines, {
     preheader: `${heading} · ${e.paperTitle}`, tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
     alert: e.test ? lines[0] : undefined,
     paragraphs: [`${e.recipientName}님,`, revision ? '수정본 재제출이 접수되었습니다.' : '신규 논문 투고가 접수되었습니다.'],
     facts: [['원고', e.paperTitle], ['접수번호', receiptNumber(e)], ['접수 시각', receivedAt]],
     after: ['이 메일은 위 접수 시각에 저장된 제출본의 접수 확인입니다. 내 원고에서 현재 제출본, 심사 진행과 판정을 확인해 주세요.'],
     cta: { label: '내 원고 확인하기', href: PORTAL },
-    notice: { title: '접수 확인 안내', body: '접수 확인은 투고 계정의 인증된 이메일로 보냅니다.' }, footer: [AUTO_NOTE] }) };
+    notice: { title: '접수 확인 안내', body: '접수 확인은 투고 계정의 인증된 이메일로 보냅니다.' }, footer: [AUTO_NOTE] });
 }
 
 // v5 registration notices: no paper fields; the registration must still be in the mailed state at send time.
@@ -253,12 +266,12 @@ function renderRegistration(e: MailEvent) {
     `참가 신청 페이지: ${REGISTRATION_PAGE}`, '이 메일은 참가 신청 계정의 인증된 이메일로 보냅니다. 이 주소는 자동 발송용입니다.'].filter(Boolean);
   const facts: Array<[string, string]> = [['참가 구분', CATEGORIES[e.category!]], ['참가 날짜', e.attendanceDays!.map(dayLabel).join(' · ')], ['등록번호', codes.number]];
   if (kind !== 'registration_cancelled') facts.push(['입금자명', codes.depositor]);
-  return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
+  return committeeMail(ORGANIZING_COMMITTEE, subject, lines, {
     preheader: body[0], tagline: `TVET CO-R&BD CONFERENCE ${e.editionYear}`, eyebrow: e.conferenceTitle, heading,
     alert: e.test ? lines[0] : undefined, paragraphs: [`${e.recipientName}님,`, body[0]], facts,
     after: kind === 'registration_cancelled' ? body.slice(2) : body.slice(3),
     cta: { label: '참가 신청 페이지 열기', href: REGISTRATION_PAGE },
-    notice: { title: '이 메일에 대해', body: '참가 신청 계정의 인증된 이메일로 보냅니다.' }, footer: [AUTO_NOTE] }) };
+    notice: { title: '이 메일에 대해', body: '참가 신청 계정의 인증된 이메일로 보냅니다.' }, footer: [AUTO_NOTE] });
 }
 
 // v6 chair-approved operational announcement: the chair's subject and body, sent to one verified account.
@@ -285,7 +298,7 @@ function renderAnnouncement(e: MailEvent) {
   const unsubscribe = e.unsubscribeToken ? UNSUBSCRIBE + e.unsubscribeToken : '';
   const footer = ad ? [
     e.consentedAt ? `이 메일은 ${kstDate(e.consentedAt)}에 광고성 정보 수신에 동의하신 분께 보내는 광고성 정보입니다.` : '이 메일은 광고성 정보 수신 동의자에게 보내는 광고성 정보입니다.',
-    `전송자: ${SENDER} · 연락처: ${OFFICE_REPLY_TO}`,
+    `전송자: ${ORGANIZING_COMMITTEE} · 연락처: ${OFFICE_REPLY_TO}`,
     unsubscribe ? `수신을 원하지 않으면 무료로 수신거부할 수 있습니다: ${unsubscribe}` : '테스트 메일에는 수신거부 링크가 비활성화되어 있습니다. 마이페이지에서 동의를 철회할 수 있습니다.',
   ] : [`이 메일은 ${e.conferenceTitle} 운영 안내입니다. 이 메일에 회신하면 사무국으로 전달됩니다.`];
   const lines = [e.test ? '이 메일은 발송 전 확인용 테스트입니다. 대상자에게는 아직 발송되지 않았습니다.' : '',
@@ -322,13 +335,13 @@ function renderConsentNotice(e: MailEvent) {
   const subject = `${e.test ? '[테스트] ' : ''}[TVET Co-R&BD Conference] ${result} 처리 결과`;
   const via = { mypage: '마이페이지', registration: '참가 신청', unsubscribe_link: '메일의 수신거부 링크' }[e.source!];
   const lines = [`${e.recipientName}님,`, `요청하신 ${result}가 처리되었습니다.`,
-    `전송자: ${SENDER}\n처리 일시: ${kstDateTime(e.processedAt!)}\n처리 결과: ${result}\n요청 경로: ${via}`,
+    `전송자: ${ORGANIZING_COMMITTEE}\n처리 일시: ${kstDateTime(e.processedAt!)}\n처리 결과: ${result}\n요청 경로: ${via}`,
     granted ? '학회·행사 홍보 메일을 받게 됩니다. 원하지 않으면 마이페이지나 홍보 메일의 수신거부 링크로 언제든 철회할 수 있습니다.'
       : '앞으로 홍보 메일을 보내지 않습니다. 참가 신청·투고·심사 등 서비스 이용에 필요한 안내 메일은 계속 발송됩니다.',
     `마이페이지: ${MYPAGE}`, `문의: ${OFFICE_REPLY_TO}`];
   return { subject, text: lines.join('\n\n'), html: renderEmailHtml({
     preheader: lines[1], heading: `${result} 처리 결과`, paragraphs: [lines[0], lines[1]],
-    facts: [['전송자', SENDER], ['처리 일시', kstDateTime(e.processedAt!)], ['처리 결과', result], ['요청 경로', via]],
+    facts: [['전송자', ORGANIZING_COMMITTEE], ['처리 일시', kstDateTime(e.processedAt!)], ['처리 결과', result], ['요청 경로', via]],
     cta: { label: '마이페이지 열기', href: MYPAGE }, notice: { title: granted ? '수신 동의 철회 방법' : '안내 메일은 계속 발송됩니다', body: lines[3] },
     footer: [`문의: ${OFFICE_REPLY_TO}`] }) };
 }
