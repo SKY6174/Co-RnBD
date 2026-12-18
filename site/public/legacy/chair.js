@@ -376,6 +376,7 @@ async function openPaper(id,focus=true) {
   }
   if(request!==detailRequest)return;
   selectedPaper=p;
+  $('#paper-delete-open').hidden=!canRemove;
   papers=papers.map(paper=>paper.id===id?p:paper);
   renderList();
   renderProgramStats();
@@ -389,7 +390,8 @@ async function openPaper(id,focus=true) {
   renderReviews(p);renderDecision(p);renderFiles(p);
   if(focus){
     showPaperTab('chair-manuscript-tab');
-    $('#chair-paper-title').focus();
+    $('#chair-paper-title').focus({preventScroll:true});
+    $('#chair-detail').scrollIntoView({block:'start',behavior:'instant'});
   }
   $('#chair-events').innerHTML=events.map(e=>`<li><strong>${esc(ACTION[e.action]||e.action)}</strong><time datetime="${esc(e.created_at)}">${esc(date(e.created_at))} · ${esc(e.actor_label)}</time><p>${esc(eventDetail(e))}</p></li>`).join('')||'<li>아직 기록된 처리 이력이 없습니다.</li>';
   notice('최신 원고와 심사 의견을 불러왔습니다.');
@@ -461,6 +463,7 @@ function closePaper(tab) {
   selectedId = null;
   selectedPaper = null;
   detailRequest++;
+  $('#paper-delete-open').hidden = true;
   $('#chair-detail').hidden = true;
   $('#chair-overview').hidden = false;
   showOverviewTab(tab);
@@ -798,7 +801,6 @@ async function start() {
     if ((canAssign || adminView) && access.staff_role) {
       document.querySelectorAll('[data-chair-staff-list]').forEach(link => { link.hidden = false; });
     }
-    $('#paper-delete-open').hidden=!canRemove;
     if(canRemove)void checkCleanup();
     openOverviewFromHash();
     window.addEventListener('hashchange', openOverviewFromHash);

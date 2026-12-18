@@ -71,6 +71,10 @@
 .chair-table tbody tr:hover { background:#f7faf4; }
 .review-progress { display:block; width:100%; max-width:180px; height:7px; margin:10px 0 6px; border:0; border-radius:20px; background:#e1e9dc; accent-color:#35806c; }
 .review-progress::-webkit-progress-bar { background:#e1e9dc; border-radius:20px; }.review-progress::-webkit-progress-value { background:#35806c; border-radius:20px; }.review-progress::-moz-progress-bar { background:#35806c; border-radius:20px; }
+#chair-detail { scroll-margin-block-start:100px; }
+.chair-paper-identity { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; }
+.chair-paper-identity .section-index { margin:0; overflow-wrap:anywhere; }
+.chair-paper-identity .committee-remove { flex:none; padding-inline:18px; }
 .chair-detail-heading { padding:26px 28px; border:1px solid var(--desk-line); border-radius:18px; background:linear-gradient(120deg,#edf4e7,#fbfcf8); }
 .chair-next-step { color:#315c49; font-size:14px; line-height:1.8; margin:18px 0 0; padding-top:15px; border-top:1px solid #d3e1cf; }
 .chair-tabs {
