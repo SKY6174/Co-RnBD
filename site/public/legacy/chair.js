@@ -1,4 +1,5 @@
-import { conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
+import { createClient } from '/vendor/supabase-2.57.0.js';
+import { conferenceConfig, conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
@@ -466,6 +467,117 @@ function closePaper(tab) {
   return previous;
 }
 
+const deleteDialog=$('#paper-delete-dialog');
+const deletePassword=$('#paper-delete-password');
+let deletionTarget=null;
+$('#paper-delete-open').addEventListener('click',()=>{
+  const p=selected();
+  if(!canRemove||busy||!p)return;
+  deletionTarget=p;
+  $('#paper-delete-target').textContent=`접수번호 ${p.id.slice(0,8).toUpperCase()} · ${STATUS[p.status]} · ${p.contact_name}`;
+  $('#paper-delete-name').textContent=p.title;
+  $('#paper-delete-summary').textContent=`첨부 파일 ${p.paper_files.length}개 · 심사 기록 ${p.reviews.length}건`;
+  $('#paper-delete-error').textContent='';
+  deletePassword.value='';
+  deleteDialog.showModal();
+});
+$('#paper-delete-cancel').addEventListener('click',()=>deleteDialog.close());
+deleteDialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+deleteDialog.addEventListener('close',()=>{deletePassword.value='';deletionTarget=null;});
+
+async function pendingFiles(request=null) {
+  return data(await client.rpc('pending_paper_files',{p_request:request}));
+}
+async function checkCleanup() {
+  try {$('#paper-cleanup').hidden=!(await pendingFiles()).length;}
+  catch {$('#paper-cleanup').hidden=false;}
+}
+// Storage is outside the SQL transaction. Only confirmed, still-unlinked files
+// can pass its DELETE policy, including on a retry after a network failure.
+async function cleanupFiles(request) {
+  try {
+    const files=await pendingFiles(request);
+    for(let i=0;i<files.length;i+=100) {
+      data(await client.storage.from('paper-pdfs').remove(files.slice(i,i+100)));
+    }
+    if((await pendingFiles(request)).length)throw Error('Cleanup pending');
+    await checkCleanup();
+    return true;
+  } catch {
+    $('#paper-cleanup').hidden=false;
+    return false;
+  }
+}
+$('#paper-cleanup-retry').addEventListener('click',()=>run(async()=>{
+  if(!canRemove)return;
+  const done=await cleanupFiles(null);
+  notice(done?'삭제한 논문의 첨부 파일을 모두 정리했습니다.':'첨부 파일 정리가 끝나지 않았습니다. 다시 시도해 주세요.',!done);
+}));
+
+function deletionError(error) {
+  switch(error.message) {
+    case 'Paper selection changed':return '논문이나 관련 기록이 변경되었습니다. 창을 닫고 최신 내용을 다시 불러오세요.';
+    case 'Remove the paper from its session':return '발표 편성을 먼저 해제한 후 삭제해 주세요.';
+    case 'Paper email in progress':return '관련 메일 발송이 끝난 뒤 다시 시도해 주세요.';
+    case 'Paper file path mismatch':return '첨부 파일 경로가 일치하지 않아 삭제를 중단했습니다.';
+    case 'Session expired':
+    case 'Super admin required':return '슈퍼관리자 권한과 로그인 상태를 다시 확인해 주세요.';
+    case 'Fresh password required':return '비밀번호 확인 시간이 만료되었습니다. 다시 시도해 주세요.';
+    default:return '삭제 결과를 확인하지 못했습니다. 목록을 새로고침한 뒤 확인해 주세요.';
+  }
+}
+
+async function confirmDeletion(p,password) {
+  const request=data(await client.rpc('begin_paper_deletion',{
+    p_id:p.id,p_updated_at:p.updated_at,p_reviews:p.reviews.length,p_files:p.paper_files.length
+  }));
+  // Isolate the one-use password session from the original portal login and other tabs.
+  const {url,publishableKey}=await conferenceConfig();
+  const proof=createClient(url,publishableKey,{auth:{
+    storageKey:'paper-delete-'+crypto.randomUUID(),persistSession:false,autoRefreshToken:false,detectSessionInUrl:false
+  }});
+  try {
+    const verified=await proof.auth.signInWithPassword({email:user.email,password});
+    if(verified.error||verified.data.user?.id!==user.id) {
+      $('#paper-delete-error').textContent=verified.error?.status===429
+        ?'인증 시도가 많습니다. 잠시 후 다시 시도해 주세요.':'본인 비밀번호를 확인해 주세요.';
+      return null;
+    }
+    if(selected()!==p||!deleteDialog.open)throw Error('Paper selection changed');
+    data(await proof.rpc('delete_paper',{p_request:request}));
+    return request;
+  } finally {
+    await proof.auth.signOut({scope:'local'}).catch(()=>{});
+  }
+}
+$('#paper-delete-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const p=deletionTarget;
+  if(!canRemove||busy||!deleteDialog.open||!p||p!==selected())return;
+  run(async()=>{
+    const password=deletePassword.value;
+    deletePassword.value='';
+    deletePassword.disabled=true;
+    $('#paper-delete-error').textContent='';
+    let request;
+    try {request=await confirmDeletion(p,password);}
+    catch(error){$('#paper-delete-error').textContent=deletionError(error);}
+    finally {deletePassword.disabled=false;}
+    if(!request){deletePassword.focus();return;}
+    deleteDialog.close();
+    closePaper('chair-list-tab');
+    papers=papers.filter(row=>row.id!==p.id);
+    renderList();
+    renderProgramStats();
+    $('#chair-search').focus({preventScroll:true});
+    notice('논문을 삭제했습니다. 첨부 파일을 정리하고 있습니다.');
+    $('#chair-message').scrollIntoView({block:'center'});
+    const done=await cleanupFiles(request);
+    notice(`접수번호 ${p.id.slice(0,8).toUpperCase()} 논문을 삭제했습니다. `+
+      (done?'저자가 새 논문을 등록할 수 있습니다.':'첨부 파일 정리를 다시 시도해 주세요.'),!done);
+  });
+});
+
 function showFilteredPapers(filter) {
   $('#chair-search').value = '';
   $('#chair-status-filter').value = filter;
@@ -686,6 +798,8 @@ async function start() {
     if ((canAssign || adminView) && access.staff_role) {
       document.querySelectorAll('[data-chair-staff-list]').forEach(link => { link.hidden = false; });
     }
+    $('#paper-delete-open').hidden=!canRemove;
+    if(canRemove)void checkCleanup();
     openOverviewFromHash();
     window.addEventListener('hashchange', openOverviewFromHash);
     $('#chair-workspace').hidden=false;notice(adminView?'관리자 조회 화면입니다. 원고별 진행 상황과 분야별 집계를 확인하세요.':'현재 회차의 접수 원고를 불러왔습니다. 원고를 선택해 담당 분야의 심사 진행·판정을 확인하세요.');
