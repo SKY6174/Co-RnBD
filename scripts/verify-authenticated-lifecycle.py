@@ -220,6 +220,77 @@ def check_registration_loading(browser, member, local_only):
     record('registration-provider-delay-joined-settings-deduplicated-auth-and-unsaved-input')
 
 
+def check_paper_deletion(chair, author, other):
+    # This runner refuses non-loopback URLs and starts with an empty database.
+    row = paper()
+    sibling = sql(f"""insert into public.papers
+        (owner_id, title, abstract, track, paper_type, preferred_presentation, edition_year)
+        select owner_id, title, abstract, track, paper_type, preferred_presentation, edition_year
+        from public.papers where id='{PID}' returning id;""").stdout.strip()
+    sql(f"insert into public.staff_roles(user_id,role,is_super_admin) values ('{ACTORS['outsider']['id']}','chair',false);")
+    begin = '/rest/v1/rpc/begin_paper_deletion'
+    delete = '/rest/v1/rpc/delete_paper'
+    args = {'p_id': PID, 'p_updated_at': row['updated_at'], 'p_reviews': len(row['reviews']), 'p_files': len(row['paper_files'])}
+    chair_paper(other)
+    expect(other.locator('#paper-delete-open')).to_be_hidden()
+    for role in (None, 'author', 'reviewer-a', 'outsider'):
+        denied(role, 'POST', begin, args)
+    denied('chair', 'DELETE', '/rest/v1/papers?id=eq.' + PID)
+    denied('chair', 'POST', begin, dict(args, p_reviews=0))
+    denied('chair', 'POST', begin, dict(args, p_id=sibling))
+    attempt = {'p_request': ok('chair', 'POST', begin, args)}
+    denied('outsider', 'POST', delete, attempt)
+    denied('chair', 'POST', delete, attempt)  # existing password session is insufficient
+    chair_paper(chair)
+    dialog = chair.locator('#paper-delete-dialog')
+    password = chair.locator('#paper-delete-password')
+    chair.locator('#paper-delete-open').click()
+    expect(dialog).to_contain_text(PID[:8].upper())
+    expect(dialog).to_contain_text(row['title'])
+    password.fill('cancel')
+    chair.locator('#paper-delete-cancel').click()
+    expect(password).to_have_value('')
+    chair.set_viewport_size({'width': 390, 'height': 844})
+    chair.locator('#paper-delete-open').click()
+    assert dialog.evaluate('d => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth')
+    shot(chair, 'paper-deletion-mobile')
+    password.fill('invalid-password')
+    chair.locator('#paper-delete-confirm').click()
+    expect(chair.locator('#paper-delete-error')).to_contain_text('비밀번호')
+    expect(password).to_have_value('')
+    assert paper()['id'] == PID
+    # Simulate interrupted Storage cleanup, then recover it after a page reload.
+    chair.route('**/storage/v1/object/paper-pdfs', lambda route: route.fulfill(status=503, json={'error': 'local test'}), times=1)
+    password.fill(PASSWORD)
+    chair.locator('#paper-delete-confirm').click()
+    expect(chair.locator('#chair-message')).to_contain_text('첨부 파일 정리를 다시')
+    assert not ok('chair', 'GET', '/rest/v1/papers?id=eq.' + PID)
+    assert ok('chair', 'POST', '/rest/v1/rpc/pending_paper_files', {})
+    assert not ok('outsider', 'POST', '/rest/v1/rpc/pending_paper_files', {})
+    assert chair.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('paper-delete-'))")
+    fresh(chair, '/chair.html')
+    chair.locator('#paper-cleanup-retry').click()
+    expect(chair.locator('#chair-message')).to_contain_text('모두 정리했습니다')
+    assert sql(f"select count(*) from storage.objects where bucket_id='paper-pdfs' and name like '%/{PID}/%';").stdout.strip() == '0'
+    assert sql(f"select count(*) from app_private.paper_deletions where paper_id='{PID}' and deleted_at is not null;").stdout.strip() == '1'
+    for table in ('paper_files', 'paper_authors', 'reviews', 'paper_final_checks', 'paper_events'):
+        assert sql(f"select count(*) from public.{table} where paper_id='{PID}';").stdout.strip() == '0'
+    assert ok('author', 'GET', '/rest/v1/papers?id=eq.' + sibling)
+    fresh(author, '/submission.html')
+    author.locator('#new-paper').click()
+    author.locator('#paper-title').fill(row['title'])
+    author.locator('#paper-abstract').fill(row['abstract'])
+    author.locator('[data-author=full_name]').fill('로컬 검증 author')
+    author.locator('[data-author=affiliation]').fill('합성 테스트 기관')
+    author.locator('[data-author=email]').fill(ACTORS['author']['email'])
+    author.locator('#paper-file').set_input_files(str(OUT / 'submission-v1.hwpx'))
+    author.locator('[data-save=submitted]').click()
+    expect(author.locator('#message')).to_contain_text('원고가 제출되었습니다')
+    replacement = ok('author', 'GET', '/rest/v1/papers?status=eq.submitted')
+    assert len(replacement) == 1 and replacement[0]['id'] != PID
+    record('paper-deletion-permissions-password-cleanup-resubmission')
+
+
 def business_flow(browser):
     global PID
     for role in ['chair', 'author', 'reviewer-a', 'reviewer-b', 'outsider']:
@@ -481,6 +552,8 @@ def business_flow(browser):
     assert not ok('author', 'GET', f'/rest/v1/registration_documents?registration_id=eq.{rid}&state=eq.issued')
     fresh(author, '/mypage.html')
     expect(author.locator('#member-history')).to_contain_text('참가 취소')
+    check_paper_deletion(chair, author, outsider)
+    fresh(author, '/mypage.html')
     author.locator('#member-signout').click()
     expect(author.locator('#member-workspace')).to_be_hidden()
     expect(author.locator('#member-history')).to_be_empty()

@@ -5,6 +5,10 @@
   <div id="chair-message" class="operations-note" role="status" aria-live="polite">위원장 권한을 확인하고 있습니다.</div>
   <section id="chair-access" class="chair-card" hidden><h2>심사 관리 권한이 있는 계정으로 로그인하세요</h2><p id="chair-access-text">로그인 후 이 화면으로 돌아옵니다.</p><a id="chair-login" href="./submission.html?returnTo=chair" class="operations-button">로그인하기</a></section>
   <div id="chair-workspace" hidden>
+    <div id="paper-cleanup" class="operations-note" hidden>
+      <span role="status">삭제한 논문의 첨부 파일이 남아 있는지 확인하고 정리해 주세요.</span>
+      <button type="button" id="paper-cleanup-retry" class="chair-open" data-chair-write>첨부 파일 정리 재시도</button>
+    </div>
     <div id="chair-overview">
       <div id="chair-overview-tabs" class="chair-tabs" role="tablist" aria-label="원고 심사 관리">
         <button id="chair-dashboard-tab" type="button" role="tab" aria-controls="chair-dashboard" aria-selected="true">심사 현황</button>
@@ -44,7 +48,13 @@
       </section>
     </div>
     <section id="chair-detail" hidden aria-labelledby="chair-paper-title">
-      <div class="chair-section-head"><button id="chair-back" type="button" class="chair-back">← 접수 원고 목록</button><button id="chair-detail-refresh" type="button" class="operations-button secondary">최신 심사·알림 불러오기</button></div>
+      <div class="chair-section-head">
+        <button id="chair-back" type="button" class="chair-back">← 접수 원고 목록</button>
+        <div class="operations-actions">
+          <button id="chair-detail-refresh" type="button" class="operations-button secondary">최신 심사·알림 불러오기</button>
+          <button id="paper-delete-open" type="button" class="chair-open committee-remove" aria-haspopup="dialog" data-chair-write hidden>논문 삭제</button>
+        </div>
+      </div>
       <header class="chair-detail-heading"><p id="chair-paper-number" class="section-index"></p><h2 id="chair-paper-title" tabindex="-1"></h2><div id="chair-paper-badges" class="chair-badges"></div><p id="chair-next-step" class="chair-next-step"></p></header>
       <div id="chair-paper-tabs" class="chair-tabs" role="tablist" aria-label="원고 상세">
         <button id="chair-manuscript-tab" type="button" role="tab" aria-controls="chair-manuscript-section" aria-selected="true">원고·첨부 파일</button>
@@ -93,6 +103,25 @@
     <ul id="committee-fields-list"></ul>
     <button type="button" id="committee-remove-all" class="chair-open committee-remove" data-chair-write hidden>심사위원 풀에서 삭제</button>
     <p id="committee-fields-status" class="committee-form-status" role="status"></p>
+  </dialog>
+  <dialog id="paper-delete-dialog" class="chair-dialog committee-dialog" aria-labelledby="paper-delete-title" aria-describedby="paper-delete-target paper-delete-name paper-delete-summary paper-delete-note">
+    <h2 id="paper-delete-title">이 논문을 영구 삭제할까요?</h2>
+    <form id="paper-delete-form" class="chair-form" method="dialog">
+      <div>
+        <p id="paper-delete-target" class="operations-meta"></p>
+        <strong id="paper-delete-name"></strong>
+        <p id="paper-delete-summary"></p>
+      </div>
+      <p id="paper-delete-note">선택한 논문과 저자 정보, 첨부 파일, 심사 기록이 삭제되며 복구할 수 없습니다. 저자의 회원 계정과 다른 논문은 유지됩니다. 다시 제출하면 새 접수번호가 발급됩니다.</p>
+      <label for="paper-delete-password">슈퍼관리자 본인 비밀번호
+        <input id="paper-delete-password" type="password" autocomplete="current-password" required autofocus />
+      </label>
+      <p id="paper-delete-error" role="alert" class="committee-form-status error"></p>
+      <div class="operations-actions">
+        <button type="button" id="paper-delete-cancel" class="chair-open" data-chair-write>취소</button>
+        <button type="submit" id="paper-delete-confirm" class="chair-open committee-remove" data-chair-write>논문 영구 삭제</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="committee-removal" class="chair-dialog committee-dialog" aria-labelledby="removal-title" aria-describedby="removal-target removal-note">
     <h2 id="removal-title">심사위원 풀에서 삭제할까요?</h2>
