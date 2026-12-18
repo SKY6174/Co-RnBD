@@ -50,12 +50,17 @@
     <section id="chair-detail" hidden aria-labelledby="chair-paper-title">
       <div class="chair-section-head">
         <button id="chair-back" type="button" class="chair-back">← 접수 원고 목록</button>
-        <div class="operations-actions">
-          <button id="chair-detail-refresh" type="button" class="operations-button secondary">최신 심사·알림 불러오기</button>
+        <button id="chair-detail-refresh" type="button" class="operations-button secondary">최신 심사·알림 불러오기</button>
+      </div>
+      <header class="chair-detail-heading">
+        <div class="chair-paper-identity">
+          <p id="chair-paper-number" class="section-index"></p>
           <button id="paper-delete-open" type="button" class="chair-open committee-remove" aria-haspopup="dialog" data-chair-write hidden>논문 삭제</button>
         </div>
-      </div>
-      <header class="chair-detail-heading"><p id="chair-paper-number" class="section-index"></p><h2 id="chair-paper-title" tabindex="-1"></h2><div id="chair-paper-badges" class="chair-badges"></div><p id="chair-next-step" class="chair-next-step"></p></header>
+        <h2 id="chair-paper-title" tabindex="-1"></h2>
+        <div id="chair-paper-badges" class="chair-badges"></div>
+        <p id="chair-next-step" class="chair-next-step"></p>
+      </header>
       <div id="chair-paper-tabs" class="chair-tabs" role="tablist" aria-label="원고 상세">
         <button id="chair-manuscript-tab" type="button" role="tab" aria-controls="chair-manuscript-section" aria-selected="true">원고·첨부 파일</button>
         <button id="chair-review-tab" type="button" role="tab" aria-controls="chair-review-section" aria-selected="false" tabindex="-1">심사 의견</button>
