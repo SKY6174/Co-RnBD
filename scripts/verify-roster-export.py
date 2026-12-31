@@ -31,7 +31,8 @@ const list = Array.from({length:59},(_,index)=>{
 });
 const manuscripts = Array.from({length:4},(_,i)=>({
   id:'0000000'+i+'-private-paper-id',paper_no:'0000000'+i,title:i===0?'=1+1 & <제목>':'원고'+i,
-  track:i===1?'master_sci':'master_eng',status:i===2?'withdrawn':'submitted',submitted_at:time,
+  track:i===1?'master_sci':'master_eng',status:['accepted','submitted','withdrawn','accepted'][i],submitted_at:time,
+  final_presentation:['oral',null,null,'poster'][i],assigned_session:['oral_1',null,null,'poster_1'][i],
   owner_id:i===3?user.id:'other',submitter_name:'제출자'+i,submitter_affiliation:'예시대학',
   submitter_email:'submitter'+i+'@example.test',authors:'대표저자'+i,
   paper_authors:[{full_name:'대표저자'+i,sort_order:1,affiliation:'예시대학'}],
@@ -81,10 +82,13 @@ const sources = {
    label:i===3?'긴 세션 이름 '.repeat(10):'입구'+i})),
  checkin_chair_attendees:attendance,checkin_session_attendees:attendance,
  staff_list_submissions:manuscripts.map(({paper_no,title,track,status,submitted_at,submitter_name,
-       submitter_affiliation,submitter_email,authors,reviewers_assigned,reviews_submitted})=>
-       ({paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,
+       submitter_affiliation,submitter_email,authors,reviewers_assigned,reviews_submitted,final_presentation})=>
+       ({paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,final_presentation,
         ...(mode==='admin'?{}:{submitter_email}),authors,reviewers_assigned,reviews_submitted})),
- admin_paper_overview:[],review_committee:pool,staff_list_reviewers:pool,papers:manuscripts,
+ admin_paper_overview:[{assigned_session:'poster_1'},{assigned_session:'oral_1'}],
+ review_committee:pool,papers:manuscripts,
+ staff_list_reviewers:pool.map((r,i)=>({...r,affiliation:'위원대학',has_account:i!==2,
+   assigned:i<2?4:0,submitted:i<2?3:0,declined:0})),
  review_desk_pool_accounts:[{roster_id:'private-roster-1',account_id:'private-pool-id'}],
  conference_editions:edition,attendee_registrations:null,presenter_registration_eligible:false,
  profiles:mode==='empty'?{full_name:'   ',affiliation:'예시대학',email:user.email}:
@@ -113,6 +117,7 @@ function query(source,args={}) {
     if(window.deny && source.startsWith('staff_list_'))
       return resolve({error:{message:'Staff list access required'}});
     if(window.emptyPool && source==='staff_list_reviewers')return resolve({data:[]});
+    if(window.emptyPapers && source==='papers')return resolve({data:[]});
     if (source==='staff_list_registrations' && window.testCalls.includes('registration_desk_update')) {
       window.deskDuringRefresh = [document.querySelector('#staff-results').inert,
                                   document.querySelector('#staff-body').rows.length];
@@ -143,7 +148,7 @@ def local_only(route):
     return route.abort()
 
 
-def download(page, selector, count):
+def download_workbook(page, selector):
     expect(page.locator(selector)).to_be_visible()
     expect(page.locator(selector)).to_be_enabled()
     calls = page.evaluate('window.testCalls')
@@ -159,11 +164,17 @@ def download(page, selector, count):
                        'review-content-secret', 'file-id-secret', '심사자기밀', 'private-roster-', 'private-pool-id',
                        'private-member', 'private-session-', 'private-point-', 'private-qr', 'private-report']:
             assert secret not in xml
-    sheet = load_workbook(BytesIO(content)).active
-    assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref
-    assert sheet.max_row == count + 1
-    assert not any(cell.data_type == 'f' for row in sheet for cell in row)
+    book = load_workbook(BytesIO(content))
+    for sheet in book:
+        assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref
+        assert not any(cell.data_type == 'f' for row in sheet for cell in row)
     assert page.evaluate('window.testCalls') == calls
+    return book
+
+
+def download(page, selector, count):
+    sheet, = download_workbook(page, selector)
+    assert sheet.max_row == count + 1
     headers, *rows = sheet.values
     return [dict(zip(headers, row)) for row in rows]
 
@@ -219,10 +230,7 @@ def staff(page):
     page.locator('#staff-refresh').click()
     expect(page.locator('#staff-loading.error')).to_be_visible()
     expect(page.locator(button)).to_be_hidden()
-    page.goto(BASE + '/staff.html?mode=staff#reviewers')
-    expect(page.locator('#staff-results')).to_be_visible()
-    expect(page.locator(button)).to_be_hidden()
-    page.goto(BASE + '/staff.html#submissions')
+    page.goto(BASE + '/staff.html?mode=staff#submissions')
     expect(page.locator('#staff-results')).to_be_visible()
     if page.viewport_size['width'] == 390:
         page.locator('.page-subnav [data-view=list]').click()
@@ -314,6 +322,54 @@ def session_export(page, chair_only):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
+def reviewer_activity_export(page):
+    page.goto(BASE + '/staff.html?mode=staff#reviewers')
+    rows = download(page, '#staff-export', 4)
+    assert rows[2] == {'이름': '나위원', '소속기관': '위원대학', '이메일': 'waiting@example.test',
+                       '분야': '산학공동기술개발과제', '역할': '심사위원', '계정': '미가입', '활성': '아니오',
+                       '배정(계정 전체)': 0, '제출(계정 전체)': 0, '거절(계정 전체)': 0}
+    page.locator('#staff-search').fill('pool@example.test')
+    rows = download(page, '#staff-export', 2)
+    assert [r['분야'] for r in rows] == ['전문기술석사 (공학)', '전문기술석사 (자연과학)']
+    assert all((r['배정(계정 전체)'], r['제출(계정 전체)'], r['거절(계정 전체)']) == (4, 3, 0) for r in rows)
+    page.locator('#staff-search').fill('검색결과없음')
+    expect(page.locator('#staff-export')).to_be_disabled()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+def program_export(page, mode):
+    page.goto(BASE + f'/chair.html?mode={mode}&program=1#submissions')
+    page.locator('#chair-search').fill('검색결과없음')
+    page.locator('#chair-program-tab').click()
+    book = download_workbook(page, '#chair-program-export')
+    assert book.sheetnames == ['발표 유형별 목표', '세션별 편성', '분야별 접수·채택', '채택 원고']
+    targets, sessions, tracks, accepted = [list(sheet.values) for sheet in book]
+    admin = mode == 'admin'
+    oral, poster = int(mode != 'editor'), int(admin)
+    assert targets == [('발표 형태', '최소 목표(편)', '채택(편)'), ('구두', 20, oral), ('포스터', 30, poster)]
+    assert sessions == [('세션', '편성(편)'), ('구두 1', oral), ('구두 2', 0), ('구두 3', 0), ('포스터 1', poster)]
+    assert tracks[0] == ('분야', '접수(편)', '채택(편)')
+    assert [r[1:] for r in tracks[1:]] == [(2 * oral + poster, oral + poster), (1, 0), (0, 0), (0, 0)]
+    assert accepted[0] == ('접수번호', '원고 제목', '모집 분야', '제출자' if admin else '대표저자',
+                           '소속기관', '발표 형태') + (() if admin else ('배정 세션',))
+    assert len(accepted) == 1 + oral + poster
+    if oral:
+        assert accepted[1] == ('00000000', '=1+1 & <제목>', '전문기술석사 (공학 분야)',
+                               '제출자0' if admin else '대표저자0', '예시대학', '구두') + (() if admin else ('구두 1',))
+    if admin:
+        assert accepted[2][0] == '00000003' and accepted[2][-1] == '포스터'
+        calls = page.evaluate('window.testCalls')
+        assert 'admin_paper_overview' in calls and not {'papers', 'profiles', 'review_committee'}.intersection(calls)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if mode in ('admin', 'editor'):
+        page.locator('#chair-list-tab').click()
+        page.evaluate('window.deny=true' if admin else 'window.emptyPapers=true')
+        page.locator('#chair-refresh').click()
+        expect(page.locator('#chair-refresh')).to_be_enabled()
+        expect(page.locator('#chair-program-export')).to_be_disabled()
+        assert page.locator('#chair-program-export').evaluate('b => b.onclick === null')
+
+
 def pool_export(page, mode):
     page.goto(BASE + '/chair.html?mode=' + mode + '#reviewers')
     expect(page.locator('#chair-workspace')).to_be_visible()
@@ -380,8 +436,10 @@ with sync_playwright() as pw:
         committee_export(page)
         session_export(page, chair_only=False)
         session_export(page, chair_only=True)
+        reviewer_activity_export(page)
         for mode in ['chair', 'admin', 'editor']:
             pool_export(page, mode)
+            program_export(page, mode)
         chair(page, 'chair')
         chair(page, 'admin')
         for mode in ['empty', 'filled']:

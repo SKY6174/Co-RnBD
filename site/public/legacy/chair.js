@@ -1,6 +1,6 @@
 import { createClient } from '/vendor/supabase-2.57.0.js';
 import { conferenceConfig, conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
-import { exportTime, setRosterExport } from './roster-export.js';
+import { exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
@@ -20,6 +20,7 @@ let deskRole, isChief=false, canAssign=false, canRemove=false, adminView=false, 
 const DESK_ROLES = {chair:'심사 관리 위원장',co_chair:'공동위원장',program_chair:'학술위원장',associate_editor:'분야 담당 학술위원'};
 let papers=[], membersById=new Map(), busy=false;
 let papersReady = false;
+let paperRequest = 0;
 let detailRequest=0;
 let priorityFilter='all', countTimer;
 const selected = () => selectedPaper;
@@ -56,12 +57,14 @@ async function allRows(factory) {
 // Keep delegated operations on the logged staff lists. Never fetch editorial
 // details, attachments, individual reviews or the private assignment directory.
 async function loadAdminOverview() {
+  const request = paperRequest;
   const [list, sessions] = await Promise.all([
     allRows(()=>client.rpc('staff_list_submissions',{p_year:edition.year})
       .select('paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,authors,reviewers_assigned,reviews_submitted,final_presentation')
       .not('submitted_at','is',null).order('submitted_at',{ascending:false}).order('paper_no')),
     allRows(()=>client.rpc('admin_paper_overview').select('assigned_session').eq('status','accepted').order('assigned_session')),
   ]);
+  if (request !== paperRequest) return;
   papers=list;
   papersReady = true;
   renderList();
@@ -223,27 +226,37 @@ function renderCommittee() {
   ];
   setRosterExport($('#committee-export'), '심사위원 풀', edition.year, columns, rows);
 }
+const PRESENTATION_TYPES = { oral: '구두', poster: '포스터', demo: '데모' };
+const PROGRAM_SESSIONS = { oral_1: '구두 1', oral_2: '구두 2', oral_3: '구두 3', poster_1: '포스터 1' };
+
 function renderProgramStats(sessionRows) {
-  const accepted=papers.filter(paper=>paper.status==='accepted');
-  const targets=[['oral','구두 채택',20],['poster','포스터 채택',30]];
-  const sessions=[['oral_1','구두 1'],['oral_2','구두 2'],['oral_3','구두 3'],['poster_1','포스터 1']];
-  const tracks=Object.entries(TRACKS).filter(([key])=>
-    ACTIVE_TRACKS.some(([active])=>active===key)||papers.some(paper=>paper.track===key)
-  );
+  const accepted = papers.filter((paper) => paper.status === 'accepted');
+  const targets = Object.entries({ oral: 20, poster: 30 }).map(([key, target]) => ({
+    key, label: PRESENTATION_TYPES[key], target,
+    count: accepted.filter((paper) => paper.final_presentation === key).length,
+  }));
+  const sessions = Object.entries(PROGRAM_SESSIONS).map(([key, label]) => ({
+    label, count: (sessionRows ?? accepted).filter((paper) => paper.assigned_session === key).length,
+  }));
+  const tracks = Object.entries(TRACKS).filter(([key]) =>
+    ACTIVE_TRACKS.some(([active]) => active === key) || papers.some((paper) => paper.track === key)
+  ).map(([key, label]) => ({
+    label, received: papers.filter((paper) => paper.track === key).length,
+    selected: accepted.filter((paper) => paper.track === key).length,
+  }));
+  if (papersReady) setProgramExport(targets, sessions, tracks, accepted);
   $('#chair-program-stats').innerHTML=`
-    <div class="chair-program-targets">${targets.map(([key,label,target])=>{
-      const count=accepted.filter(paper=>paper.final_presentation===key).length;
+    <div class="chair-program-targets">${targets.map(({key,label,target,count})=>{
       return `<div class="chair-program-target chair-program-target-${key}">
-        <h3>${label}</h3>
+        <h3>${label} 채택</h3>
         <div class="chair-program-figure"><strong>${count}<small>편</small></strong><span>최소 ${target}편 목표</span></div>
-        <progress class="chair-program-progress" aria-label="${label} 목표" max="${target}" value="${Math.min(count,target)}"></progress>
+        <progress class="chair-program-progress" aria-label="${label} 채택 목표" max="${target}" value="${Math.min(count,target)}"></progress>
       </div>`;
     }).join('')}</div>
     <div class="chair-program-breakdown">
       <section aria-labelledby="chair-session-title">
         <h3 id="chair-session-title">세션별 편성</h3>
-        <dl class="chair-program-sessions">${sessions.map(([key,label])=>{
-          const count=(sessionRows || accepted).filter(paper=>paper.assigned_session===key).length;
+        <dl class="chair-program-sessions">${sessions.map(({label,count})=>{
           return `<div><dt>${label}</dt><dd>${count}<small>편</small></dd></div>`;
         }).join('')}</dl>
       </section>
@@ -252,9 +265,7 @@ function renderProgramStats(sessionRows) {
         <div class="chair-program-tracks">
           <table class="chair-data-table" aria-labelledby="chair-track-title">
             <thead><tr><th scope="col">분야</th><th scope="col">접수</th><th scope="col">채택</th></tr></thead>
-            <tbody>${tracks.map(([key,label])=>{
-              const received=papers.filter(paper=>paper.track===key).length;
-              const selected=accepted.filter(paper=>paper.track===key).length;
+            <tbody>${tracks.map(({label,received,selected})=>{
               return `<tr><th scope="row">${esc(label)}</th><td>${received}</td><td>${selected}</td></tr>`;
             }).join('')}</tbody>
           </table>
@@ -262,6 +273,29 @@ function renderProgramStats(sessionRows) {
       </section>
     </div>`;
 }
+function setProgramExport(targets, sessions, tracks, accepted) {
+  const columns = [
+    ...paperIdentityColumns(),
+    ['발표 형태', 16, (p) => PRESENTATION_TYPES[p.final_presentation] || '추후 결정'],
+  ];
+  // The admin query supplies only session totals, with no paper-to-session link.
+  if (!adminView) columns.push(['배정 세션', 16, (p) => PROGRAM_SESSIONS[p.assigned_session] || '추후 편성']);
+  const sheets = [
+    { title: '발표 유형별 목표', rows: targets, columns: [
+      ['발표 형태', 18, (r) => r.label], ['최소 목표(편)', 20, (r) => r.target], ['채택(편)', 15, (r) => r.count],
+    ] },
+    { title: '세션별 편성', rows: sessions, columns: [
+      ['세션', 18, (r) => r.label], ['편성(편)', 15, (r) => r.count],
+    ] },
+    { title: '분야별 접수·채택', rows: tracks, columns: [
+      ['분야', 38, (r) => r.label], ['접수(편)', 15, (r) => r.received], ['채택(편)', 15, (r) => r.selected],
+    ] },
+    { title: '채택 원고', rows: accepted, columns },
+  ];
+  setWorkbookExport($('#chair-program-export'), '발표 편성', edition.year, papers.length ? sheets : [],
+    `채택 ${accepted.length.toLocaleString('ko-KR')}편`);
+}
+
 function matches(p,status) {
   const pending=['submitted','under_review'].includes(p.status);
   if(status==='all')return true;
@@ -282,20 +316,28 @@ const finalStatus = (p) => p.status !== 'accepted' ? '' : !latestFinal(p) ? '최
   : finalConfirmed(p) ? '최종본 확인 완료' : '최종본 확인 대기';
 
 function clearPaperExports() {
+  paperRequest++;
   papersReady = false;
-  for (const button of [$('#chair-dashboard-export'), $('#chair-list-export')]) {
+  for (const button of [$('#chair-dashboard-export'), $('#chair-list-export'), $('#chair-program-export')]) {
     button.disabled = true;
     button.onclick = null;
+    button.textContent = '엑셀 다운로드';
   }
 }
 
-function paperColumns() {
-  const columns = [
+function paperIdentityColumns() {
+  return [
     ['접수번호', 15, (p) => adminView ? p.paper_no : p.id.slice(0, 8).toUpperCase()],
     ['원고 제목', 56, (p) => p.title],
     ['모집 분야', 30, (p) => TRACKS[p.track] || p.track],
     [adminView ? '제출자' : '대표저자', 16, (p) => adminView ? p.submitter_name : sortedAuthors(p)[0]?.full_name || p.contact_name],
     ['소속기관', 26, (p) => adminView ? p.submitter_affiliation : sortedAuthors(p)[0]?.affiliation],
+  ];
+}
+
+function paperColumns() {
+  const columns = [
+    ...paperIdentityColumns(),
     ['제출일(KST)', 22, (p) => exportTime(p.submitted_at)],
     ['원고 상태', 16, (p) => STATUS[p.status] || p.status],
     ['심사 배정(명)', 17, (p) => adminView ? p.reviewers_assigned : activeReviews(p).length],
