@@ -232,20 +232,27 @@ def local_only(route):
     return route.abort()
 
 
-def download_workbook(page, selector):
+def read_workbook(page, selector):
+    template = selector.endswith('-template')
     expect(page.locator(selector)).to_be_visible()
     expect(page.locator(selector)).to_be_enabled()
+    if template:
+        expect(page.locator(selector)).to_contain_text('엑셀서식')
     calls = page.evaluate('window.testCalls')
     with page.expect_download() as event, page.expect_response(EXPORT) as response:
         page.locator(selector).click()
     assert response.value.status == 200
     file = event.value
     report = response.value.request.post_data_json['report']
-    assert normalize('NFC', file.suggested_filename) == f'Co-RnBD_2026_{report}.xlsx'
+    suffix = '_서식' if template else ''
+    assert normalize('NFC', file.suggested_filename) == f'Co-RnBD_2026_{report}{suffix}.xlsx'
     content = file.path().read_bytes()
     with ZipFile(BytesIO(content)) as archive:
         assert archive.testzip() is None
         xml = ''.join(archive.read(path).decode() for path in archive.namelist())
+        if template:
+            for value in ['@example.test', '예시대학', '가위원', '입구0', '참가자001', '기계 · 설계']:
+                assert value not in xml
         for secret in ['private-desk-id-', 'private-paper-id', 'reviewer-id-secret',
                        'review-content-secret', 'file-id-secret', '심사자기밀', 'private-roster-', 'private-pool-id',
                        'private-member', 'private-session-', 'private-point-', 'private-qr', 'private-report',
@@ -253,9 +260,76 @@ def download_workbook(page, selector):
             assert secret not in xml
     book = load_workbook(BytesIO(content))
     for sheet in book:
-        assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref
+        assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == sheet.dimensions
         assert not any(cell.data_type == 'f' for row in sheet for cell in row)
+        assert sheet.print_title_rows == '$1:$1' and sheet.page_setup.fitToWidth == 1
+        assert sheet['A1'].font.bold and sheet['A1'].fill.patternType == 'solid'
+        if sheet.max_row >= 3:
+            assert sheet['A2'].fill.fgColor != sheet['A3'].fill.fgColor
+        if template:
+            assert sheet.max_row == 101
+            if sheet.title == '심사위원 풀':
+                assert any(rule.type == 'expression' and 'COUNTIF($B$2:$B$101,B2)' in rule.formula[0]
+                           for region in sheet.conditional_formatting if 'B2' in region.sqref
+                           for rule in region.rules)
+            assert all(cell.value is None and cell.has_style for row in sheet.iter_rows(min_row=2) for cell in row)
+        if sheet.max_row > 1:
+            check_columns(sheet, 'mode=admin' in page.url)
     assert page.evaluate('window.testCalls') == calls
+    return report, book
+
+
+def check_columns(sheet, admin):
+    fields = {cell.value: cell.column_letter for cell in sheet[1]}
+    for label, column in fields.items():
+        if label.endswith('(KST)'):
+            expected = 'yyyy-mm-dd hh:mm'
+        elif label in {'등록연번', '등록번호', '접수번호'}:
+            expected = '@'
+        elif label.endswith(('(명)', '(편)', '(원)', '(계정 전체)')) or label == '발표 수':
+            expected = '#,##0'
+        else:
+            continue
+        assert sheet[column + '2'].number_format == expected, (sheet.title, label)
+
+    def choices(label):
+        column = fields[label]
+        for rule in sheet.data_validations.dataValidation:
+            if rule.type == 'list' and column + '2' in rule:
+                assert column + str(sheet.max_row) in rule and not rule.showDropDown
+                return set(rule.formula1.strip('"').split(','))
+        return set()
+
+    if sheet.title == '심사위원 풀':
+        assert choices('상태') == {'활성', '일부 활성', '비활성'}
+        if admin:
+            assert choices('계정 등록') == {'등록됨', '연결 대기'} and '전문 분야' not in fields
+        else:
+            assert choices('계정 연결') == {'계정 연결 완료', '계정 연결 대기'}
+        assert not choices('담당 분야') and not choices('역할')
+        assert any(fields['상태'] + '2' in rule.sqref for rule in sheet.conditional_formatting)
+    elif sheet.title == '논문 투고':
+        assert '접수' in choices('상태') and ('초안' in choices('상태')) == (not admin)
+    elif sheet.title in {'심사 현황', '접수 원고', '접수·판정 통계'}:
+        assert ('접수' if sheet.title == '접수·판정 통계' else '제출 완료') in choices('원고 상태')
+    elif sheet.title == '등록자 명단':
+        assert '취소' in choices('등록 상태')
+    elif sheet.title == '참가신청':
+        assert '취소됨' in choices('상태')
+
+
+def download_workbook(page, selector):
+    report, book = read_workbook(page, selector)
+    # Exercise every report and role, without downloading the same blank file for each filter.
+    key = (report, page.url)
+    if key not in checked_templates:
+        title, template = read_workbook(page, selector.removesuffix('-export') + '-template')
+        assert title == report and template.sheetnames == book.sheetnames
+        for blank, filled in zip(template, book):
+            assert next(blank.values) == next(filled.values)
+            if filled.max_row > 1:
+                assert [cell.number_format for cell in blank[2]] == [cell.number_format for cell in filled[2]]
+        checked_templates.add(key)
     return book
 
 
@@ -312,11 +386,13 @@ def staff(page):
     assert download(page, button, 1)[0]['등록 상태'] == '취소'
     search.fill('매칭없음')
     expect(page.locator(button)).to_be_disabled()
+    assert read_workbook(page, '#staff-template')[0] == '등록자 명단'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.evaluate('window.deny=true')
     page.locator('#staff-refresh').click()
     expect(page.locator('#staff-loading.error')).to_be_visible()
     expect(page.locator(button)).to_be_hidden()
+    expect(page.locator('#staff-template')).to_be_hidden()
     page.goto(BASE + '/staff.html?mode=staff#submissions')
     expect(page.locator('#staff-results')).to_be_visible()
     if page.viewport_size['width'] == 390:
@@ -347,10 +423,21 @@ def member_export(page):
     page.locator('#staff-search').fill('검색결과없음')
     expect(page.locator('#staff-export')).to_be_disabled()
     page.locator('#staff-reset').click()
-    page.evaluate('window.deny=true')
-    page.locator('#staff-refresh').click()
+    # Refresh while authorization is pending. A late response must not save a stale workbook.
+    assert page.evaluate("""async () => {
+        const saved = [], original = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function() { saved.push(this.download); };
+        try {
+            const pending = document.querySelector('#staff-template').onclick();
+            window.deny = true;
+            document.querySelector('#staff-refresh').click();
+            await pending;
+            return saved;
+        } finally { HTMLAnchorElement.prototype.click = original; }
+    }""") == []
     expect(page.locator('#staff-loading.error')).to_be_visible()
     expect(page.locator('#staff-export')).to_be_hidden()
+    assert page.locator('#staff-template').evaluate('b => b.disabled && b.onclick === null')
 
 
 def committee_export(page):
@@ -397,12 +484,13 @@ def session_export(page):
     expect(page.locator('#staff-body')).to_contain_text('아직 등록된 항목이 없습니다')
     expect(page.locator('#staff-export')).to_be_disabled()
     assert page.locator('#staff-export').evaluate('b => b.onclick === null')
+    assert read_workbook(page, '#staff-template')[0] == '세션 참석 현황'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
 def view_only(page):
     def no_export():
-        buttons = page.locator('button[id$="-export"]')
+        buttons = page.locator('button[id$="-export"], button[id$="-template"]')
         assert buttons.count() and buttons.evaluate_all('items => items.every(b => b.hidden && b.onclick === null)')
 
     page.goto(BASE + '/staff.html?mode=session#session_chairs')
@@ -425,12 +513,14 @@ def view_only(page):
     no_export()
 
     # The initial UI sees a secretariat assignment. The live role check no longer does.
-    page.goto(BASE + '/staff.html?mode=revoked#reviewers')
-    with page.expect_response(EXPORT) as response:
-        page.locator('#staff-export').click()
-    assert response.value.status == 403
-    expect(page.locator('#staff-export')).to_be_hidden()
-    no_export()
+    for kind in ['export', 'template']:
+        selector = '#staff-' + kind
+        page.goto(BASE + f'/staff.html?mode=revoked&kind={kind}#reviewers')
+        with page.expect_response(EXPORT) as response:
+            page.locator(selector).click()
+        assert response.value.status == 403
+        expect(page.locator(selector)).to_be_hidden()
+        no_export()
 
 
 def reviewer_activity_export(page):
@@ -479,6 +569,11 @@ def program_export(page, mode):
         expect(page.locator('#chair-refresh')).to_be_enabled()
         expect(page.locator('#chair-program-export')).to_be_disabled()
         assert page.locator('#chair-program-export').evaluate('b => b.onclick === null')
+        if admin:
+            assert page.locator('#chair-program-template').evaluate('b => b.disabled && b.onclick === null')
+        else:
+            page.locator('#chair-program-tab').click()
+            assert read_workbook(page, '#chair-program-template')[1].sheetnames == book.sheetnames
 
 
 def monitor_export(page, mode):
@@ -529,13 +624,21 @@ def monitor_export(page, mode):
     search.fill('검색결과없음')
     expect(page.locator('#monitor-paper-export')).to_be_disabled()
     assert download_workbook(page, '#monitor-export')['논문 투고'].max_row == 1
+    if page.viewport_size['width'] == 390:
+        page.locator('.monitor-jump [href="#monitor-registration"]').click()
+    page.locator('#monitor-registration-search').fill('검색결과없음')
+    expect(page.locator('#monitor-export')).to_be_disabled()
+    assert read_workbook(page, '#monitor-template')[1].sheetnames == book.sheetnames
+    if page.viewport_size['width'] == 390:
+        page.locator('.monitor-jump [href="#monitor-papers"]').click()
     page.locator('#monitor-paper-reset').click()
     page.evaluate('window.deny=true')
     page.locator('#monitor-refresh').click()
     expect(page.locator('#monitor-message.error')).to_be_visible()
-    for selector in ['#monitor-export', '#monitor-registration-export', '#monitor-paper-export']:
-        expect(page.locator(selector)).to_be_disabled()
-        assert page.locator(selector).evaluate('b => b.onclick === null')
+    for prefix in ['#monitor', '#monitor-registration', '#monitor-paper']:
+        for suffix in ['-export', '-template']:
+            expect(page.locator(prefix + suffix)).to_be_disabled()
+            assert page.locator(prefix + suffix).evaluate('b => b.onclick === null')
 
 
 def pool_export(page, mode):
@@ -545,6 +648,7 @@ def pool_export(page, mode):
     if mode == 'editor':
         expect(page.locator('#chair-committee-tab')).to_be_hidden()
         expect(button).to_be_disabled()
+        expect(page.locator('#committee-template')).to_be_disabled()
         return
     rows = download(page, '#committee-export', 3)
     expect(page.locator('#committee-list tr')).to_have_count(3)
@@ -560,10 +664,12 @@ def pool_export(page, mode):
         expect(page.locator('#committee-count')).to_contain_text('불러오지 못했습니다')
         expect(button).to_be_disabled()
         assert button.evaluate('b => b.onclick === null')
+        assert page.locator('#committee-template').evaluate('b => b.disabled && b.onclick === null')
         page.evaluate('window.deny=false; window.emptyPool=true')
         page.locator('#chair-committee-tab').click()
         expect(page.locator('.chair-roster-empty')).to_be_visible()
         expect(button).to_be_disabled()
+        assert read_workbook(page, '#committee-template')[0] == '심사위원 풀'
     else:
         assert rows[0]['전문 분야'] == '기계 · 설계 · 재료'
         assert rows[0]['계정 연결'] == '계정 연결 완료' and rows[1]['계정 연결'] == '계정 연결 대기'
@@ -613,6 +719,7 @@ with supabase_fixture(), sync_playwright() as pw:
     engine = {'chromium': pw.chromium, 'webkit': pw.webkit}[os.getenv('BROWSER', 'chromium')]
     browser = engine.launch(executable_path=os.getenv('BROWSER_PATH'))
     for width in [1440, 390]:
+        checked_templates = set()
         context = browser.new_context(viewport={'width': width, 'height': 844}, locale='ko-KR',
                                       service_workers='block', reduced_motion='reduce')
         context.route('**/*', local_only)
@@ -637,12 +744,13 @@ with supabase_fixture(), sync_playwright() as pw:
         chair(page, 'admin')
         for mode in ['super_admin', 'admin', 'none']:
             monitor_export(page, mode)
+        assert {report for report, _ in checked_templates} == REPORTS
         for mode in ['empty', 'filled']:
             page.goto(BASE + '/registration.html?mode=' + mode)
             expect(page.locator('#registration-sign-out')).to_be_visible()
             expect(page.locator('#registration-form')).to_be_visible(visible=mode == 'filled')
             expect(page.locator('#registration-apply')).to_contain_text('본인')
         assert not errors, errors
-        print(f'PASS: {width}px roster exports, desk position and registration name')
+        print(f'PASS: {width}px {len(REPORTS)} roster templates and exports, desk position and registration name')
         context.close()
     browser.close()

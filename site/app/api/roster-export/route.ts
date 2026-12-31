@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { formats, styles } from "./workbook-styles";
 
 // These fixed names are the only text interpolated into the workbook XML.
 // No row, search term or personal detail is submitted to this endpoint.
@@ -15,24 +16,11 @@ function sheetNames(report: string) {
 const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SHEET = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const styles = `<styleSheet xmlns="${SHEET}">
-  <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm"/></numFmts>
-  <fonts count="2"><font><sz val="11"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/></font></fonts>
-  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF155841"/><bgColor indexed="64"/></patternFill></fill></fills>
-  <borders count="1"><border/></borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="4">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
-    <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-    <xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-  </cellXfs>
-  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`;
 
 function workbookFiles(sheets: string[]) {
   const paths = sheets.map((_, i) => `worksheets/sheet${i + 1}.xml`);
+  const printTitles = sheets.map((sheet, i) =>
+    `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${sheet}'!$1:$1</definedName>`).join('');
   const relationships = (items: string[][]) => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.map(([type, path], i) =>
     `<Relationship Id="rId${i + 1}" Type="${REL}/${type}" Target="${path}"/>`).join('')}</Relationships>`;
   return {
@@ -45,7 +33,7 @@ function workbookFiles(sheets: string[]) {
     </Types>`,
     '_rels/.rels': relationships([['officeDocument', 'xl/workbook.xml']]),
     'xl/workbook.xml': `<workbook xmlns="${SHEET}" xmlns:r="${REL}"><sheets>${sheets.map((sheet, i) =>
-      `<sheet name="${sheet}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+      `<sheet name="${sheet}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${printTitles}</definedNames></workbook>`,
     'xl/_rels/workbook.xml.rels': relationships([...paths.map((path) => ['worksheet', path]), ['styles', 'styles.xml']]),
     'xl/styles.xml': styles,
   };
@@ -88,7 +76,7 @@ export async function POST(request: Request) {
     }
     const sheets = sheetNames(report);
     return Response.json({
-      userId: user.id, role, staffRole: staff_role, deskRole: desk_role, year, sheets, files: workbookFiles(sheets),
+      userId: user.id, role, staffRole: staff_role, deskRole: desk_role, year, sheets, formats, files: workbookFiles(sheets),
     }, { headers });
   } catch {
     return deny(503);

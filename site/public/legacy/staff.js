@@ -1,5 +1,5 @@
 import { portalSession, conferenceClient, escapeHtml, requireData } from './conference-client.js';
-import { configureRosterExports, exportTime, setRosterExport } from './roster-export.js';
+import { clearRosterExport, configureRosterExports, exportTime, setRosterExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ROLES = { chair: '위원장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
@@ -120,17 +120,17 @@ const LISTS = {
       ['부서·학과', 24, (r) => r.department],
       ['직위', 16, (r) => r.position_title],
       ['이메일', 34, (r) => r.email],
-      ['등록 상태', 16, (r) => label(REG_STATES, r.status)],
-      ['운영진 역할', 18, (r) => ROLES[r.appointment]],
-      ['자동 등록', 15, (r) => r.staff_registered ? '예' : '아니요'],
-      ['참가 구분', 21, (r) => label(CATEGORIES, r.category)],
+      ['등록 상태', 16, (r) => label(REG_STATES, r.status), Object.values(REG_STATES)],
+      ['운영진 역할', 18, (r) => ROLES[r.appointment], Object.values(ROLES)],
+      ['자동 등록', 15, (r) => r.staff_registered ? '예' : '아니요', ['예', '아니요']],
+      ['참가 구분', 21, (r) => label(CATEGORIES, r.category), Object.values(CATEGORIES)],
       ['참가일', 27, (r) => (r.attendance_days || []).join(', ')],
-      ['납부 상태', 18, (r) => label(PAYMENT, r.payment_status)],
-      ['등록비(원)', 16, (r) => r.fee_amount],
-      ['납부 방법', 15, (r) => METHODS[r.payment_method]],
-      ['납부일(KST)', 22, (r) => exportTime(r.paid_at)],
-      ['체크인(KST)', 22, (r) => exportTime(r.checked_in_at)],
-      ['신청일(KST)', 22, (r) => exportTime(r.applied_at)],
+      ['납부 상태', 18, (r) => label(PAYMENT, r.payment_status), Object.values(PAYMENT)],
+      ['등록비(원)', 16, (r) => r.fee_amount, 'number'],
+      ['납부 방법', 15, (r) => METHODS[r.payment_method], Object.values(METHODS)],
+      ['납부일(KST)', 22, (r) => exportTime(r.paid_at), 'time'],
+      ['체크인(KST)', 22, (r) => exportTime(r.checked_in_at), 'time'],
+      ['신청일(KST)', 22, (r) => exportTime(r.applied_at), 'time'],
     ],
     search: '등록연번, 등록번호, 이름, 소속, 이메일, 입금자명',
     searchExtra: (r) => (r.full_name || '').replace(/\s+/g, '') + r.registration_serial,
@@ -175,18 +175,18 @@ const LISTS = {
     exportColumns: [
       ['접수번호', 15, (r) => r.paper_no],
       ['원고 제목', 56, (r) => r.title],
-      ['모집 분야', 30, (r) => label(TRACKS, track(r))],
+      ['모집 분야', 30, (r) => label(TRACKS, track(r)), Object.values(TRACKS)],
       ['제출자', 16, (r) => r.submitter_name],
       ['소속기관', 26, (r) => r.submitter_affiliation],
       ['이메일', 34, (r) => r.submitter_email],
       ['저자', 40, (r) => r.authors],
-      ['제출일(KST)', 22, (r) => exportTime(r.submitted_at)],
-      ['심사 단계', 16, (r) => STAGES[stage(r)]],
-      ['심사 배정(명)', 17, (r) => r.reviewers_assigned],
-      ['심사 제출(명)', 17, (r) => r.reviews_submitted],
-      ['원고 상태', 16, (r) => label(PAPER_STATES, r.status)],
-      ['희망 발표', 15, (r) => label(PRESENTATIONS, r.preferred_presentation)],
-      ['확정 발표', 15, (r) => label(FINAL_TYPES, finalType(r))],
+      ['제출일(KST)', 22, (r) => exportTime(r.submitted_at), 'time'],
+      ['심사 단계', 16, (r) => STAGES[stage(r)], Object.values(STAGES)],
+      ['심사 배정(명)', 17, (r) => r.reviewers_assigned, 'number'],
+      ['심사 제출(명)', 17, (r) => r.reviews_submitted, 'number'],
+      ['원고 상태', 16, (r) => label(PAPER_STATES, r.status), Object.values(PAPER_STATES)],
+      ['희망 발표', 15, (r) => label(PRESENTATIONS, r.preferred_presentation), Object.values(PRESENTATIONS)],
+      ['확정 발표', 15, (r) => label(FINAL_TYPES, finalType(r)), Object.values(FINAL_TYPES)],
     ],
     search: '접수번호, 원고 제목, 제출자, 저자',
     filters: [
@@ -234,13 +234,13 @@ const LISTS = {
       ['이름', 16, (r) => r.display_name],
       ['소속기관', 26, (r) => r.affiliation],
       ['이메일', 34, (r) => r.email],
-      ['분야', 30, reviewerTrack],
-      ['역할', 24, reviewerRole],
-      ['계정', 15, reviewerAccount],
-      ['활성', 12, reviewerActive],
-      ['배정(계정 전체)', 21, (r) => r.assigned],
-      ['제출(계정 전체)', 21, (r) => r.submitted],
-      ['거절(계정 전체)', 21, (r) => r.declined],
+      ['분야', 30, reviewerTrack, Object.values(TRACKS)],
+      ['역할', 24, reviewerRole, Object.values(COMMITTEE)],
+      ['계정', 15, reviewerAccount, ['연결됨', '미가입']],
+      ['활성', 12, reviewerActive, ['예', '아니오']],
+      ['배정(계정 전체)', 21, (r) => r.assigned, 'number'],
+      ['제출(계정 전체)', 21, (r) => r.submitted, 'number'],
+      ['거절(계정 전체)', 21, (r) => r.declined, 'number'],
     ],
     search: '이름, 소속, 이메일, 분야',
     columns: [
@@ -259,17 +259,17 @@ const LISTS = {
     get exportColumns() {
       return [
         ['세션명', 42, (r) => r.session_title],
-        ['발표 유형', 15, (r) => label(PRESENTATIONS, r.session_type)],
+        ['발표 유형', 15, (r) => label(PRESENTATIONS, r.session_type), Object.values(PRESENTATIONS)],
         ['장소', 22, (r) => r.room],
-        ['시작(KST)', 22, (r) => exportTime(r.starts_at)],
-        ['종료(KST)', 22, (r) => exportTime(r.ends_at)],
+        ['시작(KST)', 22, (r) => exportTime(r.starts_at), 'time'],
+        ['종료(KST)', 22, (r) => exportTime(r.ends_at), 'time'],
         ['좌장 이름', 16, (r) => r.chair_name],
         ['소속기관', 26, (r) => r.chair_affiliation],
         ...(sessionChairOnly ? [] : [['이메일', 34, (r) => r.chair_email]]),
-        ['발표 수', 13, (r) => r.presentations],
-        ['보고서', 14, (r) => r.report_submitted_at ? '제출' : '미제출'],
-        ['제출일(KST)', 22, (r) => exportTime(r.report_submitted_at)],
-        ['공개 여부', 15, (r) => r.is_published ? '공개' : '비공개'],
+        ['발표 수', 13, (r) => r.presentations, 'number'],
+        ['보고서', 14, (r) => r.report_submitted_at ? '제출' : '미제출', ['제출', '미제출']],
+        ['제출일(KST)', 22, (r) => exportTime(r.report_submitted_at), 'time'],
+        ['공개 여부', 15, (r) => r.is_published ? '공개' : '비공개', ['공개', '비공개']],
       ];
     },
     search: '세션명, 좌장 이름, 소속, 이메일',
@@ -289,17 +289,16 @@ const LISTS = {
     get exportColumns() {
       const selected = $('#staff-session-point').value;
       const point = sessionPoints.find((row) => row.point_id === selected);
-      if (!point) return null;
-      const name = sessionName(point);
-      const start = exportTime(point.starts_at);
+      const name = point ? sessionName(point) : '';
+      const start = exportTime(point?.starts_at);
       return [
         ['세션명', 42, () => name],
-        ['시작(KST)', 22, () => start],
+        ['시작(KST)', 22, () => start, 'time'],
         ['이름', 16, (r) => r.full_name],
         ['소속기관', 26, (r) => r.affiliation],
         ...(sessionChairOnly ? [] : [
           ['등록연번', 14, (r) => String(r.registration_serial ?? '')],
-          ['스캔 시각(KST)', 22, (r) => exportTime(r.scanned_at)],
+          ['스캔 시각(KST)', 22, (r) => exportTime(r.scanned_at), 'time'],
         ]),
       ];
     },
@@ -330,9 +329,9 @@ const LISTS = {
       ['소속기관', 26, (r) => r.affiliation],
       ['이메일', 34, (r) => r.email],
       ['가입 방식', 24, providerText],
-      ['이메일 인증', 17, verificationText],
-      ['가입일(KST)', 22, (r) => exportTime(r.signed_up_at)],
-      ['최근 로그인(KST)', 23, (r) => exportTime(r.last_sign_in_at)],
+      ['이메일 인증', 17, verificationText, ['인증 완료', '인증 전']],
+      ['가입일(KST)', 22, (r) => exportTime(r.signed_up_at), 'time'],
+      ['최근 로그인(KST)', 23, (r) => exportTime(r.last_sign_in_at), 'time'],
       ['같은 이름의 계정', 38, (r) => r.nameNote],
     ],
     search: '이름, 소속, 이메일',
@@ -370,10 +369,10 @@ const LISTS = {
       ['이름', 16, (r) => r.full_name],
       ['소속기관', 26, (r) => r.affiliation],
       ['이메일', 34, (r) => r.email],
-      ['역할', 17, (r) => label(ORG_ROLES, r.staff_role)],
-      ['계정 상태', 18, (r) => label(ACCOUNT_STATES, r.account_state)],
-      ['열람 기한(KST)', 22, (r) => exportTime(r.expires_at)],
-      ['최근 열람(KST)', 22, (r) => exportTime(r.last_access_at)],
+      ['역할', 17, (r) => label(ORG_ROLES, r.staff_role), Object.values(ORG_ROLES)],
+      ['계정 상태', 18, (r) => label(ACCOUNT_STATES, r.account_state), Object.values(ACCOUNT_STATES)],
+      ['열람 기한(KST)', 22, (r) => exportTime(r.expires_at), 'time'],
+      ['최근 열람(KST)', 22, (r) => exportTime(r.last_access_at), 'time'],
     ],
     search: '이름, 소속, 이메일',
     filters: [
@@ -440,12 +439,6 @@ function renderFilters() {
   });
 }
 
-function clearExport() {
-  const button = $('#staff-export');
-  button.disabled = true;
-  button.onclick = null;
-}
-
 function render(preserveScroll = false) {
   const spec = LISTS[current];
   const columns = current === 'registrations' && rows.some((row) => row.desk?.id)
@@ -459,13 +452,7 @@ function render(preserveScroll = false) {
     return Array.isArray(actual) ? actual.includes(value) : value === actual;
   }) && (!search || spec.searchExtra?.(row).toLocaleLowerCase().includes(search) || columns.some(([, main, sub]) =>
     detail(main(row), sub?.(row)).toLocaleLowerCase().includes(search))));
-  const button = $('#staff-export');
-  const { exportColumns } = spec;
-  if (exportColumns) setRosterExport(button, spec.exportTitle ?? spec.title, edition.year, exportColumns, visible);
-  else {
-    clearExport();
-    button.hidden = true;
-  }
+  setRosterExport($('#staff-export'), spec.exportTitle ?? spec.title, edition.year, spec.exportColumns, visible);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const startIndex = (page - 1) * PAGE_SIZE;
@@ -559,7 +546,8 @@ async function load(list, refresh = false, deskButton = null) {
     $('#staff-search').value = '';
     $('#staff-filter-fields').replaceChildren();
   }
-  clearExport();
+  // Disable both files without shifting the currently processed registration row.
+  clearRosterExport($('#staff-export'), { keepLayout: Boolean(deskButton) });
   if (!deskButton) {
     rows = [];
     $('#staff-body').replaceChildren();
@@ -624,7 +612,7 @@ async function load(list, refresh = false, deskButton = null) {
     return true;
   } catch (error) {
     if (controller.signal.aborted) return;
-    clearExport();
+    clearRosterExport($('#staff-export'));
     rows = [];
     $('#staff-body').replaceChildren();
     $('#staff-summary').replaceChildren();
@@ -790,7 +778,7 @@ async function start() {
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== user.id)) {
         request?.abort();
-        clearExport();
+        clearRosterExport($('#staff-export'));
         rows = [];
         $('#staff-body').replaceChildren();
         $('#staff-workspace').hidden = true;

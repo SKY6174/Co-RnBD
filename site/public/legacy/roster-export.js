@@ -51,29 +51,110 @@ function xmlText(value) {
     .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-function cell(ref, value, heading = false) {
-  if (value == null || value === '') return '';
-  if (value instanceof Date) {
-    // Excel stores a local wall clock in fractional days. All exported times are KST.
-    const serial = value.getTime() / 86400000 + 25569 + 9 / 24;
-    return Number.isFinite(serial) ? `<c r="${ref}" s="2"><v>${serial}</v></c>` : '';
-  }
-  if (Number.isFinite(value)) return `<c r="${ref}" s="3"><v>${value}</v></c>`;
-  // User text, including strings starting with "=" and zero-padded IDs, is never a formula.
-  return `<c r="${ref}" s="${heading ? 1 : 0}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
+const TEMPLATE_ROWS = 100;
+const letter = (i) => String.fromCharCode(65 + i);
+
+// Each column declares a fixed input type or allowed labels. Never infer options
+// from the roster, even when some of the filtered values are missing.
+const STATUS_COLORS = [
+  ['활성', '계정 연결 완료', '등록됨', '연결됨', '참가 확정', '납부 확인', '인증 완료', '채택', '제출', '최종본 확인 완료'],
+  ['일부 활성', '계정 연결 대기', '연결 대기', '가입 대기', '인증 대기', '인증 전', '확인 대기', '납부 확인 전', '심사 중', '판정 대기', '수정 요청', '미제출', '최종본 확인 대기', '최종본 미제출'],
+  ['비활성', '미가입', '취소', '취소됨', '환불', '반려', '철회'],
+];
+
+function inputRules(columns, end, title, blank) {
+  if (end < 2) return '';
+  const colors = [], validations = [];
+  let priority = 1;
+  columns.forEach(([label, , , kind], i) => {
+    const range = `${letter(i)}2:${letter(i)}${end}`;
+    let rule, hint, formula;
+    if (Array.isArray(kind)) {
+      const list = kind.join(',');
+      if (!list || list.length > 253 || kind.some((option) => /[",\r\n]/.test(option))) {
+        throw new RangeError('Invalid Excel dropdown');
+      }
+      rule = 'type="list"';
+      formula = `"${xmlText(list)}"`;
+      hint = '목록에서 한 항목을 선택하세요.';
+      const matches = kind.map((option) => {
+        const id = STATUS_COLORS.findIndex((values) => values.includes(option));
+        return id < 0 ? '' : `<cfRule type="cellIs" operator="equal" dxfId="${id}" priority="${priority++}"><formula>"${xmlText(option)}"</formula></cfRule>`;
+      }).join('');
+      if (matches) colors.push(`<conditionalFormatting sqref="${range}">${matches}</conditionalFormatting>`);
+    } else if (kind === 'number') {
+      rule = 'type="whole" operator="greaterThanOrEqual"';
+      formula = '0';
+      hint = '0 이상의 정수를 입력하세요.';
+    } else if (kind === 'time') {
+      rule = 'type="date" operator="greaterThanOrEqual"';
+      formula = '1';
+      hint = '한국 시각으로 연-월-일 시:분을 입력하세요.';
+    } else if (title === '심사위원 풀' && ['가입 이메일', '담당 분야', '역할'].includes(label)) {
+      if (blank && label === '가입 이메일') {
+        const col = letter(i);
+        const duplicate = `AND(${col}2&lt;&gt;"",COUNTIF($${col}$2:$${col}$${end},${col}2)&gt;1)`;
+        colors.push(`<conditionalFormatting sqref="${range}"><cfRule type="expression" dxfId="2" priority="${priority++}"><formula>${duplicate}</formula></cfRule></conditionalFormatting>`);
+      }
+      const prompt = label === '가입 이메일' ? '같은 가입 이메일은 한 행에 작성하세요.' : '여러 항목은 셀 안에서 줄을 바꿔 입력하세요.';
+      validations.push(`<dataValidation type="none" sqref="${range}" showInputMessage="1" promptTitle="${label}" prompt="${prompt}"/>`);
+      return;
+    } else return;
+    validations.push(`<dataValidation ${rule} allowBlank="1" sqref="${range}" showInputMessage="1" showErrorMessage="1"
+      promptTitle="${xmlText(label)}" prompt="${hint}" errorTitle="입력값 확인" error="${hint}"><formula1>${formula}</formula1></dataValidation>`);
+  });
+  const rules = validations.length ? `<dataValidations count="${validations.length}">${validations.join('')}</dataValidations>` : '';
+  return colors.join('') + rules;
 }
 
-function worksheet({ columns, rows }) {
-  const letter = (i) => String.fromCharCode(65 + i);
+function cell(ref, value, style) {
+  const start = `<c r="${ref}" s="${style}"`;
+  if (value instanceof Date) {
+    // Excel stores a local wall clock in fractional days. All exported times are KST.
+    value = value.getTime() / 86400000 + 25569 + 9 / 24;
+    if (!Number.isFinite(value)) value = null;
+  }
+  if (value == null || value === '') return start + '/>';
+  if (Number.isFinite(value)) return `${start}><v>${value}</v></c>`;
+  // User text, including strings starting with "=" and zero-padded IDs, is never a formula.
+  return `${start} t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
+}
+
+function worksheet({ title, columns, rows }, { formats, year }, blank) {
   if (!columns.length || columns.length > 26) throw new RangeError('Expected 1–26 roster columns');
+  const size = blank ? TEMPLATE_ROWS : rows.length;
+  const range = `A1:${letter(columns.length - 1)}${size + 1}`;
   const widths = columns.map(([, width], i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('');
-  const headings = columns.map(([label], i) => cell(letter(i) + '1', label, true)).join('');
-  const body = rows.map((row, j) => `<row r="${j + 2}">${columns.map(([, , read], i) =>
-    cell(letter(i) + (j + 2), read(row))).join('')}</row>`).join('');
+  const headings = columns.map(([label, , , kind], i) =>
+    cell(letter(i) + '1', label, Array.isArray(kind) ? formats.choiceHeading : formats.heading)).join('');
+  const body = Array.from({ length: size }, (_, j) => {
+    let lines = 1;
+    const cells = columns.map(([, width, read, kind], i) => {
+      const value = blank ? null : read(rows[j]);
+      const style = Array.isArray(kind) ? 'choice' : kind || (i === 0 ? 'key' : 'text');
+      if (typeof value === 'string') {
+        // Allow for explicit line breaks and wide Korean characters.
+        const wrapped = value.split(/\r?\n/).reduce((n, line) =>
+          n + Math.max(1, Math.ceil(line.replace(/[^\x00-\x7f]/g, 'xx').length / (width - 3))), 0);
+        lines = Math.max(lines, wrapped);
+      }
+      return cell(letter(i) + (j + 2), value, formats[style][j % 2]);
+    }).join('');
+    // Let Excel expand a blank row when the operator enters multiple lines.
+    const height = blank ? '' : ` ht="${Math.min(409, 10 + 15 * lines)}" customHeight="1"`;
+    return `<row r="${j + 2}"${height}>${cells}</row>`;
+  }).join('');
   return `<worksheet xmlns="${SHEET}">
-    <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-    <cols>${widths}</cols><sheetData><row r="1" ht="25" customHeight="1">${headings}</row>${body}</sheetData>
-    <autoFilter ref="A1:${letter(columns.length - 1)}${rows.length + 1}"/>
+    <sheetPr><tabColor rgb="${blank ? 'FF1A866C' : 'FF104C41'}"/><pageSetUpPr fitToPage="1"/></sheetPr>
+    <dimension ref="${range}"/>
+    <sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+    <sheetFormatPr defaultRowHeight="25"/>
+    <cols>${widths}</cols><sheetData><row r="1" ht="32" customHeight="1">${headings}</row>${body}</sheetData>
+    <autoFilter ref="${range}"/>
+    ${inputRules(columns, size + 1, title, blank)}
+    <pageMargins left="0.3" right="0.3" top="0.6" bottom="0.6" header="0.25" footer="0.25"/>
+    <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+    <headerFooter><oddHeader>&amp;LCo-R&amp;&amp;BD ${year}&amp;R&amp;A${blank ? ' (서식)' : ''}</oddHeader><oddFooter>&amp;R&amp;P / &amp;N</oddFooter></headerFooter>
   </worksheet>`;
 }
 
@@ -81,13 +162,21 @@ function worksheet({ columns, rows }) {
 // Never send roster rows, contact details or filters to the template endpoint.
 let operator = null;
 
+const templateButton = (button) => document.getElementById(button.id.replace(/-export$/, '-template'));
+
+export function clearRosterExport(button, { keepLayout = false } = {}) {
+  for (const control of [button, templateButton(button)]) {
+    if (!keepLayout) control.hidden = true;
+    control.disabled = true;
+    control.onclick = null;
+    control.removeAttribute('aria-label');
+  }
+  if (!keepLayout) button.textContent = '엑셀 다운로드';
+}
+
 function revokeExports() {
   operator = null;
-  for (const button of document.querySelectorAll('button[id$="-export"]')) {
-    button.hidden = true;
-    button.disabled = true;
-    button.onclick = null;
-  }
+  document.querySelectorAll('.roster-files button[id$="-export"]').forEach((button) => clearRosterExport(button));
   const note = document.querySelector('#monitor-export-note');
   if (note) note.hidden = true;
 }
@@ -130,20 +219,30 @@ async function workbookTemplate(current, year, report) {
 export const exportTime = (value) => value ? new Date(value) : null;
 
 export function setRosterExport(button, title, year, columns, rows) {
-  setWorkbookExport(button, title, year, [{ title, columns, rows }], `${rows.length.toLocaleString('ko-KR')}건`);
+  setWorkbookExport(button, title, year, [{ title, columns, rows }], `${rows.length.toLocaleString('ko-KR')}건`, rows.length > 0);
 }
 
-export function setWorkbookExport(button, title, year, sheets, countLabel) {
+export function setWorkbookExport(button, title, year, sheets, countLabel, hasData) {
   const current = operator;
-  button.hidden = !current || current.access.edition.year !== year;
-  button.disabled = button.hidden || !sheets.some((sheet) => sheet.rows.length);
+  if (!current || current.access.edition.year !== year) {
+    clearRosterExport(button);
+    return;
+  }
+  const blankButton = templateButton(button);
   button.textContent = `엑셀 다운로드 (${countLabel})`;
-  button.onclick = button.disabled ? null : download;
+  blankButton.setAttribute('aria-label', `엑셀서식 받기, ${title} 빈 양식`);
+  button.setAttribute('aria-label', `${button.textContent}, ${title}`);
+  button.hidden = blankButton.hidden = false;
+  button.disabled = !hasData;
+  blankButton.disabled = false;
+  button.onclick = hasData ? () => download(false) : null;
+  const downloadTemplate = () => download(true);
+  blankButton.onclick = downloadTemplate;
 
-  async function download() {
-    const active = () => current === operator && button.onclick === download;
-    if (!active() || button.disabled) return;
-    button.disabled = true;
+  async function download(blank) {
+    const active = () => current === operator && blankButton.onclick === downloadTemplate;
+    if (!active() || (blank ? blankButton : button).disabled) return;
+    button.disabled = blankButton.disabled = true;
     try {
       const template = await workbookTemplate(current, year, title);
       if (!active()) return;
@@ -157,17 +256,21 @@ export function setWorkbookExport(button, title, year, sheets, countLabel) {
       }
       const file = zip({
         ...template.files,
-        ...Object.fromEntries(sheets.map((sheet, i) => [`xl/worksheets/sheet${i + 1}.xml`, worksheet(sheet)])),
+        ...Object.fromEntries(sheets.map((sheet, i) =>
+          [`xl/worksheets/sheet${i + 1}.xml`, worksheet(sheet, template, blank)])),
       });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
-      link.download = `Co-RnBD_${year}_${title}.xlsx`;
+      link.download = `Co-RnBD_${year}_${title}${blank ? '_서식' : ''}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch {
       if (active()) window.alert('엑셀 파일을 만들지 못했습니다. 새로고침 후 다시 시도해 주세요.');
     } finally {
-      if (active()) button.disabled = false;
+      if (active()) {
+        button.disabled = !hasData;
+        blankButton.disabled = false;
+      }
     }
   }
 }
