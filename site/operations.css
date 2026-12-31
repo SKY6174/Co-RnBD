@@ -41,8 +41,8 @@
 .operations-card h3 { font-size: 17px; }
 .operations-card p, .operations-card li { line-height: 1.65; }
 .operations-card label { display: grid; gap: 6px; margin: 14px 0; font-size: 13px; font-weight: 700; color: #2a4739; }
-.operations-card input:not([type=checkbox]), .operations-card select, .operations-card textarea { width: 100%; min-height: 44px; padding: 10px 13px; border: 1px solid #c6d4c9; border-radius: 8px; background: #fcfdfb; color: var(--ink); font: inherit; font-weight: 400; }
-.operations-card input:not([type=checkbox]):focus, .operations-card select:focus, .operations-card textarea:focus { outline: 2px solid #96c765; background: #fff; }
+.operations-card input:not([type=checkbox]), .operations-card select, .operations-card textarea, #staff-session-point { width: 100%; min-height: 44px; padding: 10px 13px; border: 1px solid #c6d4c9; border-radius: 8px; background: #fcfdfb; color: var(--ink); font: inherit; font-weight: 400; }
+.operations-card input:not([type=checkbox]):focus, .operations-card select:focus, .operations-card textarea:focus, #staff-session-point:focus { outline: 2px solid #96c765; background: #fff; }
 .operations-card textarea { min-height: 94px; resize: vertical; }
 .operations-card input[type=checkbox] { width: 18px; height: 18px; }
 .operations-card .inline-check { display: flex; align-items: center; gap: 9px; }
@@ -347,6 +347,7 @@
 .scan-settings > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 800; }
 .scan-settings > section { margin-top: 12px; box-shadow: none; }
 #staff-session-controls { margin-block: .75rem; }
+#staff-session-point { display: block; max-width: 36rem; }
 .session-chair-attendees { margin-block: .8rem 1rem; }
 .scan-form select { width: 100%; min-width: 0; }
 .qr-list { display: grid; gap: 14px; margin-top: 16px; }

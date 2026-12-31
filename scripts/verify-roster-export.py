@@ -17,7 +17,8 @@ const mode = new URLSearchParams(location.search).get('mode') || 'desk';
 const user = { id:'mock-id-999', email:'desk@example.test' };
 const edition = {year:2026,title:'컨퍼런스 테스트',start_date:'2027-01-20',end_date:'2027-01-21',
     venue:'테스트관',conference_settings:{registration_open:true,registration_deadline:'2099-01-01T00:00:00Z'}};
-const access={user_id:user.id,edition,staff_role:mode==='none'?null:'secretariat',
+const access={user_id:user.id,edition,staff_role:['none','session'].includes(mode)?null:'secretariat',
+  session_chair:mode==='session',
   role:mode==='admin'?'admin':'member',desk_role:mode==='chair'?'program_chair':mode==='editor'?'associate_editor':null};
 const time = '2026-12-30T20:07:00Z';
 const list = Array.from({length:59},(_,index)=>{
@@ -52,10 +53,33 @@ const pool = [
   {id:'private-roster-4',display_name:'다위원',email:user.email,track:'master_sci',
    committee_role:'associate_editor',active:true},
 ];
+const sessions = [2,1,0,0].map((scanned,i)=>({
+  session_id:'private-session-'+i,session_title:'발표'+i,session_type:'oral',room:'강의실'+i,
+  starts_at:i?'2026-12-31T01:00:00Z':time,ends_at:'2026-12-31T03:00:00Z',
+  chair_name:'예시좌장',chair_affiliation:'좌장대학',presentations:i,is_published:!i,
+  report_submitted_at:i?null:time,report_body:'private-report',connected:true,scanned,
+}));
+const attendance = ({p_session,p_point})=>{
+  const i=sessions.findIndex((s,n)=>p_session?s.session_id===p_session:'private-point-'+n===p_point);
+  return Array.from({length:sessions[i].scanned},(_,n)=>({
+    full_name:'입장자'+i+n,affiliation:'참석대학',qr:'private-qr',
+    ...(p_session?{}:{registration_serial:n+7,scanned_at:time}),
+  }));
+};
 window.testCalls=[];
 
 const sources = {
- portal_access:access, staff_list_registrations:list,staff_list_members:members,staff_list_committee:[],
+ portal_access:access, staff_list_registrations:list,staff_list_members:members,
+ staff_list_committee:[
+   {full_name:'예시위원',affiliation:'위원대학',email:'org@example.test',staff_role:'organizing_member',
+    account_state:'active',expires_at:time,last_access_at:time,user_id:'private-member'},
+   {full_name:'대기위원',staff_role:'program_member',account_state:'pending'},
+ ],
+ staff_list_session_chairs:sessions.map(s=>({...s,chair_email:'chair@example.test'})),
+ staff_my_sessions:sessions.slice(0,3),
+ checkin_session_summary:sessions.map((s,i)=>({...s,title:s.session_title,point_id:'private-point-'+i,
+   label:i===3?'긴 세션 이름 '.repeat(10):'입구'+i})),
+ checkin_chair_attendees:attendance,checkin_session_attendees:attendance,
  staff_list_submissions:manuscripts.map(({paper_no,title,track,status,submitted_at,submitter_name,
        submitter_affiliation,submitter_email,authors,reviewers_assigned,reviews_submitted})=>
        ({paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,
@@ -93,7 +117,7 @@ function query(source,args={}) {
       window.deskDuringRefresh = [document.querySelector('#staff-results').inert,
                                   document.querySelector('#staff-body').rows.length];
     }
-    const rows=sources[source];
+    const rows=typeof sources[source]==='function'?sources[source](args):sources[source];
     setTimeout(()=>resolve({data:structuredClone(Array.isArray(rows)?rows.slice(a,b+1):rows)}),
                source==='staff_list_registrations'?175:5);
    }
@@ -132,7 +156,8 @@ def download(page, selector, count):
         assert archive.testzip() is None
         xml = ''.join(archive.read(path).decode() for path in archive.namelist())
         for secret in ['private-desk-id-', 'private-paper-id', 'reviewer-id-secret',
-                       'review-content-secret', 'file-id-secret', '심사자기밀', 'private-roster-', 'private-pool-id']:
+                       'review-content-secret', 'file-id-secret', '심사자기밀', 'private-roster-', 'private-pool-id',
+                       'private-member', 'private-session-', 'private-point-', 'private-qr', 'private-report']:
             assert secret not in xml
     sheet = load_workbook(BytesIO(content)).active
     assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref
@@ -148,7 +173,10 @@ def desk_action(page, serial, action):
     button = row.locator(f'button[data-action="{action}"]')
     button.evaluate("b => b.scrollIntoView({behavior:'instant', block:'center', inline:'nearest'})")
     assert 24 <= button.bounding_box()['height'] < 44
-    top = row.bounding_box()['y']
+    # Playwright can scroll again before dispatching the click. Compare with the actual press.
+    button.evaluate("""b => b.addEventListener('pointerdown', () => {
+        window.deskPressTop = b.closest('tr').getBoundingClientRect().top;
+    }, {once:true})""")
     button.click()
     done = {'confirm': '참가를 확정', 'checkin': '체크인을 기록', 'cancel': '신청을 취소'}
     expect(page.locator('#staff-loading')).to_contain_text(done[action])
@@ -158,7 +186,7 @@ def desk_action(page, serial, action):
     expect(page.locator('#staff-page')).to_have_text('2 / 2')
     expect(page.locator('#staff-search')).to_have_value('예시대학')
     expect(row).to_be_in_viewport()
-    assert abs(row.bounding_box()['y'] - top) <= 2
+    assert abs(row.bounding_box()['y'] - page.evaluate('window.deskPressTop')) <= 2
     if action == 'confirm':
         expect(row.locator('[data-action=checkin]')).to_be_visible()
     else:
@@ -191,7 +219,7 @@ def staff(page):
     page.locator('#staff-refresh').click()
     expect(page.locator('#staff-loading.error')).to_be_visible()
     expect(page.locator(button)).to_be_hidden()
-    page.goto(BASE + '/staff.html?mode=staff#committee')
+    page.goto(BASE + '/staff.html?mode=staff#reviewers')
     expect(page.locator('#staff-results')).to_be_visible()
     expect(page.locator(button)).to_be_hidden()
     page.goto(BASE + '/staff.html#submissions')
@@ -228,6 +256,62 @@ def member_export(page):
     page.locator('#staff-refresh').click()
     expect(page.locator('#staff-loading.error')).to_be_visible()
     expect(page.locator('#staff-export')).to_be_hidden()
+
+
+def committee_export(page):
+    page.goto(BASE + '/staff.html?mode=staff#committee')
+    expect(page.locator('#staff-results')).to_be_visible()
+    if page.viewport_size['width'] == 390:
+        page.locator('.page-subnav [data-view=list]').click()
+    rows = download(page, '#staff-export', 2)
+    kst = datetime(2026, 12, 31, 5, 7)
+    assert rows[0] == {'이름': '예시위원', '소속기관': '위원대학', '이메일': 'org@example.test',
+                       '역할': '조직위원', '계정 상태': '연결됨', '열람 기한(KST)': kst, '최근 열람(KST)': kst}
+    page.locator('#staff-filter-fields [name=role]').select_option('program_member')
+    assert download(page, '#staff-export', 1)[0]['계정 상태'] == '가입 대기'
+    page.locator('#staff-filter-fields [name=account]').select_option('active')
+    expect(page.locator('#staff-export')).to_be_disabled()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+def session_export(page, chair_only):
+    mode = 'session' if chair_only else 'desk'
+    page.goto(BASE + f'/staff.html?mode={mode}#session_chairs')
+    rows = download(page, '#staff-export', 3 if chair_only else 4)
+    kst = datetime(2026, 12, 31, 5, 7)
+    expected = {'세션명': '발표0', '발표 유형': '구두', '장소': '강의실0', '시작(KST)': kst,
+                '종료(KST)': datetime(2026, 12, 31, 12), '좌장 이름': '예시좌장', '소속기관': '좌장대학',
+                '발표 수': 0, '보고서': '제출', '제출일(KST)': kst, '공개 여부': '공개'}
+    if not chair_only:
+        expected['이메일'] = 'chair@example.test'
+    assert rows[0] == expected
+    page.locator('#staff-search').fill('발표1')
+    assert download(page, '#staff-export', 1)[0]['보고서'] == '미제출'
+    page.locator('[data-list=session_attendance]').click()
+    expect(page.locator('#staff-body')).to_contain_text('입장자00')
+    if page.viewport_size['width'] == 390:
+        page.locator('.page-subnav [data-view=list]').click()
+    first = download(page, '#staff-export', 2)[0]
+    attendee = {'세션명': '강의실0 · 발표0' if chair_only else '입구0', '시작(KST)': kst,
+                '이름': '입장자00', '소속기관': '참석대학'}
+    if not chair_only:
+        attendee.update({'등록연번': '7', '스캔 시각(KST)': kst})
+    assert first == attendee
+    point = page.locator('#staff-session-point')
+    point.select_option(index=1)
+    expect(page.locator('#staff-body')).to_contain_text('입장자10')
+    second = download(page, '#staff-export', 1)[0]
+    assert second['세션명'] == ('강의실1 · 발표1' if chair_only else '입구1')
+    assert second['이름'] == '입장자10' and second['시작(KST)'] == datetime(2026, 12, 31, 10)
+    point.select_option(index=2)
+    expect(page.locator('#staff-body')).to_contain_text('아직 등록된 항목이 없습니다')
+    expect(page.locator('#staff-export')).to_be_disabled()
+    assert page.locator('#staff-export').evaluate('b => b.onclick === null')
+    if chair_only:
+        expect(page.locator('[data-list=committee]')).to_be_hidden()
+        assert not {'staff_list_session_chairs', 'checkin_session_summary', 'checkin_session_attendees'}.intersection(
+            page.evaluate('window.testCalls'))
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
 def pool_export(page, mode):
@@ -293,6 +377,9 @@ with sync_playwright() as pw:
         page.on('dialog', lambda dialog: dialog.accept())
         staff(page)
         member_export(page)
+        committee_export(page)
+        session_export(page, chair_only=False)
+        session_export(page, chair_only=True)
         for mode in ['chair', 'admin', 'editor']:
             pool_export(page, mode)
         chair(page, 'chair')

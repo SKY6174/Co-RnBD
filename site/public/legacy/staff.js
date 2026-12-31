@@ -168,7 +168,6 @@ const LISTS = {
     title: '접수·판정 통계',
     description: '현재 제출본의 심사 진행과 판정, 희망·확정 발표 유형을 확인합니다.',
     rpc: 'staff_list_submissions',
-    exportTitle: '접수·판정 통계',
     exportColumns: [
       ['접수번호', 15, (r) => r.paper_no],
       ['원고 제목', 56, (r) => r.title],
@@ -241,6 +240,22 @@ const LISTS = {
     title: '좌장 현황',
     description: '발표 세션별 좌장과 보고서 제출 여부를 확인합니다.',
     rpc: 'staff_list_session_chairs',
+    get exportColumns() {
+      return [
+        ['세션명', 42, (r) => r.session_title],
+        ['발표 유형', 15, (r) => label(PRESENTATIONS, r.session_type)],
+        ['장소', 22, (r) => r.room],
+        ['시작(KST)', 22, (r) => exportTime(r.starts_at)],
+        ['종료(KST)', 22, (r) => exportTime(r.ends_at)],
+        ['좌장 이름', 16, (r) => r.chair_name],
+        ['소속기관', 26, (r) => r.chair_affiliation],
+        ...(sessionChairOnly ? [] : [['이메일', 34, (r) => r.chair_email]]),
+        ['발표 수', 13, (r) => r.presentations],
+        ['보고서', 14, (r) => r.report_submitted_at ? '제출' : '미제출'],
+        ['제출일(KST)', 22, (r) => exportTime(r.report_submitted_at)],
+        ['공개 여부', 15, (r) => r.is_published ? '공개' : '비공개'],
+      ];
+    },
     search: '세션명, 좌장 이름, 소속, 이메일',
     columns: [
       ['세션', (r) => r.session_title, (r) => detail(label(PRESENTATIONS, r.session_type), r.room)],
@@ -255,6 +270,23 @@ const LISTS = {
     title: '세션 참석 현황',
     description: '입구에서 개인 QR을 스캔한 참석자를 세션별로 확인합니다.',
     rpc: 'checkin_session_attendees',
+    get exportColumns() {
+      const selected = $('#staff-session-point').value;
+      const point = sessionPoints.find((row) => row.point_id === selected);
+      if (!point) return null;
+      const name = sessionName(point);
+      const start = exportTime(point.starts_at);
+      return [
+        ['세션명', 42, () => name],
+        ['시작(KST)', 22, () => start],
+        ['이름', 16, (r) => r.full_name],
+        ['소속기관', 26, (r) => r.affiliation],
+        ...(sessionChairOnly ? [] : [
+          ['등록연번', 14, (r) => String(r.registration_serial ?? '')],
+          ['스캔 시각(KST)', 22, (r) => exportTime(r.scanned_at)],
+        ]),
+      ];
+    },
     search: '등록연번, 이름, 소속',
     columns: [
       ['참석자', (row) => row.full_name, (row) => row.affiliation],
@@ -277,7 +309,6 @@ const LISTS = {
     title: '회원가입 현황',
     description: '같은 이름의 계정이 여러 개면 이메일 인증을 마친 계정을 먼저 표시합니다. 동명이인일 수 있으니 소속과 이메일을 확인하세요.',
     rpc: 'staff_list_members',
-    exportTitle: '회원가입 현황',
     exportColumns: [
       ['이름', 16, memberName],
       ['소속기관', 26, (r) => r.affiliation],
@@ -319,6 +350,15 @@ const LISTS = {
     title: '위원회 현황',
     description: '위원장·위원·사무국의 계정 연결과 열람 권한 상태를 확인합니다.',
     rpc: 'staff_list_committee',
+    exportColumns: [
+      ['이름', 16, (r) => r.full_name],
+      ['소속기관', 26, (r) => r.affiliation],
+      ['이메일', 34, (r) => r.email],
+      ['역할', 17, (r) => label(ORG_ROLES, r.staff_role)],
+      ['계정 상태', 18, (r) => label(ACCOUNT_STATES, r.account_state)],
+      ['열람 기한(KST)', 22, (r) => exportTime(r.expires_at)],
+      ['최근 열람(KST)', 22, (r) => exportTime(r.last_access_at)],
+    ],
     search: '이름, 소속, 이메일',
     filters: [
       ['role', '역할', ORG_ROLES, (row) => row.staff_role],
@@ -404,8 +444,9 @@ function render(preserveScroll = false) {
   }) && (!search || spec.searchExtra?.(row).toLocaleLowerCase().includes(search) || columns.some(([, main, sub]) =>
     detail(main(row), sub?.(row)).toLocaleLowerCase().includes(search))));
   const button = $('#staff-export');
-  button.hidden = !spec.exportColumns;
-  if (spec.exportColumns) setRosterExport(button, spec.exportTitle, edition.year, spec.exportColumns, visible);
+  const { exportColumns } = spec;
+  button.hidden = !exportColumns;
+  if (exportColumns) setRosterExport(button, spec.exportTitle ?? spec.title, edition.year, exportColumns, visible);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const startIndex = (page - 1) * PAGE_SIZE;
