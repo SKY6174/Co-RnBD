@@ -112,7 +112,7 @@ let revisionsOpen = true;
 let settings;
 let edition;
 let myPapers = [];
-let currentSubmissionFiles = 0;
+let editor = null;
 let reviewRows = [];
 let nextWorkspaceAction = () => {};
 const countTimers = {};
@@ -120,8 +120,9 @@ let isRecovery = new URLSearchParams(location.hash.slice(1)).get('type') === 're
   || new URLSearchParams(location.search).get('type') === 'recovery'
   || emailLink?.type === 'recovery';
 
-function message(text, error = false) {
+function message(text, error = false, before = $('#phase-overview')) {
   const target = $('#message');
+  if (target.nextElementSibling !== before) before.before(target);
   target.textContent = text;
   target.classList.toggle('error', error);
   target.hidden = !text;
@@ -335,6 +336,7 @@ async function refreshWorkspace(generation) {
   }
   if (generation !== workspaceGeneration) return;
   if (!current || current.id !== user?.id) {
+    closeAuthor();
     $('#review-form').hidden = true;
     $('#review-form').reset();
     $('#review-id').value = '';
@@ -497,12 +499,13 @@ async function loadReviews() {
   const generation = workspaceGeneration, userId = user.id;
   const result = await client.from('reviews').select('id,paper_id,review_state,recommendation,comments,conflict_confirmed,submitted_at,decline_reason,manuscript_submitted_at,revoked_at,papers(id,title,abstract,track,status,owner_id,submitted_at,edition_year)').eq('reviewer_id', userId).order('assigned_at', { ascending: false });
   if (generation !== workspaceGeneration || user?.id !== userId) return;
-  const reReview = await client.rpc('my_re_review_ids');
-  if (generation !== workspaceGeneration || user?.id !== userId) return;
-  reReviewIds = new Set((check(reReview) || []).map((row) => typeof row === 'string' ? row : row.my_re_review_ids));
-  reviewRows = check(result)
+  const rows = check(result)
     .filter((review) => review.papers?.edition_year === edition.year && !review.revoked_at
       && new Date(review.manuscript_submitted_at).getTime() === new Date(review.papers.submitted_at).getTime());
+  const ids = rows.length ? check(await client.rpc('my_re_review_ids')) : [];
+  if (generation !== workspaceGeneration || user?.id !== userId) return;
+  reReviewIds = new Set((ids || []).map((row) => typeof row === 'string' ? row : row.my_re_review_ids));
+  reviewRows = rows;
   $('[data-tab="reviewer"]').hidden = reviewRows.length === 0;
   if (!reviewRows.length && $('[data-tab="reviewer"]').getAttribute('aria-selected') === 'true') showTab('author');
   renderPaperLists('reviewer'); renderWorkspaceOverview();
@@ -600,33 +603,67 @@ async function preparePaperUpload(file, fileStage = 'submission') {
   return { file, extension, contentType: 'application/hwp+zip' };
 }
 
-async function uploadFile(paperId, upload, fileStage = 'submission') {
-  if (!upload) return;
+async function uploadFile(paperId, upload, fileStage = 'submission', firstFile = false) {
+  const owner = user.id;
   const { file, extension, contentType } = upload;
-  const oldFiles = check(await client.from('paper_files').select('version').eq('paper_id', paperId).order('version', { ascending: false }).limit(1));
+  const oldFiles = firstFile ? [] : check(await client.from('paper_files').select('version').eq('paper_id', paperId).order('version', { ascending: false }).limit(1));
   const version = (oldFiles[0]?.version || 0) + 1;
-  const path = `${user.id}/${paperId}/${crypto.randomUUID()}.${extension}`;
+  const path = `${owner}/${paperId}/${crypto.randomUUID()}.${extension}`;
   // Storage uses the multipart part's MIME type when the SDK sends a Blob.
   const body = file.slice(0, file.size, contentType);
   check(await client.storage.from('paper-pdfs').upload(path, body, { contentType, upsert: false }));
-  try {
-    check(await client.from('paper_files').insert({ paper_id: paperId, storage_path: path, original_name: file.name, version, file_stage: fileStage, uploaded_by: user.id }));
-  } catch (error) {
+  const row = { paper_id: paperId, storage_path: path, original_name: file.name, version, file_stage: fileStage, uploaded_by: owner };
+  const result = await client.from('paper_files').insert(row).select('*').single();
+  if (!result.error) return result.data;
+  // A lost response does not imply a failed insert. Never remove a confirmed file.
+  const existing = await client.from('paper_files').select('*').eq('storage_path', path).maybeSingle();
+  if (existing.data) return existing.data;
+  if (!existing.error && result.status >= 400 && result.status < 500) {
     await client.storage.from('paper-pdfs').remove([path]);
-    throw error;
   }
+  throw result.error;
+}
+
+function canLeaveAuthor() {
+  return !editor?.saving && (!editor?.dirty || window.confirm('저장하지 않은 원고 내용이 있습니다. 변경 사항을 버리고 이동할까요?'));
+}
+
+function closeAuthor() {
+  editor = null;
+  if ($('#tab-author #message')) message('');
+  $('#paper-form').hidden = true;
+  $('#paper-form').reset();
+  $('#cancel-paper').disabled = false;
+  $('#paper-authors').replaceChildren();
+  $('#paper-id').value = '';
+  $('#paper-receipt').textContent = '';
+  $('#paper-file-help').textContent = 'HWPX 또는 PDF · 20 MB 이하 · 제출 시 필수';
+  $('#clear-paper-file').hidden = true;
+  $('#clear-paper-file').disabled = false;
+  $('#paper-file-links')?.remove();
+  $('#author-review-feedback').hidden = true;
+  $('#author-review-feedback').replaceChildren();
+  $('#final-form').hidden = true;
+  $('#final-form').reset();
+  $('#final-paper-id').value = '';
+  $('#withdraw-panel').hidden = true;
+  $('#withdraw-reason').value = '';
+}
+
+function showAuthorFiles(files) {
+  editor.files = files;
+  showFiles(files, $('#paper-form'), 'paper-file-links');
+  const latest = files.find(file => file.file_stage === 'submission');
+  $('#paper-file-help').textContent = latest
+    ? `저장된 파일 v${latest.version} · ${latest.original_name} (새 파일을 선택하면 버전 추가)`
+    : 'HWPX 또는 PDF · 20 MB 이하 · 제출 시 필수';
 }
 
 async function openAuthor(paperId = '') {
-  $('#author-review-feedback').hidden = true;
-  $('#author-review-feedback').replaceChildren();
-  $('#paper-form').reset();
-  setAuthorRows([]);
-  currentSubmissionFiles = 0;
-  $('#final-form').reset();
-  $('#final-form').hidden = true;
-  $('#withdraw-panel').hidden = true;
-  $('#withdraw-reason').value = '';
+  if (!canLeaveAuthor()) return;
+  closeAuthor();
+  const state = { files: [], dirty: false, saving: false };
+  editor = state;
   $('#paper-id').value = paperId;
   const paper = myPapers.find((item) => item.id === paperId);
   const isRevision = paper?.status === 'revision';
@@ -634,8 +671,8 @@ async function openAuthor(paperId = '') {
   $('#paper-form-title').textContent = isRevision ? '수정본 제출' : paper ? (editable ? '초안 수정' : '제출 원고 확인') : '새 원고';
   $('#paper-file-label').textContent = isRevision ? '수정본 파일' : '원고 파일';
   $('[data-save="submitted"]').textContent = isRevision ? '수정본 재제출' : '저장하고 제출';
-  $('#paper-form').hidden = true;
   $('#paper-receipt').hidden = true;
+  $('#paper-save-help').hidden = !editable;
   if (paper) {
     $('#paper-title').value = paper.title;
     $('#paper-abstract').value = paper.abstract;
@@ -646,17 +683,17 @@ async function openAuthor(paperId = '') {
     $('#paper-contact-name').value = paper.contact_name || '';
     $('#paper-contact-email').value = paper.contact_email || '';
     // 저자 목록(paper_authors)과 첨부 파일(paper_files)을 병렬(Promise.all)로 동시에 조회
-    const [authorsResult, filesResult, finalCheckResult, consentResult] = await Promise.all([
+    const [authorsResult, filesResult, finalCheckResult, consentResult, feedbackResult] = await Promise.all([
       client.from('paper_authors').select('*').eq('paper_id', paperId).order('sort_order'),
       client.from('paper_files').select('*').eq('paper_id', paperId).order('version', { ascending: false }),
-      client.from('paper_final_checks').select('file_id,checked_at').eq('paper_id', paperId).maybeSingle(),
-      client.from('paper_publication_consents').select('consented,coauthors_confirmed,decided_at').eq('paper_id', paperId).maybeSingle(),
+      paper.status === 'accepted' && client.from('paper_final_checks').select('file_id,checked_at').eq('paper_id', paperId).maybeSingle(),
+      paper.status === 'accepted' && client.from('paper_publication_consents').select('consented,coauthors_confirmed,decided_at').eq('paper_id', paperId).maybeSingle(),
+      paper.status === 'draft' ? { data: [] } : client.rpc('author_review_feedback', { p_id: paperId }),
     ]);
-    const authors = check(authorsResult);
+    if (editor !== state) return;
     const files = check(filesResult);
-    currentSubmissionFiles = files.filter((file) => file.file_stage !== 'final').length;
-    setAuthorRows(authors);
-    showFiles(files, $('#paper-form'), 'paper-file-links');
+    setAuthorRows(check(authorsResult));
+    showAuthorFiles(files);
     if (paper.submitted_at) {
       const submitted = kstMediumDateTimeFormatter.format(new Date(paper.submitted_at));
       const assignedText = paper.assigned_session
@@ -669,7 +706,7 @@ async function openAuthor(paperId = '') {
     }
     $('#withdraw-panel').hidden = !['submitted', 'under_review', 'revision', 'accepted'].includes(paper.status);
     if (paper.status === 'withdrawn') message(`투고를 철회했습니다 (${kstMediumDateTimeFormatter.format(new Date(paper.withdrawn_at))})${paper.withdrawal_reason ? ' · 사유: ' + paper.withdrawal_reason : ''}.`);
-    const feedback=check(await client.rpc('author_review_feedback',{p_id:paperId}));
+    const feedback = check(feedbackResult);
     const feedbackPanel=$('#author-review-feedback');
     const decided=Object.hasOwn(DECISION_NEXT,paper.status);
     feedbackPanel.hidden=!feedback.length&&!decided;
@@ -737,10 +774,29 @@ function showFiles(files, container, elementId, latestIsRevision = false) {
   else $('#review-state-notice').after(list);
 }
 
+function displaySavedPaper(row) {
+  const index = myPapers.findIndex(paper => paper.id === row.id);
+  if (index < 0) myPapers.unshift(row);
+  else myPapers[index] = row;
+  $('#author-search').value = '';
+  $('#author-filter').value = 'all';
+  renderPaperLists('author');
+  renderWorkspaceOverview();
+}
+
 async function savePaper(event) {
   event.preventDefault();
+  if (!editor || editor.saving || $('#paper-form').hidden) return;
+  const state = editor;
   const submit = event.submitter?.dataset.save === 'submitted';
   const paperId = $('#paper-id').value;
+  const paper = myPapers.find(row => row.id === paperId);
+  const isRevision = paper?.status === 'revision';
+  const inline = (text, error = false) => message(text, error, $('#paper-form .form-actions'));
+  const controls = [...$('#paper-form').querySelectorAll('input:enabled, select:enabled, textarea:enabled, button:enabled')];
+  let saved;
+  let stage = '';
+  state.saving = true;
   try {
     const authors = readAuthors();
     const keywords = parseKeywords($('#paper-keywords').value, submit);
@@ -751,36 +807,83 @@ async function savePaper(event) {
       contact_name: $('#paper-contact-name').value.trim(),
       contact_email: $('#paper-contact-email').value.trim(), keywords,
     };
-    if (input.title.length < 5 || input.abstract.length < 20) throw new Error('제목과 초록을 확인해 주세요.');
+    if (input.title.length < 5 || input.abstract.length < 20) throw new Error('앞뒤 공백을 제외하고 제목은 5자 이상, 초록은 20자 이상 입력해 주세요.');
     if (input.contact_email && !EMAIL_RE.test(input.contact_email)) throw new Error('연락 이메일 형식을 확인해 주세요.');
     if (submit && !hasCompleteProfile()) throw new Error('원고 제출 전에 내 정보에서 이름·소속기관을 저장해 주세요. 초안은 먼저 저장할 수 있습니다.');
     if (submit && (!input.contact_name || !input.contact_email)) throw new Error('원고 제출에는 연락 담당자 이름과 이메일이 필요합니다.');
-    const isRevision = myPapers.find((paper) => paper.id === paperId)?.status === 'revision';
-    const upload = await preparePaperUpload($('#paper-file').files[0]);
-    if (submit && !upload && (isRevision || !currentSubmissionFiles)) {
+    const usableFile = state.files.some(file => file.file_stage === 'submission' &&
+      (!isRevision || Date.parse(file.created_at) > Math.max(Date.parse(paper.submitted_at), Date.parse(paper.decision_published_at) || 0)));
+    const file = $('#paper-file').files[0];
+    if (submit && !file && !usableFile) {
       throw new Error(isRevision ? '수정한 HWPX 또는 PDF 파일을 선택해 주세요.' : '원고 파일(HWPX 또는 PDF)을 선택해 주세요. 파일 없이 보관하려면 ‘초안 저장’을 누르세요.');
     }
+
+    controls.forEach(control => { control.disabled = true; });
+    inline('원고를 저장하고 있습니다…');
+    if (file) stage = '첨부 파일을 확인해 주세요. 파일 없이 초안을 저장하려면 첨부를 취소하세요.';
+    const upload = await preparePaperUpload(file);
+    if (state !== editor) return;
+    stage = '원고 저장을 확인하지 못했습니다. 연결을 확인한 뒤 이 화면에서 다시 저장해 주세요.';
+    // Reuse the same ID after a lost INSERT response, even when confirmation also failed.
     let id = paperId;
-    if (id) {
-      check(await client.from('papers').update(input).eq('id', id).select('id').single());
-    } else {
-      id = check(await client.from('papers').insert({ ...input, owner_id: user.id, edition_year: edition.year }).select('id').single()).id;
-      $('#paper-id').value = id;
+    if (!id && state.pendingId) {
+      const existing = check(await client.from('papers').select('id').eq('id', state.pendingId).maybeSingle());
+      if (state !== editor) return;
+      id = existing?.id;
     }
-    // Keep existing authors if validation or insertion fails; RLS is enforced by the RPC.
-    check(await client.rpc('replace_paper_authors', { p_paper_id: id, p_authors: authors }));
-    await uploadFile(id, upload);
-    if (submit) check(await client.from('papers').update({ status: 'submitted' }).eq('id', id).select('id').single());
-    $('#paper-form').hidden = true;
-    $('#author-review-feedback').hidden = true;
-    $('#author-review-feedback').replaceChildren();
-    await loadMyPapers();
-    const receipt = id.slice(0, 8).toUpperCase();
-    const submittedMessage = isRevision
-      ? `수정한 원고가 제출되었습니다. 접수번호 ${receipt} · 이전 파일은 보존되며 수정본은 재심사를 받습니다. 접수 확인 메일을 보내드립니다.`
-      : `원고가 제출되었습니다. 접수번호 ${receipt} · 확인 메일이 발송되며, 심사 결과는 이 화면과 이메일로 알려 드립니다.`;
-    message(submit ? submittedMessage : '초안을 저장했습니다. 초안은 아직 접수되지 않았습니다.');
-  } catch (error) { message(friendly(error, '저장 중 오류가 발생했습니다.'), true); }
+    if (id) {
+      saved = check(await client.from('papers').update(input).eq('id', id).select('*').single());
+    } else {
+      state.pendingId ||= crypto.randomUUID();
+      saved = check(await client.from('papers').insert({ ...input, id: state.pendingId, owner_id: user.id, edition_year: edition.year }).select('*').single());
+    }
+    if (state !== editor) return;
+    $('#paper-id').value = saved.id;
+    stage = '원고 내용은 저장됐습니다. 저자 정보를 저장하지 못했습니다.';
+    check(await client.rpc('replace_paper_authors', { p_paper_id: saved.id, p_authors: authors }));
+    if (state !== editor) return;
+    if (upload) {
+      stage = '원고와 저자는 저장됐습니다. 첨부 파일 저장을 확인하지 못했습니다.';
+      inline('원고 파일을 업로드하고 있습니다…');
+      const uploaded = await uploadFile(saved.id, upload, 'submission', !id);
+      if (state !== editor) return;
+      showAuthorFiles([uploaded, ...state.files]);
+      $('#paper-file').value = '';
+      $('#clear-paper-file').hidden = true;
+    }
+    if (submit) {
+      stage = '원고는 저장됐습니다. 접수 여부를 확인하려면 새로고침 후 내 원고를 확인해 주세요.';
+      inline('접수 결과를 확인하고 있습니다…');
+      const result = await client.from('papers').update({ status: 'submitted' }).eq('id', saved.id).select('*').single();
+      if (state !== editor) return;
+      // Re-review assignment can change status in an AFTER trigger. Also reconcile lost responses.
+      if (isRevision || result.error) {
+        const latest = await client.from('papers').select('*').eq('id', saved.id).maybeSingle();
+        if (state !== editor) return;
+        if (latest.data && ['submitted', 'under_review'].includes(latest.data.status)) saved = latest.data;
+        else saved = check(result);
+      } else saved = result.data;
+    }
+    state.dirty = false;
+    displaySavedPaper(saved);
+    if (!submit) {
+      if (!isRevision) $('#paper-form-title').textContent = '초안 수정';
+      inline(`초안을 저장했습니다. 아직 접수되지 않았습니다. 파일과 저자를 확인한 뒤 ‘${$('[data-save="submitted"]').textContent}’을 눌러 주세요.`);
+      return;
+    }
+    closeAuthor();
+    const receipt = saved.id.slice(0, 8).toUpperCase();
+    message(isRevision
+      ? `수정한 원고가 제출되었습니다. 접수번호 ${receipt} · 이전 파일은 보존되며 수정본은 재심사를 받습니다.`
+      : `원고가 제출되었습니다. 접수번호 ${receipt} · 내 원고에서 접수 상태를 확인할 수 있습니다.`, false, $('#my-papers'));
+  } catch (error) {
+    if (state !== editor) return;
+    if (saved) displaySavedPaper(saved);
+    inline([stage, friendly(error, '저장 중 오류가 발생했습니다.')].filter(Boolean).join(' '), true);
+  } finally {
+    state.saving = false;
+    if (editor === state) controls.forEach(control => { control.disabled = false; });
+  }
 }
 
 async function openReview(paperId, reviewId) {
@@ -865,30 +968,46 @@ document.addEventListener('click', async (event) => {
 $('#new-paper').addEventListener('click', () => openAuthor());
 $('#add-author').addEventListener('click', () => {
   if ($('#paper-authors').rows.length >= 30) return;
+  editor.dirty = true;
   addAuthorRow().querySelector('[data-author="full_name"]').focus();
 });
 $('#paper-authors').addEventListener('click', (event) => {
   const remove = event.target.closest('[data-remove-author]');
   if (!remove || $('#paper-authors').rows.length === 1) return;
+  editor.dirty = true;
   remove.closest('tr').remove();
   renumberAuthorRows();
 });
-$('#cancel-paper').addEventListener('click', () => {
-  $('#paper-form').hidden = true;
-  $('#author-review-feedback').hidden = true;
-  $('#author-review-feedback').replaceChildren();
-  $('#final-form').hidden = true;
-  $('#withdraw-panel').hidden = true;
+$('#cancel-paper').addEventListener('click', () => { if (canLeaveAuthor()) closeAuthor(); });
+$('#paper-file').addEventListener('change', () => {
+  $('#clear-paper-file').hidden = !$('#paper-file').files.length;
+});
+$('#clear-paper-file').addEventListener('click', () => {
+  $('#paper-file').value = '';
+  $('#clear-paper-file').hidden = true;
+  message('');
+  $('#paper-file').focus();
+});
+$('#paper-form').addEventListener('input', () => {
+  if (editor) editor.dirty = true;
+  if ($('#paper-form #message')) message('');
+});
+window.addEventListener('beforeunload', event => {
+  if (editor?.dirty || editor?.saving) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
 });
 $('#withdraw-paper').addEventListener('click', async () => {
   const paperId = $('#paper-id').value;
   const paper = myPapers.find((row) => row.id === paperId);
-  if (!paperId || !paper) return;
+  if (!paperId || !paper || !canLeaveAuthor()) return;
   if (!window.confirm(`"${paper.title}" 투고를 철회할까요? 철회하면 심사가 중단되고 다시 제출할 수 없습니다.`)) return;
   const button = $('#withdraw-paper');
   button.disabled = true;
   try {
     check(await client.rpc('withdraw_paper', { p_paper_id: paperId, p_reason: $('#withdraw-reason').value.trim() }));
+    closeAuthor();
     await loadMyPapers();
     await openAuthor(paperId);
     message('투고를 철회했습니다. 위원장과 심사위원 화면에도 철회로 표시됩니다.');
@@ -937,7 +1056,7 @@ $('#consent-save').addEventListener('click', async () => {
   finally { button.disabled = false; }
 });
 $('#cancel-review').addEventListener('click', () => { $('#review-form').hidden = true; });
-$('#sign-out').addEventListener('click', async () => { await client.auth.signOut(); user = null; isChair = false; onReviewRoster = false; $('#workspace').hidden = true; $('#auth-panel').hidden = false; showAuthMode('login'); showTab('author'); });
+$('#sign-out').addEventListener('click', async () => { if (!canLeaveAuthor()) return; await client.auth.signOut(); closeAuthor(); user = null; isChair = false; onReviewRoster = false; $('#workspace').hidden = true; $('#auth-panel').hidden = false; showAuthMode('login'); showTab('author'); });
 
 document.querySelectorAll('[data-guide-mode]').forEach((button) => button.addEventListener('click', () => {
   document.querySelector(`[data-auth-mode="${button.dataset.guideMode}"]`).click();
@@ -1163,6 +1282,7 @@ async function start() {
     client = await conferenceClient(config);
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
+        closeAuthor();
         workspaceGeneration++;
         workspaceLoad = null;
         isRecovery = true;
@@ -1171,6 +1291,7 @@ async function start() {
         $('#workspace').hidden = true;
       } else if (workspaceReady && !isRecovery && event !== 'INITIAL_SESSION'
         && event !== 'TOKEN_REFRESHED' && session?.user?.id !== user?.id) {
+        closeAuthor();
         workspaceGeneration++;
         workspaceLoad = null;
         setTimeout(() => {

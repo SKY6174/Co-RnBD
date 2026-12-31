@@ -147,7 +147,14 @@ def publish(role, pid, status):
 
 def submit(track='master_eng'):
     page = PAGES['author']
+    requests = []
+    def capture(request):
+        if request.url.startswith(API + '/rest/') and request.method != 'OPTIONS':
+            requests.append((request.method, urlparse(request.url).path))
+    page.on('request', capture)
     fresh(page)
+    assert ('POST', '/rest/v1/rpc/my_re_review_ids') not in requests
+    page.locator('#author-filter').select_option('submitted')
     page.locator('#new-paper').click()
     page.locator('#paper-title').fill('[LOCAL TEST ONLY] 편집위원 심사 ' + secrets.token_hex(4))
     page.locator('#paper-abstract').fill('실제 개인정보나 연구 자료가 없는 격리 환경의 합성 논문 심사 테스트입니다.')
@@ -155,17 +162,50 @@ def submit(track='master_eng'):
     page.locator('[data-author=full_name]').fill('합성 저자')
     page.locator('[data-author=affiliation]').fill('합성 기관')
     page.locator('[data-author=email]').fill(ACTORS['author']['email'])
+    requests.clear()
+    for width in (390, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        page.locator('[data-save=submitted]').click()
+        expect(page.locator('#paper-form #message')).to_contain_text('파일 없이')
+        page.wait_for_function("""() => {
+          const box = document.querySelector('#message').getBoundingClientRect();
+          return box.top >= document.querySelector('.site-header').getBoundingClientRect().bottom
+            && box.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth;
+        }""", timeout=3000)
+        expect(page.locator('#paper-title')).not_to_have_value('')
+    assert not requests
     page.locator('#paper-file').set_input_files(str(OUT / 'synthetic.pdf'))
+    # Exercise a failed author write after the paper INSERT, then retry on the same draft.
+    page.route(API + '/rest/v1/rpc/replace_paper_authors', lambda route: route.fulfill(
+        status=503, json={'message': 'synthetic author failure'}), times=1)
+    page.locator('[data-save=draft]').evaluate('button => {button.click(); button.click()}')
+    expect(page.locator('#paper-form #message')).to_contain_text('저자 정보')
+    pid = page.locator('#paper-id').input_value()
+    assert pid and requests.count(('POST', '/rest/v1/papers')) == 1
+    expect(page.locator('#paper-file')).not_to_have_value('')
     page.locator('[data-save=draft]').click()
     expect(page.locator('#message')).to_contain_text('초안을 저장했습니다')
+    expect(page.locator('#paper-form')).to_be_visible()
+    expect(page.locator('#paper-file')).to_have_value('')
+    expect(page.locator('#paper-file-links')).to_contain_text('v1')
+    expect(page.locator('#author-filter')).to_have_value('all')
+    assert ('GET', '/rest/v1/papers') not in requests
     rows = ok('author', 'GET', '/rest/v1/papers?status=eq.draft&select=id')
-    pid = rows[0]['id']
+    assert rows == [{'id': pid}]
     assert ok('reviewer1', 'GET', f'/rest/v1/papers?id=eq.{pid}') == []
     fresh(page)
+    page.locator('#author-filter').select_option('draft')
+    requests.clear()
     page.locator(f'[data-action=author][data-id="{pid}"]').click()
     expect(page.locator('#paper-file-links')).to_be_visible()
+    assert sorted(requests) == [('GET', '/rest/v1/paper_authors'), ('GET', '/rest/v1/paper_files')]
     page.locator('[data-save=submitted]').click()
     expect(page.locator('#message')).to_contain_text('원고가 제출되었습니다')
+    expect(page.locator('#message')).to_contain_text(pid[:8].upper())
+    expect(page.locator('#my-papers .paper-card').filter(has_text=pid[:8].upper())).to_contain_text('제출 완료')
+    assert len(paper(pid)['paper_files']) == 1 and ('GET', '/rest/v1/papers') not in requests
+    page.remove_listener('request', capture)
+    record('inline-validation-retry-one-draft-file-and-visible-receipt')
     return pid
 
 
