@@ -50,8 +50,16 @@
         </header>
         <div class="chair-section-head chair-committee-toolbar">
           <p class="operations-meta"><strong id="committee-count"></strong> <span id="committee-hint">가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</span></p>
-          <div class="operations-actions"><a class="operations-button secondary" href="./staff.html#reviewers" data-chair-staff-list hidden>심사위원 활동</a><button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button></div>
+          <div class="operations-actions">
+            <a class="operations-button secondary" href="./staff.html#reviewers" data-chair-staff-list hidden>심사위원 활동</a>
+            <button id="committee-upload" class="operations-button secondary" type="button" aria-haspopup="dialog" data-chair-write hidden>
+              <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12V2M6 6l4-4 4 4M3 12v5h14v-5"/></svg>
+              엑셀 업로드
+            </button>
+            <button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button>
+          </div>
         </div>
+        <p id="reviewer-import-result" role="status" hidden></p>
         <div class="chair-data-scroll" tabindex="0" role="region" aria-labelledby="committee-table-caption">
           <table id="committee-table" class="chair-data-table chair-roster-table">
             <caption id="committee-table-caption" class="sr-only">분야별 심사위원·판정 담당 명부</caption>
@@ -160,6 +168,25 @@
     <div class="operations-actions">
       <button type="button" id="removal-cancel" class="chair-open" data-chair-write autofocus>취소</button>
       <button type="button" id="removal-confirm" class="chair-open committee-remove" data-chair-write>삭제 확인</button>
+    </div>
+  </dialog>
+  <dialog id="reviewer-import-dialog" class="chair-dialog committee-dialog" aria-labelledby="reviewer-import-title" aria-describedby="reviewer-import-note">
+    <h2 id="reviewer-import-title">심사위원 엑셀 업로드</h2>
+    <p id="reviewer-import-note">현재 회차에 없는 <strong>새 가입 이메일</strong>만 추가합니다. 기존 위원의 분야와 상태는 그대로 유지됩니다.</p>
+    <details>
+      <summary>작성 방법과 담당 분야 보기</summary>
+      <p>심사위원 풀 시트에서 <strong>이름, 가입 이메일, 담당 분야</strong>를 입력하세요. 여러 분야는 한 셀 안에서 줄을 바꾸거나 쉼표로 구분하세요.</p>
+      <ul id="reviewer-import-tracks"></ul>
+      <p>전문 분야는 쉼표로 구분해 8개까지 입력할 수 있습니다. 역할과 상태를 비워 두면 활성 심사위원으로 등록합니다. 계정 연결은 이메일 인증 여부에 따라 자동으로 표시됩니다.</p>
+    </details>
+    <label for="reviewer-import-file">엑셀 파일 <small>.xlsx · 2MB 이하 · 신규 최대 500명</small></label>
+    <input id="reviewer-import-file" type="file" accept=".xlsx" autofocus />
+    <p id="reviewer-import-summary" role="status"></p>
+    <ol id="reviewer-import-preview" tabindex="0" aria-label="행별 검사 결과" hidden></ol>
+    <p id="reviewer-import-error" class="committee-form-status error" role="alert"></p>
+    <div class="operations-actions">
+      <button id="reviewer-import-cancel" class="operations-button secondary" type="button">취소</button>
+      <button id="reviewer-import-confirm" class="operations-button" type="button" disabled>신규 추가</button>
     </div>
   </dialog>
   <dialog id="committee-dialog" class="chair-dialog committee-dialog" aria-labelledby="committee-dialog-title">

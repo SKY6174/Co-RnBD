@@ -1,6 +1,7 @@
 import { createClient } from '/vendor/supabase-2.57.0.js';
 import { conferenceConfig, conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
 import { clearRosterExport, configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
+import { setupReviewerImport } from './reviewer-import.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
@@ -220,11 +221,11 @@ function renderCommittee() {
   const columns = [
     ['이름', 16, (r) => r.name],
     ['가입 이메일', 34, (r) => r.email],
-    ['담당 분야', 36, (r) => r.tracks.join('\n')],
+    ['담당 분야', 36, (r) => r.tracks.join('\n'), undefined, TRACK_OPTIONS],
     ...(adminView ? [] : [['전문 분야', 32, (r) => r.expertise.join(' · ')]]),
-    ['역할', 24, (r) => r.roles.join('\n')],
-    ['상태', 15, (r) => r.state, Object.values(states)],
-    [adminView ? '계정 등록' : '계정 연결', 19, (r) => r.connection, Object.values(connectionStates)],
+    ['역할', 24, (r) => r.roles.join('\n'), undefined, ['심사위원']],
+    ['상태', 15, (r) => r.state, Object.values(states), [states.active, states.inactive]],
+    [adminView ? '계정 등록' : '계정 연결', 19, (r) => r.connection, Object.values(connectionStates), null],
   ];
   setRosterExport($('#committee-export'), '심사위원 풀', edition.year, columns, rows);
 }
@@ -907,8 +908,10 @@ async function start() {
     if(!deskRole&&!adminView){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정의 심사 관리 권한을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('운영 관리자와 심사 담당자가 이용할 수 있습니다.',true);return;}
     edition=access.edition;
     configureRosterExports(client, access);
+    let clearImport;
     client.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){
+        clearImport?.();
         clearPaperExports();
         resetPoolExport();
         committee=[];
@@ -930,6 +933,15 @@ async function start() {
     $('#committee-track').innerHTML='<option value="">분야를 선택하세요</option>'+ACTIVE_TRACKS.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
     $('#chair-track-filter').innerHTML='<option value="all">전체 분야</option>'+ACTIVE_TRACKS.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
     await load();
+    if (canAssign) {
+      clearImport = setupReviewerImport({
+        tracks: ACTIVE_TRACKS,
+        existingEmails: () => new Set(committee.map(committeeEmail)),
+        run,
+        save: async batch => data(await client.rpc('import_pool_reviewers', { p_year: edition.year, p_reviewers: batch })),
+        reload: load,
+      });
+    }
     if ((canAssign || adminView) && access.staff_role) {
       document.querySelectorAll('[data-chair-staff-list]').forEach(link => { link.hidden = false; });
     }

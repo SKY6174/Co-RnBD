@@ -231,6 +231,35 @@
 .committee-form-status { font-size:14px; }
 .committee-form-status.error { color:#8d3525; }
 
+#committee-upload { gap:7px; }
+#reviewer-import-result { margin:0 0 16px; padding:12px 16px; border-radius:10px; background:#ebf6ed; color:#18513d; font-size:14px; }
+#reviewer-import-dialog { font-size:14px; word-break:keep-all; overflow-wrap:anywhere; }
+#reviewer-import-dialog h2 { margin:0 0 12px; }
+#reviewer-import-dialog p { margin:8px 0; line-height:1.65; }
+#reviewer-import-dialog p:empty { display:none; }
+#reviewer-import-dialog details { margin-bottom:18px; color:#425e53; }
+#reviewer-import-dialog summary { padding-block:7px; color:#12604a; cursor:pointer; font-weight:700; }
+#reviewer-import-tracks { padding-left:20px; line-height:1.8; }
+#reviewer-import-dialog label { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; font-weight:700; }
+#reviewer-import-dialog small { font-size:12px; color:#51685f; font-weight:500; }
+#reviewer-import-file { width:100%; margin:8px 0; padding:12px; border:1px dashed #8ab39e; border-radius:12px; background:#f4faf6; font:inherit; cursor:pointer; }
+#reviewer-import-file::file-selector-button { margin-right:10px; padding:9px 12px; border:1px solid #b4cdbd; border-radius:8px; background:white; color:#155841; font:inherit; font-weight:700; cursor:pointer; }
+#reviewer-import-summary { font-weight:700; }
+#reviewer-import-preview { list-style:none; margin:12px 0; padding:0; border:1px solid #d9e6dc; border-radius:12px; max-height:min(32vh,300px); overflow:auto; overscroll-behavior:contain; }
+#reviewer-import-preview li { display:grid; grid-template-columns:4em 3.5em minmax(0,1fr); gap:8px; align-items:baseline; padding:10px 12px; font-size:13px; }
+#reviewer-import-preview li + li { border-top:1px solid #e4eee7; }
+#reviewer-import-preview strong { padding:3px; border-radius:6px; text-align:center; color:#485f55; background:#edf1ee; }
+#reviewer-import-preview .new { background:#d9f4df; color:#12573b; }
+#reviewer-import-preview .invalid { background:#fff0e7; color:#913622; }
+#reviewer-import-preview small { display:block; margin-top:4px; }
+#reviewer-import-dialog .operations-actions { justify-content:flex-end; margin-top:18px; }
+@media (max-width:640px) {
+  #reviewer-import-dialog { padding:20px 16px; }
+  #reviewer-import-preview li { padding:9px 8px; gap:5px; }
+  .chair-committee-toolbar .operations-actions { width:100%; }
+  .chair-committee-toolbar .operations-button { flex:1 0 auto; padding-inline:10px; }
+}
+
 .chair-program-targets, .chair-program-breakdown { display:grid; gap:14px; }
 .chair-program-targets { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 .chair-program-target {

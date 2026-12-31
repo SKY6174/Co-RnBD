@@ -68,6 +68,8 @@ function inputRules(columns, end, title, blank) {
   let priority = 1;
   columns.forEach(([label, , , kind], i) => {
     const range = `${letter(i)}2:${letter(i)}${end}`;
+    const pool = title === '심사위원 풀';
+    const multiple = pool && label === '담당 분야';
     let rule, hint, formula;
     if (Array.isArray(kind)) {
       const list = kind.join(',');
@@ -76,7 +78,10 @@ function inputRules(columns, end, title, blank) {
       }
       rule = 'type="list"';
       formula = `"${xmlText(list)}"`;
-      hint = '목록에서 한 항목을 선택하세요.';
+      hint = multiple ? '여러 분야는 한 셀 안에 줄바꿈 또는 쉼표로 구분해 입력하세요.'
+        : pool && label === '역할' ? '비워 두면 심사위원으로 등록됩니다.'
+        : pool && label === '상태' ? '신규 위원의 상태를 비워 두면 활성으로 등록됩니다.'
+        : '목록에서 한 항목을 선택하세요.';
       const matches = kind.map((option) => {
         const id = STATUS_COLORS.findIndex((values) => values.includes(option));
         return id < 0 ? '' : `<cfRule type="cellIs" operator="equal" dxfId="${id}" priority="${priority++}"><formula>"${xmlText(option)}"</formula></cfRule>`;
@@ -90,17 +95,21 @@ function inputRules(columns, end, title, blank) {
       rule = 'type="date" operator="greaterThanOrEqual"';
       formula = '1';
       hint = '한국 시각으로 연-월-일 시:분을 입력하세요.';
-    } else if (title === '심사위원 풀' && ['가입 이메일', '담당 분야', '역할'].includes(label)) {
+    } else if (pool && ['가입 이메일', '담당 분야', '역할', '전문 분야', '계정 등록', '계정 연결'].includes(label)) {
       if (blank && label === '가입 이메일') {
         const col = letter(i);
         const duplicate = `AND(${col}2&lt;&gt;"",COUNTIF($${col}$2:$${col}$${end},${col}2)&gt;1)`;
         colors.push(`<conditionalFormatting sqref="${range}"><cfRule type="expression" dxfId="2" priority="${priority++}"><formula>${duplicate}</formula></cfRule></conditionalFormatting>`);
       }
-      const prompt = label === '가입 이메일' ? '같은 가입 이메일은 한 행에 작성하세요.' : '여러 항목은 셀 안에서 줄을 바꿔 입력하세요.';
+      const prompt = label === '가입 이메일' ? '한 사람당 한 행에 작성하세요. 이미 등록된 이메일은 건너뜁니다.'
+        : label.startsWith('계정') ? '비워 두세요. 가입 이메일 인증 여부에 따라 자동으로 연결됩니다.'
+        : label === '전문 분야' ? '각 40자 이내로 최대 8개까지 쉼표로 구분하세요.'
+        : label === '역할' ? '신규 등록은 심사위원만 가능합니다.'
+        : '여러 항목은 셀 안에서 줄을 바꿔 입력하세요.';
       validations.push(`<dataValidation type="none" sqref="${range}" showInputMessage="1" promptTitle="${label}" prompt="${prompt}"/>`);
       return;
     } else return;
-    validations.push(`<dataValidation ${rule} allowBlank="1" sqref="${range}" showInputMessage="1" showErrorMessage="1"
+    validations.push(`<dataValidation ${rule} allowBlank="1" sqref="${range}" showInputMessage="1" showErrorMessage="${multiple ? 0 : 1}"
       promptTitle="${xmlText(label)}" prompt="${hint}" errorTitle="입력값 확인" error="${hint}"><formula1>${formula}</formula1></dataValidation>`);
   });
   const rules = validations.length ? `<dataValidations count="${validations.length}">${validations.join('')}</dataValidations>` : '';
@@ -122,6 +131,8 @@ function cell(ref, value, style) {
 
 function worksheet({ title, columns, rows }, { formats, year }, blank) {
   if (!columns.length || columns.length > 26) throw new RangeError('Expected 1–26 roster columns');
+  // The optional fifth field describes input choices for new records only.
+  if (blank) columns = columns.map(([label, width, read, kind, input = kind]) => [label, width, read, input]);
   const size = blank ? TEMPLATE_ROWS : rows.length;
   const range = `A1:${letter(columns.length - 1)}${size + 1}`;
   const widths = columns.map(([, width], i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('');
