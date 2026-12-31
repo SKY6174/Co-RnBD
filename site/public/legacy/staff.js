@@ -32,6 +32,10 @@ const REGISTRATION_ERRORS = {
 };
 const providerText = (row) => (row.providers || []).map((key) => PROVIDERS[key] || key).join(' · ') || '—';
 const verificationText = (row) => row.verified ? '인증 완료' : '인증 전';
+const reviewerTrack = (row) => label(TRACKS, track(row));
+const reviewerRole = (row) => label(COMMITTEE, row.committee_role);
+const reviewerAccount = (row) => row.has_account ? '연결됨' : '미가입';
+const reviewerActive = (row) => row.active ? '예' : '아니오';
 const ACCOUNT_STATES = { active: '연결됨', unverified: '인증 대기', pending: '가입 대기', no_email: '이메일 미등록' };
 const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '시연' };
 const FINAL_TYPES = { ...PRESENTATIONS, pending: '미확정' };
@@ -224,15 +228,27 @@ const LISTS = {
   },
   reviewers: {
     title: '심사위원 활동',
-    description: '분야별 심사위원과 분야 담당 학술위원의 배정·제출·거절 건수를 확인합니다.',
+    description: '배정·제출·거절 건수는 이번 회차의 계정별 합계입니다. 여러 분야에 등록한 위원은 각 행에 같은 건수가 표시됩니다.',
     rpc: 'staff_list_reviewers',
+    exportColumns: [
+      ['이름', 16, (r) => r.display_name],
+      ['소속기관', 26, (r) => r.affiliation],
+      ['이메일', 34, (r) => r.email],
+      ['분야', 30, reviewerTrack],
+      ['역할', 24, reviewerRole],
+      ['계정', 15, reviewerAccount],
+      ['활성', 12, reviewerActive],
+      ['배정(계정 전체)', 21, (r) => r.assigned],
+      ['제출(계정 전체)', 21, (r) => r.submitted],
+      ['거절(계정 전체)', 21, (r) => r.declined],
+    ],
     search: '이름, 소속, 이메일, 분야',
     columns: [
       ['이름', (r) => r.display_name, (r) => detail(r.affiliation, r.email)],
-      ['분야', (r) => label(TRACKS, track(r))],
-      ['역할', (r) => label(COMMITTEE, r.committee_role)],
-      ['계정', (r) => r.has_account ? '연결됨' : '미가입'],
-      ['활성', (r) => r.active ? '예' : '아니오'],
+      ['분야', reviewerTrack],
+      ['역할', reviewerRole],
+      ['계정', reviewerAccount],
+      ['활성', reviewerActive],
       ['배정·제출·거절', (r) => `${r.assigned} · ${r.submitted} · ${r.declined}`],
     ],
   },
