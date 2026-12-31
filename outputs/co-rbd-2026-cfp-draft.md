@@ -1,6 +1,6 @@
-# TVET Co-R&BD Conference 2026 — 논문·현장사례 모집공고 초안
+# TVET Co-R&BD Conference 2026 — Final Call · 논문·현장사례 모집공고 초안
 
-> **내부 검토용** · 행사일·캠퍼스·일반 참가신청 마감은 확정. 등록비(일반 100,000원·발표자 200,000원)도 확정. 후속 일정, 발표자 등록 절차와 세션별 호실은 게시 전 확정한다.
+> **내부 검토용** · 행사일·캠퍼스와 Final Call의 원고 접수·결과 통보·일반 참가신청·발표자 등록 일정을 반영했다. 등록비(일반 100,000원·발표자 200,000원)도 확정. 세션별 호실은 추후 확정한다.
 
 ## 국문
 
@@ -35,19 +35,19 @@
 | 일정 | 날짜·시간 | 상태 |
 |---|---|---|
 | 투고 시작 | 2026년 11월 30일 | 가안 |
-| **일반 참가신청 마감** | **2027년 1월 5일(화) 18:00 KST** | **확정** |
-| 원고 마감 | **2026년 12월 31일(목) 18:00 KST** | 연장 |
+| 원고 접수 마감 연장 | **2027년 1월 2일(토) 18:00 KST** | Final Call |
 | 1차 심사 마감 | 2027년 1월 4일(월) 낮 12:00 KST | 변경 |
-| 채택·수정 요청 통보 | 2027년 1월 4일 | 가안 |
+| 채택·수정 요청 통보 | 2027년 1월 7일(목) | Final Call |
 | 수정본 재제출 마감 | 2027년 1월 8일(금) 18:00 KST | 가안 |
-| 최종본·발표자 별도 등록 마감 | 2027년 1월 13일(수) 18:00 KST | 가안 |
+| **일반 참가신청 마감** | **2027년 1월 11일(월) 18:00 KST** | **확정** |
+| 최종 발표자 등록 및 최종본 제출 마감 | 2027년 1월 13일(수) 18:00 KST | Final Call |
 | **행사** | **2027년 1월 20일(수)–21일(목), 울산과학대학교 동부캠퍼스(행정본관, 1대학관)** | **일자·캠퍼스 확정** |
 
-일반 참가자는 2027년 1월 5일 18:00 KST까지 신청하며, 발표자는 채택 통보 후 별도 절차로 등록합니다. 등록비는 일반(비발표자) 1인 100,000원, 발표자 1인 200,000원이며 계좌이체로 납부합니다. 채택된 원고는 구두 또는 포스터로 발표하며, 발표자 1명 이상이 등록하고 현장에서 발표해야 합니다. 공개 동의를 받은 최종본은 행사 발표자료집에 수록할 예정입니다. 자료집 수록이 학술지 게재 또는 학위요건 인정을 뜻하지는 않습니다.
+일반 참가자는 2027년 1월 11일 18:00 KST까지 신청하며, 발표자는 채택 통보 후 별도 절차로 등록합니다. 등록비는 일반(비발표자) 1인 100,000원, 발표자 1인 200,000원이며 계좌이체로 납부합니다. 채택된 원고는 구두 또는 포스터로 발표하며, 발표자 1명 이상이 등록하고 현장에서 발표해야 합니다. 공개 동의를 받은 최종본은 행사 발표자료집에 수록할 예정입니다. 자료집 수록이 학술지 게재 또는 학위요건 인정을 뜻하지는 않습니다.
 
 **투고:** https://co-rnbd.org/submission.html<br>
 **일반 참가신청:** https://co-rnbd.org/registration.html<br>
-**채택 발표자 등록:** [별도 등록 절차·URL]<br>
+**채택 발표자 등록:** https://co-rnbd.org/registration.html (논문·사례 발표자 선택)<br>
 **주최:** 울산과학대학교<br>
 **주관:** 디지텍고등직업교육협의회<br>
 **후원:** 교육부, 한국전문대학교육협의회, 한국연구재단<br>
@@ -55,7 +55,7 @@
 
 ## English
 
-### Call for Papers & Cases
+### Final Call for Papers & Cases
 
 **TVET Co-R&BD Conference 2026**<br>
 *The Inaugural TVET Co-R&BD Conference*<br>
@@ -72,13 +72,13 @@ The conference invites applied research and practice cases from professional tec
 
 **Submission types:** a 2–4-page extended abstract for research; a 2-page report for a collaborative R&D or education practice case; or a 1-page summary for a work-in-progress poster or demonstration. Use the [paper submission template (HWPX)](https://co-rnbd.org/downloads/co-rnbd-2026-paper-template.hwpx) to write your manuscript in Korean or English and upload one HWPX or PDF file (up to 20 MB). At least one author must be affiliated with a college or be a collaborator in that college's joint project. Authors may indicate a preferred presentation format; the program committee will make the final assignment after review.
 
-**Confirmed conference dates and campus:** January 20–21, 2027, the Administration Building (행정본관) and Building 1 (1대학관) on the Eastern Campus of Ulsan College, Ulsan, Republic of Korea. **General attendee application deadline:** January 5, 2027, 18:00 KST. Presenters register separately after acceptance. The submission deadline has been extended to December 31, 2026 at 18:00 KST. First-round reviews close at noon KST on January 4, 2027, with notification that day. Revisions are due January 8, 2027 at 18:00 KST. Final papers and presenter registration are due January 13, 2027 at 18:00 KST.
+**Confirmed conference dates and campus:** January 20–21, 2027, the Administration Building (행정본관) and Building 1 (1대학관) on the Eastern Campus of Ulsan College, Ulsan, Republic of Korea. **General attendee application deadline:** January 11, 2027 at 18:00 KST. Presenters register separately after acceptance. The submission deadline has been extended to January 2, 2027 at 18:00 KST. First-round reviews close at noon KST on January 4, 2027. Authors will receive acceptance notices or revision requests on January 7, 2027. Revisions are due January 8, 2027 at 18:00 KST. Final papers and presenter registration are due January 13, 2027 at 18:00 KST.
 
 At least one author of each accepted contribution must register and present onsite. Final contributions approved for release may be included in the conference proceedings.
 
-**Submission:** https://co-rnbd.org/submission.html (opening date to be confirmed)<br>
+**Submission:** https://co-rnbd.org/submission.html<br>
 **General attendee application:** https://co-rnbd.org/registration.html<br>
-**Accepted presenter registration:** [separate registration process and URL]<br>
+**Accepted presenter registration:** https://co-rnbd.org/registration.html (select the presenter category)<br>
 **Host:** Ulsan College<br>
 **Organizer:** DigiTech Higher Vocational Education Council<br>
 **Supporters:** Ministry of Education; Korean Council for University College Education; National Research Foundation of Korea<br>
