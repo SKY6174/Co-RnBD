@@ -181,6 +181,17 @@ function query(source,args={}) {
    range(x,y){a=x;b=y;return q},
    then(resolve,reject) {
     window.testCalls.push(source);
+    if(source==='import_pool_reviewers'){
+      window.importRequest=structuredClone(args);
+      let added=0, skipped=0;
+      for(const {email,display_name,tracks,specialties,active} of args.p_reviewers){
+        if(pool.some(entry=>entry.email.toLowerCase()===email.toLowerCase())){skipped++;continue;}
+        for(const track of tracks)pool.push({id:'private-roster-'+(pool.length+1),committee_role:'reviewer',
+          email,display_name,track,specialties,active});
+        added++;
+      }
+      return resolve({data:{added,skipped}});
+    }
     if(source==='registration_desk_update'){
       const {p_id,p_action}=args;
       const row=list.find(r=>r.desk.id===p_id);
@@ -274,12 +285,12 @@ def read_workbook(page, selector):
                            for rule in region.rules)
             assert all(cell.value is None and cell.has_style for row in sheet.iter_rows(min_row=2) for cell in row)
         if sheet.max_row > 1:
-            check_columns(sheet, 'mode=admin' in page.url)
+            check_columns(sheet, 'mode=admin' in page.url, template)
     assert page.evaluate('window.testCalls') == calls
     return report, book
 
 
-def check_columns(sheet, admin):
+def check_columns(sheet, admin, template):
     fields = {cell.value: cell.column_letter for cell in sheet[1]}
     for label, column in fields.items():
         if label.endswith('(KST)'):
@@ -301,12 +312,18 @@ def check_columns(sheet, admin):
         return set()
 
     if sheet.title == '심사위원 풀':
-        assert choices('상태') == {'활성', '일부 활성', '비활성'}
-        if admin:
-            assert choices('계정 등록') == {'등록됨', '연결 대기'} and '전문 분야' not in fields
+        assert ('전문 분야' in fields) != admin
+        account = '계정 등록' if admin else '계정 연결'
+        if template:
+            assert choices('상태') == {'활성', '비활성'} and not choices(account)
+            assert choices('역할') == {'심사위원'}
+            assert choices('담당 분야') == {'전문기술석사 (공학 분야)', '전문기술석사 (자연과학 분야)',
+                                       '산학공동기술개발과제', '기타 산학융합과제'}
+            assert any('C2' in rule and not rule.showErrorMessage for rule in sheet.data_validations.dataValidation)
         else:
-            assert choices('계정 연결') == {'계정 연결 완료', '계정 연결 대기'}
-        assert not choices('담당 분야') and not choices('역할')
+            assert choices('상태') == {'활성', '일부 활성', '비활성'}
+            assert choices(account) == ({'등록됨', '연결 대기'} if admin else {'계정 연결 완료', '계정 연결 대기'})
+            assert not choices('담당 분야') and not choices('역할')
         assert any(fields['상태'] + '2' in rule.sqref for rule in sheet.conditional_formatting)
     elif sheet.title == '논문 투고':
         assert '접수' in choices('상태') and ('초안' in choices('상태')) == (not admin)
@@ -507,6 +524,9 @@ def view_only(page):
     no_export()
     page.goto(BASE + '/chair.html?mode=review#submissions')
     expect(page.locator('#chair-rows tr')).to_have_count(3)
+    # A program chair can add reviewers without the secretariat's export permission.
+    page.locator('#chair-committee-tab').click()
+    expect(page.locator('#committee-upload')).to_be_visible()
     no_export()
     page.goto(BASE + '/monitor.html?mode=admin_only')
     expect(page.locator('#monitor-paper-list tr')).to_have_count(2)
@@ -645,6 +665,8 @@ def pool_export(page, mode):
     page.goto(BASE + '/chair.html?mode=' + mode + '#reviewers')
     expect(page.locator('#chair-workspace')).to_be_visible()
     button = page.locator('#committee-export')
+    if mode in ('editor', 'admin'):
+        expect(page.locator('#committee-upload')).to_be_hidden()
     if mode == 'editor':
         expect(page.locator('#chair-committee-tab')).to_be_hidden()
         expect(button).to_be_disabled()
@@ -673,6 +695,95 @@ def pool_export(page, mode):
     else:
         assert rows[0]['전문 분야'] == '기계 · 설계 · 재료'
         assert rows[0]['계정 연결'] == '계정 연결 완료' and rows[1]['계정 연결'] == '계정 연결 대기'
+        reviewer_import(page)
+
+
+def reviewer_import(page):
+    upload = page.locator('#committee-upload')
+    dialog = page.locator('#reviewer-import-dialog')
+    field = page.locator('#reviewer-import-file')
+    summary = page.locator('#reviewer-import-summary')
+    confirm = page.locator('#reviewer-import-confirm')
+    cancel = page.locator('#reviewer-import-cancel')
+
+    def choose(content):
+        field.set_input_files({'name': '심사위원.xlsx', 'buffer': content,
+                               'mimeType': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+
+    # Test the site's uncompressed workbook and a compressed copy of the actual template.
+    with page.expect_download() as event:
+        page.locator('#committee-export').click()
+    current = event.value.path().read_bytes()
+    _, book = read_workbook(page, '#committee-template')
+    sheet = book['심사위원 풀']
+    eng, sci = '전문기술석사 (공학 분야)', '전문기술석사 (자연과학 분야)'
+    entries = [
+        ('기존 변경 금지', ' pool@EXAMPLE.test ', '기타 산학융합과제'),
+        ('비활성 보존', 'WAITING@example.test', eng, '', '심사위원', '활성'),
+        (' 신규위원 ', ' New@Example.Test ', eng + '\n' + sci, '기계 · 설계'),
+        ('중복 제외', 'new@example.test', sci),
+        ('신규비활성', 'inactive@example.test', sci, '', '심사위원', '비활성', '계정 연결 완료'),
+        ('이메일 오류', 'invalid', eng),
+        ('분야 오류', 'track@example.test', '잘못된 분야'),
+        ('역할 오류', 'role@example.test', eng, '', '분야 담당 학술위원'),
+    ]
+    for row, entry in enumerate(entries, start=2):
+        for column, value in enumerate(entry, start=1):
+            sheet.cell(row, column, value)
+    filled = BytesIO()
+    book.save(filled)
+    sheet['A4'] = '=1+1'
+    formula = BytesIO()
+    book.save(formula)
+
+    upload.click()
+    expect(dialog).to_be_visible()
+    expect(field).to_be_visible()
+    choose(current)
+    expect(summary).to_contain_text('기존 3명')
+    expect(confirm).to_be_disabled()
+    choose(filled.getvalue())
+    for label in ['신규 2명', '기존 2명', '중복 1명', '오류 3행']:
+        expect(summary).to_contain_text(label)
+    expect(confirm).to_be_enabled()
+    assert dialog.evaluate('d => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().width <= innerWidth')
+    choose(formula.getvalue())
+    expect(summary).to_contain_text('수식')
+    expect(confirm).to_be_disabled()
+    choose(filled.getvalue())
+    expect(confirm).to_be_enabled()
+    cancel.click()
+    expect(dialog).to_be_hidden()
+    expect(field).to_have_value('')
+    assert 'import_pool_reviewers' not in page.evaluate('window.testCalls')
+
+    upload.click()
+    expect(confirm).to_be_disabled()
+    choose(filled.getvalue())
+    expect(summary).to_contain_text('신규 2명')
+    confirm.click()
+    expect(page.locator('#reviewer-import-result')).to_contain_text('2명 추가')
+    expect(upload).to_be_focused()
+    assert page.evaluate('window.importRequest') == {'p_year': 2026, 'p_reviewers': [
+        {'display_name': '신규위원', 'email': 'new@example.test', 'tracks': ['master_eng', 'master_sci'],
+         'specialties': ['기계', '설계'], 'active': True},
+        {'display_name': '신규비활성', 'email': 'inactive@example.test', 'tracks': ['master_sci'],
+         'specialties': [], 'active': False},
+    ]}
+    calls = page.evaluate('window.testCalls')
+    assert {'review_committee', 'review_desk_pool_accounts'} <= set(calls[calls.index('import_pool_reviewers') + 1:])
+    rows = page.locator('#committee-list tr')
+    expect(rows).to_have_count(5)
+    for label in [eng, sci, '기계 · 설계']:
+        expect(rows.filter(has_text='new@example.test')).to_contain_text(label)
+    expect(rows.filter(has_text='waiting@example.test')).to_contain_text('비활성')
+    expect(rows.filter(has_text='inactive@example.test')).to_contain_text('계정 연결 대기')
+    upload.click()
+    choose(filled.getvalue())
+    expect(summary).to_contain_text('신규 0명')
+    expect(confirm).to_be_disabled()
+    cancel.click()
+    assert page.evaluate('window.testCalls').count('import_pool_reviewers') == 1
 
 
 def chair(page, mode):
@@ -751,6 +862,6 @@ with supabase_fixture(), sync_playwright() as pw:
             expect(page.locator('#registration-form')).to_be_visible(visible=mode == 'filled')
             expect(page.locator('#registration-apply')).to_contain_text('본인')
         assert not errors, errors
-        print(f'PASS: {width}px {len(REPORTS)} roster templates and exports, desk position and registration name')
+        print(f'PASS: {width}px reviewer import, {len(REPORTS)} templates and exports, desk position and registration name')
         context.close()
     browser.close()
