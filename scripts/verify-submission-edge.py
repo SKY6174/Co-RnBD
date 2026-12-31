@@ -125,6 +125,17 @@ def check_submission(browser, extension, directory):
     file = page.locator('#paper-file')
     submit = page.locator('[data-save="submitted"]')
     message = page.locator('#message')
+    expect(page.locator('#withdraw-draft')).to_be_hidden()
+    types = page.locator('#paper-type option').all_text_contents()
+    assert len(types) == 4 and all('2~4쪽' in value for value in types)
+    for name, minimum, maximum in [('title', 5, 250), ('abstract', 20, 5000)]:
+        field = page.locator('#paper-' + name)
+        counter = page.locator('#paper-' + name + '-count')
+        for count in (0, minimum - 1, minimum, maximum, maximum + 1):
+            field.fill('  ' + '가' * count + '  ')
+            expect(counter).to_contain_text(f'{count:,} / {maximum:,}자')
+            expect(counter).to_have_attribute('data-state', 'valid' if minimum <= count <= maximum else 'invalid')
+    title.fill('')
     page.locator('#paper-abstract').fill('일반 저자의 투고 화면을 확인하는 합성 초록입니다.')
     if extension == 'hwpx':
         with page.expect_response('**/api/submission-diagnostics', timeout=5000):
@@ -134,12 +145,33 @@ def check_submission(browser, extension, directory):
         expect(page.locator('#paper-errors')).to_be_visible()
         assert not page.evaluate('fixture.papers.length')
     title.fill('화면 자동 검사 원고')
+    if extension == 'hwpx':
+        keywords = page.locator('#paper-keywords')
+        counter = page.locator('#paper-keywords-count')
+        keywords.fill('가, 나, 다, 라, 마, 바')
+        expect(counter).to_contain_text('6 / 8개 · 요건 충족')
+        keywords.fill('가, 나, 다, 라, 마, 바, 사, 아, 자')
+        expect(counter).to_contain_text('1개 줄여 주세요')
+        with page.expect_response('**/api/submission-diagnostics', timeout=5000):
+            page.locator('[data-save=draft]').click()
+        expect(keywords).to_be_focused()
+        assert not page.evaluate('fixture.papers.length')
+        keywords.fill(', '.join(letter * 50 for letter in '가나다라마바사아'))
+        expect(counter).to_contain_text('8 / 8개 · 요건 충족')
+        keywords.fill('가' * 51)
+        expect(counter).to_contain_text('50자 이하')
+        keywords.fill('Test, test')
+        expect(counter).to_contain_text('중복')
+        keywords.fill('')
+        expect(counter).to_contain_text('입력 생략 가능')
+        keywords.fill('가, 나, 다, 라, 마, 바, 사, 아')
     draft_id = None
     if extension == 'hwpx':
         file.set_input_files({'name': 'invalid.hwpx', 'mimeType': 'application/octet-stream', 'buffer': b'invalid' * 5})
         with page.expect_response('**/api/submission-diagnostics', timeout=5000):
             submit.click()
         expect(page.locator('#paper-form #message')).to_contain_text('저장')
+        expect(page.locator('#withdraw-draft')).to_be_visible()
         expect(message).to_contain_text('제출')
         expect(message).to_be_visible()
         expect(submit).to_be_enabled()
@@ -159,6 +191,7 @@ def check_submission(browser, extension, directory):
         db = page.evaluate('fixture')
         assert db['papers'] == [draft] and not db['submissions'] and not db['paper_files'] and not db['uploads']
         assert diagnostics == [{'stage': 'validation', 'reason': 'title'},
+                               {'stage': 'validation', 'reason': 'keywords'},
                                {'stage': 'attachment', 'reason': 'hwpx'}, {'stage': 'attachment', 'reason': 'read'}]
         payload, mime = reordered_hwpx(), 'application/hwp+zip'
     else:
@@ -180,6 +213,7 @@ def check_submission(browser, extension, directory):
     uploaded, = db['uploads']
     linked, = db['paper_files']
     assert paper['status'] == 'submitted' and db['submissions'] == [paper['id']]
+    assert len(paper['keywords']) == (8 if extension == 'hwpx' else 0)
     assert draft_id is None or draft_id == paper['id']
     assert linked['paper_id'] == paper['id'] and linked['storage_path'] == uploaded['path']
     assert linked['original_name'] == path.name and uploaded['path'].endswith('.' + extension)

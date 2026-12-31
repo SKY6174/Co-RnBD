@@ -324,7 +324,8 @@ async function refresh() {
     const profiles = await registrationProfiles(applicationRows);
     if (current !== request) return;
     registrations = applicationRows.map((row) => ({ ...row, person: profiles.get(row.user_id) || {} }));
-    papers = delegated ? paperRows.filter((row) => row.status !== 'draft' && row.submitted_at) : paperRows;
+    // Never-submitted withdrawals are private drafts, not conference submissions.
+    papers = paperRows.filter(row => row.status === 'draft' ? !delegated : row.submitted_at);
     const dayFilter = $('#monitor-registration-day');
     const selectedDay = dayFilter.value;
     const days = [...new Set(registrations.flatMap((row) => row.attendance_days || []))].sort();

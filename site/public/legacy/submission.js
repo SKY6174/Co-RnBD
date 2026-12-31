@@ -48,6 +48,7 @@ const DECISION_NEXT = {
   rejected: () => '<p class="field-help">아쉽지만 이번 학술대회에는 채택되지 않았습니다. 일반 참가 신청은 계속 가능합니다.</p>',
 };
 const AUTHOR_ACTIONS = { draft: '수정·제출', revision: '수정 요청 확인·재제출', accepted: '채택 결과·최종본 확인' };
+const MAX_KEYWORDS = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STATUSES = { draft: '초안', submitted: '제출 완료', under_review: '심사 중', revision: '수정 요청', accepted: '채택', rejected: '반려', withdrawn: '철회', declined: '배정 거절' };
 const RECOMMENDATIONS = { accept: 'Accept · 채택 권고', revise: 'Accept after revision · 수정 후 채택 권고', reject: 'Reject · 반려 권고' };
@@ -211,7 +212,7 @@ const ERROR_TEXT = [
   ['Previous manuscript reviews are read only', '이전 제출본에 대한 심사는 수정할 수 없습니다.'],
   ['Declined review assignments cannot be edited', '거절한 배정은 수정할 수 없습니다.'],
   ['Revoked assignments are read only', '해제된 배정은 수정할 수 없습니다.'],
-  ['papers_keywords', '키워드는 쉼표로 구분해 최대 5개까지 입력할 수 있습니다.'],
+  ['papers_keywords', `키워드는 쉼표로 구분해 최대 ${MAX_KEYWORDS}개까지 입력할 수 있습니다.`],
   ['The object exceeded the maximum allowed size', '원고 파일은 20 MB 이하만 올릴 수 있습니다.'],
   ['row-level security', '권한이 없어 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.'],
   ['Failed to fetch', '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'],
@@ -433,8 +434,8 @@ function paperCard(paper, action, label) {
   const detail = paper.status === 'declined' ? '원고 열람 권한이 종료됐습니다.' : `${TRACKS[paper.track] || '분야 미지정'} · ${submitted}${sessionLabel}`;
   const review = action === 'review' ? reviewRows.find(r => r.paper_id === paper.id) : null;
   const step = ({draft:0,submitted:1,under_review:2,revision:3,accepted:3,rejected:3})[paper.status] ?? 0;
-  const next = review ? `내 심사 · ${REVIEW_STATES[review.review_state] || '확인 필요'}` : ({draft:submissionsOpen?'원고 파일과 저자 정보를 확인하고 제출해 주세요.':'초안을 보관하고 투고 접수 기간을 확인해 주세요.',submitted:'접수가 완료되었습니다. 심사 배정을 기다려 주세요.',under_review:'심사가 진행 중입니다. 판정이 공개되면 알려드립니다.',revision:revisionsOpen?'같은 원고에 수정한 파일을 올려 수정본을 제출해 주세요.':'수정본 재제출 기한이 지났습니다. 위원장에게 문의해 주세요.',accepted:finalUploadsOpen?'채택되었습니다. 최종본 PDF 제출과 발표자 등록 절차를 확인해 주세요.':'채택되었습니다. 최종본 제출 단계와 발표자 등록 안내를 확인해 주세요.',rejected:'판정 결과와 심사의견을 확인해 주세요.',withdrawn:'투고를 철회했습니다.'})[paper.status] || '';
-  const journey = review ? `<span class="review-state-tag">${esc(REVIEW_STATES[review.review_state] || '')}</span>` : `<ol class="paper-steps" role="list" aria-label="원고 진행 단계">${['작성','접수','심사','판정'].map((text,index) => `<li class="${index < step ? 'done' : index === step ? 'current' : ''}"${index === step ? ' aria-current="step"' : ''}>${text}</li>`).join('')}</ol>`;
+  const next = review ? `내 심사 · ${REVIEW_STATES[review.review_state] || '확인 필요'}` : ({draft:submissionsOpen?'원고 파일과 저자 정보를 확인하고 제출해 주세요.':'초안을 보관하고 투고 접수 기간을 확인해 주세요.',submitted:'접수가 완료되었습니다. 심사 배정을 기다려 주세요.',under_review:'심사가 진행 중입니다. 판정이 공개되면 알려드립니다.',revision:revisionsOpen?'같은 원고에 수정한 파일을 올려 수정본을 제출해 주세요.':'수정본 재제출 기한이 지났습니다. 위원장에게 문의해 주세요.',accepted:finalUploadsOpen?'채택되었습니다. 최종본 PDF 제출과 발표자 등록 절차를 확인해 주세요.':'채택되었습니다. 최종본 제출 단계와 발표자 등록 안내를 확인해 주세요.',rejected:'판정 결과와 심사의견을 확인해 주세요.',withdrawn:paper.submitted_at?'투고를 철회했습니다.':'접수 전에 초안을 철회했습니다.'})[paper.status] || '';
+  const journey = paper.status === 'withdrawn' ? '' : review ? `<span class="review-state-tag">${esc(REVIEW_STATES[review.review_state] || '')}</span>` : `<ol class="paper-steps" role="list" aria-label="원고 진행 단계">${['작성','접수','심사','판정'].map((text,index) => `<li class="${index < step ? 'done' : index === step ? 'current' : ''}"${index === step ? ' aria-current="step"' : ''}>${text}</li>`).join('')}</ol>`;
   return `<article class="paper-card"><div class="paper-card-top"><span class="status status-${esc(paper.status)}">${STATUSES[paper.status] || esc(paper.status)}</span><span class="paper-id">${esc(paper.id.slice(0, 8).toUpperCase())}</span></div><h3>${esc(paper.title)}</h3><p>${esc(detail)}</p>${journey}<p class="paper-next">${esc(next)}</p><button type="button" class="card-action" data-action="${action}" data-id="${esc(paper.id)}" aria-label="${esc(label + ' · ' + paper.title)}">${label} <span aria-hidden="true">↗</span></button></article>`;
 }
 
@@ -557,7 +558,16 @@ function renumberAuthorRows() {
 function addAuthorRow(author = {}) {
   const row = document.createElement('tr');
   row.innerHTML = '<td data-label="이름"><input data-author="full_name" data-author-field-label="이름" maxlength="120" required placeholder="이름" /></td><td data-label="소속"><input data-author="affiliation" data-author-field-label="소속" maxlength="200" required placeholder="소속 기관" /></td><td data-label="이메일"><input data-author="email" data-author-field-label="이메일" type="email" maxlength="254" required placeholder="name@example.com" /></td><td data-label="비고"><input data-author="note" data-author-field-label="비고" maxlength="200" placeholder="선택" /></td><td data-label="관리"><button type="button" data-remove-author class="text-action">삭제</button></td>';
-  row.querySelectorAll('[data-author]').forEach((input) => { input.value = author[input.dataset.author] || ''; });
+  row.querySelectorAll('[data-author]').forEach(input => {
+    const rule = $('#author-' + input.dataset.author + '-rule');
+    input.value = author[input.dataset.author] || '';
+    input.setAttribute('aria-describedby', rule.id);
+    const help = document.createElement('small');
+    help.className = 'author-limit';
+    help.setAttribute('aria-hidden', 'true');
+    help.textContent = rule.textContent;
+    input.after(help);
+  });
   $('#paper-authors').append(row);
   renumberAuthorRows();
   return row;
@@ -596,21 +606,53 @@ function renderPaperErrors(errors = []) {
   });
 }
 
+// Share the same trimmed Unicode character count with save-time validation.
+function paperTextState(field) {
+  const value = field.value.trim();
+  const count = [...value].length;
+  const min = field.minLength;
+  const max = Number(field.dataset.maxLength);
+  const problem = count < min ? `${min - count}자 더 입력` : count > max ? `${(count - max).toLocaleString('ko-KR')}자 초과` : '';
+  return { value, problem, label: `${count.toLocaleString('ko-KR')} / ${max.toLocaleString('ko-KR')}자` };
+}
+
+function keywordState(field) {
+  const value = field.value.split(',').map(word => word.trim()).filter(Boolean);
+  let problem = '';
+  if (value.length > MAX_KEYWORDS) problem = `${value.length - MAX_KEYWORDS}개 줄여 주세요`;
+  else if (new Set(value.map(word => word.toLowerCase())).size !== value.length) problem = '중복 키워드를 삭제해 주세요';
+  else if (value.some(word => [...word].length > 50)) problem = '키워드별 50자 이하로 줄여 주세요';
+  return { value, problem, label: `${value.length} / ${MAX_KEYWORDS}개` };
+}
+
+function updatePaperMeter(field) {
+  const counter = $('#' + field.id + '-count');
+  const keywords = field.id === 'paper-keywords';
+  const { value, problem, label } = keywords ? keywordState(field) : paperTextState(field);
+  counter.dataset.state = problem ? 'invalid' : 'valid';
+  const status = problem || (keywords && !value.length ? '입력 생략 가능' : '요건 충족');
+  counter.textContent = `${label} · ${status}`;
+}
+
+const meteredFields = [$('#paper-title'), $('#paper-abstract'), $('#paper-keywords')];
+for (const field of meteredFields) {
+  field.addEventListener('input', () => updatePaperMeter(field));
+  field.addEventListener('compositionend', () => updatePaperMeter(field));
+}
+
 function readPaperInput(submit) {
   const errors = [];
   const invalid = (field, reason, text) => errors.push({ field, reason, text });
-  const title = $('#paper-title').value.trim();
-  const abstract = $('#paper-abstract').value.trim();
-  if ([...title].length < 5 || title.length > 250) invalid($('#paper-title'), 'title', '원고 제목은 앞뒤 공백을 제외하고 5~250자 입력해 주세요.');
+  const { value: title, problem: titleProblem } = paperTextState($('#paper-title'));
+  const { value: abstract, problem: abstractProblem } = paperTextState($('#paper-abstract'));
+  if (titleProblem) invalid($('#paper-title'), 'title', '원고 제목은 앞뒤 공백을 제외하고 5~250자 입력해 주세요.');
   for (const [id, label] of [['track', '모집 분야'], ['type', '제출 유형'], ['presentation', '희망 발표 형태']]) {
     const field = $('#paper-' + id);
     if (!field.value) invalid(field, 'selection', label + (id === 'type' ? '을' : '를') + ' 선택해 주세요.');
   }
-  if ([...abstract].length < 20 || abstract.length > 5000) invalid($('#paper-abstract'), 'abstract', '초록은 앞뒤 공백을 제외하고 20~5,000자 입력해 주세요.');
-  const keywords = $('#paper-keywords').value.split(',').map(word => word.trim()).filter(Boolean);
-  if (keywords.length > 5 || new Set(keywords.map(word => word.toLowerCase())).size !== keywords.length || keywords.some(word => word.length > 50)) {
-    invalid($('#paper-keywords'), 'keywords', '키워드는 중복 없이 50자 이하로 최대 5개 입력해 주세요.');
-  }
+  if (abstractProblem) invalid($('#paper-abstract'), 'abstract', '초록은 앞뒤 공백을 제외하고 20~5,000자 입력해 주세요.');
+  const { value: keywords, problem: keywordProblem } = keywordState($('#paper-keywords'));
+  if (keywordProblem) invalid($('#paper-keywords'), 'keywords', `키워드 ${keywords.length}개 입력 · ${keywordProblem}. 최대 ${MAX_KEYWORDS}개까지 입력하거나 비워 두세요.`);
   const contact_name = $('#paper-contact-name').value.trim();
   const contact_email = $('#paper-contact-email').value.trim();
   const validEmail = field => !field.validity.typeMismatch && EMAIL_RE.test(field.value.trim());
@@ -713,7 +755,8 @@ function closeAuthor() {
   $('#paper-authors').replaceChildren();
   $('#paper-id').value = '';
   $('#paper-receipt').textContent = '';
-  $('#paper-file-help').textContent = 'HWPX 또는 PDF · 20 MB 이하 · 제출 시 필수';
+  $('#withdraw-draft').hidden = true;
+  $('#paper-file-help').textContent = '초안은 파일 없이 저장할 수 있습니다.';
   $('#clear-paper-file').hidden = true;
   $('#clear-paper-file').disabled = false;
   $('#paper-file-links')?.remove();
@@ -732,7 +775,7 @@ function showAuthorFiles(files) {
   const latest = files.find(file => file.file_stage === 'submission');
   $('#paper-file-help').textContent = latest
     ? `저장된 파일 v${latest.version} · ${latest.original_name} (새 파일을 선택하면 버전 추가)`
-    : 'HWPX 또는 PDF · 20 MB 이하 · 제출 시 필수';
+    : '초안은 파일 없이 저장할 수 있습니다.';
 }
 
 async function openAuthor(paperId = '') {
@@ -744,7 +787,9 @@ async function openAuthor(paperId = '') {
   const paper = myPapers.find((item) => item.id === paperId);
   const isRevision = paper?.status === 'revision';
   const editable = !paper || ['draft', 'revision'].includes(paper.status);
-  $('#paper-form-title').textContent = isRevision ? '수정본 제출' : paper ? (editable ? '초안 수정' : '제출 원고 확인') : '새 원고';
+  $('#paper-form-title').textContent = isRevision ? '수정본 제출'
+    : paper?.status === 'withdrawn' ? (paper.submitted_at ? '철회한 원고' : '철회한 초안')
+    : paper ? (editable ? '초안 수정' : '제출 원고 확인') : '새 원고';
   $('#paper-file-label').textContent = isRevision ? '수정본 파일' : '원고 파일';
   $('[data-save="submitted"]').textContent = isRevision ? '수정본 재제출' : '저장하고 제출';
   $('#paper-receipt').hidden = true;
@@ -764,7 +809,7 @@ async function openAuthor(paperId = '') {
       client.from('paper_files').select('*').eq('paper_id', paperId).order('version', { ascending: false }),
       paper.status === 'accepted' && client.from('paper_final_checks').select('file_id,checked_at').eq('paper_id', paperId).maybeSingle(),
       paper.status === 'accepted' && client.from('paper_publication_consents').select('consented,coauthors_confirmed,decided_at').eq('paper_id', paperId).maybeSingle(),
-      paper.status === 'draft' ? { data: [] } : client.rpc('author_review_feedback', { p_id: paperId }),
+      !paper.submitted_at ? { data: [] } : client.rpc('author_review_feedback', { p_id: paperId }),
     ]);
     if (editor !== state) return;
     const files = check(filesResult);
@@ -781,7 +826,7 @@ async function openAuthor(paperId = '') {
       $('#paper-receipt').hidden = false;
     }
     $('#withdraw-panel').hidden = !['submitted', 'under_review', 'revision', 'accepted'].includes(paper.status);
-    if (paper.status === 'withdrawn') message(`투고를 철회했습니다 (${kstMediumDateTimeFormatter.format(new Date(paper.withdrawn_at))})${paper.withdrawal_reason ? ' · 사유: ' + paper.withdrawal_reason : ''}.`);
+    if (paper.status === 'withdrawn') message(`${paper.submitted_at ? '투고를' : '초안을'} 철회했습니다 (${kstMediumDateTimeFormatter.format(new Date(paper.withdrawn_at))})${paper.withdrawal_reason ? ' · 사유: ' + paper.withdrawal_reason : ''}.`);
     const feedback = check(feedbackResult);
     const feedbackPanel=$('#author-review-feedback');
     const decided=Object.hasOwn(DECISION_NEXT,paper.status);
@@ -827,6 +872,8 @@ async function openAuthor(paperId = '') {
   }
   $('#paper-profile-warning').hidden = !editable || hasCompleteProfile();
   $('#paper-revision-note').hidden = !isRevision;
+  meteredFields.forEach(updatePaperMeter);
+  $('#withdraw-draft').hidden = paper?.status !== 'draft' || Boolean(paper.submitted_at);
   $('#paper-form').hidden = false;
   const feedbackPanel = $('#author-review-feedback');
   (feedbackPanel.hidden ? $('#paper-form') : feedbackPanel).scrollIntoView({ block: 'start' });
@@ -851,6 +898,7 @@ function showFiles(files, container, elementId, latestIsRevision = false) {
 }
 
 function displaySavedPaper(row) {
+  $('#withdraw-draft').hidden = row.status !== 'draft' || Boolean(row.submitted_at);
   const index = myPapers.findIndex(paper => paper.id === row.id);
   if (index < 0) myPapers.unshift(row);
   else myPapers[index] = row;
@@ -1128,6 +1176,42 @@ window.addEventListener('beforeunload', event => {
     event.returnValue = true;
   }
 });
+$('#withdraw-draft').addEventListener('click', async () => {
+  const state = editor;
+  const paper = myPapers.find(row => row.id === $('#paper-id').value);
+  if (!state || state.saving || paper?.status !== 'draft' || paper.submitted_at) return;
+  const unsaved = state.dirty || hasPendingAttachment() ? '저장하지 않은 변경 사항과 선택한 파일은 사라집니다. ' : '';
+  if (!window.confirm(`「${paper.title}」 초안을 철회할까요?\n${unsaved}저장된 원고와 저자, 첨부는 보존됩니다. 철회 후에는 수정하거나 제출할 수 없습니다.`)) return;
+  state.saving = true;
+  const controls = [...$('#paper-form').querySelectorAll('input:enabled, select:enabled, textarea:enabled, button:enabled')];
+  controls.forEach(control => { control.disabled = true; });
+  const inline = (text, error = false) => message(text, error, $('#paper-form .form-actions'));
+  inline('초안 철회를 확인하고 있습니다…');
+  try {
+    const result = await client.rpc('withdraw_draft', { p_paper_id: paper.id, p_updated_at: paper.updated_at }).single();
+    if (editor !== state) return;
+    let row = result.data;
+    if (result.error) {
+      // A response can be lost after commit. Never retry against a newer version.
+      const latest = await client.from('papers').select('*').eq('id', paper.id).maybeSingle();
+      if (editor !== state) return;
+      row = latest.data;
+    }
+    if (row?.id !== paper.id || row.status !== 'withdrawn' || row.submitted_at) {
+      inline('초안 철회를 확인하지 못했습니다. 다른 창에서 원고가 바뀌었을 수 있습니다. 내 원고를 새로고침해 상태를 확인해 주세요.', true);
+      return;
+    }
+    displaySavedPaper(row);
+    closeAuthor();
+    message('초안을 철회했습니다. 저장된 원고와 저자, 파일은 내 원고에서 확인할 수 있습니다.', false, $('#my-papers'));
+  } catch {
+    if (editor === state) inline('연결을 확인한 뒤 내 원고에서 철회 여부를 확인해 주세요.', true);
+  } finally {
+    state.saving = false;
+    if (!editor || editor === state) controls.forEach(control => { control.disabled = false; });
+  }
+});
+
 $('#withdraw-paper').addEventListener('click', async () => {
   const paperId = $('#paper-id').value;
   const paper = myPapers.find((row) => row.id === paperId);

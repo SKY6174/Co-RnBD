@@ -21,13 +21,13 @@
 
 **제출 유형**
 
-- **응용연구** · 확장초록 2–4쪽
+- **응용연구** · 확장초록 2~4쪽
   - 문제·방법·검증·현장 활용
-- **산학공동기술개발 사례** · 사례보고서 2쪽
+- **산학공동기술개발 사례** · 사례보고서 2~4쪽
   - 기업 문제·기술적 접근·전후 성과지표
-- **교육·운영 사례** · 사례보고서 2쪽
+- **교육·운영 사례** · 사례보고서 2~4쪽
   - 운영모델·교육성과 근거·개선 과제
-- **진행연구 포스터·데모** · 요약 1쪽
+- **진행연구 포스터·데모** · 요약 2~4쪽
   - 진행단계·현재 결과·데모 필요사항
 
 [한글 논문 제출 양식](https://co-rnbd.org/downloads/co-rnbd-2026-paper-template.hwpx)을 내려받아 국문 또는 영문으로 작성한 뒤, HWPX 또는 PDF(파일당 20 MB 이하)로 제출합니다. 저자 중 1명 이상은 전문대학 소속이거나 해당 전문대학의 공동과제 참여자여야 합니다. 발표 희망형태를 신청할 수 있으며, 최종 구두·포스터 편성은 심사 후 프로그램위원회가 결정합니다. 원고마다 이해관계를 확인한 심사위원 2명이 심사합니다.
@@ -70,7 +70,7 @@ The conference invites applied research and practice cases from professional tec
 3. Interdisciplinary industrial technologies and field validation
 4. TVET policy research, including education and operation cases such as incumbent worker training and joint supervision
 
-**Submission types:** a 2–4-page extended abstract for research; a 2-page report for a collaborative R&D or education practice case; or a 1-page summary for a work-in-progress poster or demonstration. Use the [paper submission template (HWPX)](https://co-rnbd.org/downloads/co-rnbd-2026-paper-template.hwpx) to write your manuscript in Korean or English and upload one HWPX or PDF file (up to 20 MB). At least one author must be affiliated with a college or be a collaborator in that college's joint project. Authors may indicate a preferred presentation format; the program committee will make the final assignment after review.
+**Submission types** · All submissions must be 2–4 pages long. Submit an extended research abstract, a case report on collaborative R&D or educational practice, or a summary of a work-in-progress poster or demonstration. Use the [paper submission template (HWPX)](https://co-rnbd.org/downloads/co-rnbd-2026-paper-template.hwpx) to write your manuscript in Korean or English and upload one HWPX or PDF file (up to 20 MB). At least one author must be affiliated with a college or be a collaborator in that college's joint project. Authors may indicate a preferred presentation format; the program committee will make the final assignment after review.
 
 **Confirmed conference dates and campus:** January 20–21, 2027, the Administration Building (행정본관) and Building 1 (1대학관) on the Eastern Campus of Ulsan College, Ulsan, Republic of Korea. **General attendee application deadline:** January 11, 2027 at 18:00 KST. Presenters register separately after acceptance. The submission deadline has been extended to January 2, 2027 at 18:00 KST. First-round reviews close at noon KST on January 4, 2027. Authors will receive acceptance notices or revision requests on January 7, 2027. Revisions are due January 8, 2027 at 18:00 KST. Final papers and presenter registration are due January 13, 2027 at 18:00 KST.
 

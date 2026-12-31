@@ -245,6 +245,73 @@ def submit(track='master_eng'):
     return pid
 
 
+def verify_draft_withdrawal(page):
+    fresh(page)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.locator('#new-paper').click()
+    withdraw = page.locator('#withdraw-draft')
+    expect(withdraw).to_be_hidden()
+    title = '철회할초안'
+    for name, invalid, valid in [
+        ('title', title[:-1], title),
+        ('abstract', '가' * 19, '가' * 20),
+        ('keywords', '가,나,다,라,마,바,사,아,자', ', '.join(letter * 50 for letter in '가나다라마바사아')),
+    ]:
+        field, counter = page.locator(f'#paper-{name}'), page.locator(f'#paper-{name}-count')
+        field.fill(invalid)
+        expect(counter).to_be_visible()
+        expect(counter).to_have_attribute('data-state', 'invalid')
+        field.fill(valid)
+        expect(counter).to_have_attribute('data-state', 'valid')
+
+    # Keep this fixture separate from the engineering submission used by the mail checks.
+    page.locator('#paper-track').select_option('master_sci')
+    page.locator('#paper-contact-name').fill('')
+    page.locator('#paper-contact-email').fill('')
+    page.locator('[data-save=draft]').click()
+    expect(page.locator('#message')).to_contain_text('초안을 저장했습니다')
+    expect(withdraw).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Draft editor overflow'
+    pid = page.locator('#paper-id').input_value()
+    draft = paper(pid)
+    assert draft['status'] == 'draft' and draft['title'] == title and draft['paper_authors']
+    assert draft['keywords'] == [letter * 50 for letter in '가나다라마바사아']
+    denied('author', 'PATCH', f'/rest/v1/papers?id=eq.{pid}', {'keywords': list('가나다라마바사아자')})
+    assert not draft['contact_name'] and not draft['contact_email'] and not draft['paper_files']
+    rpc = '/rest/v1/rpc/withdraw_draft'
+    payload = {'p_paper_id': pid, 'p_updated_at': draft['updated_at']}
+    for role in [None, 'outsider']:
+        denied(role, 'POST', rpc, payload)
+    denied('author', 'POST', rpc, {**payload, 'p_updated_at': '2000-01-01T00:00:00Z'})
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    withdraw.click()
+    expect(page.locator('#paper-form')).to_be_visible()
+    assert paper(pid) == draft
+
+    fresh(page)
+    page.locator('#author-filter').select_option('draft')
+    card = page.locator('#my-papers .paper-card').filter(has=page.locator(f'[data-id="{pid}"]'))
+    card.locator('[data-action=author]').click()
+    expect(page.locator('#paper-keywords-count')).to_contain_text('8 / 8개 · 요건 충족')
+    page.once('dialog', lambda dialog: dialog.accept())
+    withdraw.click()
+    expect(page.locator('#message')).to_contain_text('초안을 철회했습니다')
+    expect(page.locator('#paper-form')).to_be_hidden()
+    expect(page.locator('#author-filter')).to_have_value('all')
+    expect(card.locator('.status-withdrawn')).to_be_visible()
+    withdrawn = paper(pid)
+    assert withdrawn['status'] == 'withdrawn' and withdrawn['withdrawn_at'] and withdrawn['submitted_at'] is None
+    assert withdrawn['title'] == title and withdrawn['paper_authors'] == draft['paper_authors']
+    assert not withdrawn['paper_files'] and not withdrawn['contact_name'] and not withdrawn['contact_email']
+    denied('author', 'POST', rpc, {**payload, 'p_updated_at': withdrawn['updated_at']})
+    fresh(page)
+    expect(card.locator('.status-withdrawn')).to_be_visible()
+    card.locator('[data-action=author]').click()
+    expect(page.locator('#paper-title')).to_be_disabled()
+    expect(withdraw).to_be_hidden()
+    record('mobile-live-field-limits-and-owner-only-draft-withdrawal-preserves-authors-after-reload')
+
+
 def verify_portal_loading(chief):
     requests = []
     def capture(r):
@@ -583,7 +650,9 @@ def flow(browser):
     chief.set_viewport_size({'width': 1440, 'height': 1000})
     record('roster-table-modal-retry-focus-mobile-and-zero-program-counts')
     pid = submit()
-    original = paper(pid)['paper_files'][0]
+    submitted = paper(pid)
+    denied('author', 'POST', '/rest/v1/rpc/withdraw_draft', {'p_paper_id': pid, 'p_updated_at': submitted['updated_at']})
+    original = submitted['paper_files'][0]
     original_path = '/storage/v1/object/authenticated/paper-pdfs/' + original['storage_path']
     original_bytes = (OUT / 'synthetic.pdf').read_bytes()
     assert ok('author', 'GET', original_path) == original_bytes
@@ -906,6 +975,7 @@ def flow(browser):
     denied('reviewer1', 'POST', '/rest/v1/rpc/chair_publish_decision', snapshot(pid))
     denied(None, 'GET', '/rest/v1/review_committee')
     verify_admin_roster(pid)
+    verify_draft_withdrawal(author)
     assert not RESULT['browser_errors'], RESULT['browser_errors']
     assert not RESULT['blocked_requests'], RESULT['blocked_requests']
     record('coauthor-conflict-role-revocation-anonymous-denial-no-production-requests')
