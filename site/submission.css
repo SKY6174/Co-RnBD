@@ -19,6 +19,10 @@
 #message, #paper-form, #paper-form :is(input, textarea, select) { scroll-margin-block-start: 148px; }
 #paper-form #message { margin: 20px 0 0; line-height: 1.65; scroll-margin-block-end: 140px; }
 #paper-form .file-list button, #paper-file-help, #message { overflow-wrap: anywhere; }
+#paper-errors { padding: 14px 16px; border-left: 4px solid #a44234; background: #fff3ef; color: #7a3027; line-height: 1.6; }
+#paper-errors button { display: block; padding: 6px 0; background: none; border: 0; text-align: left; text-decoration: underline; color: inherit; cursor: pointer; }
+#paper-form [aria-invalid="true"] { border-color: #a44234; box-shadow: 0 0 0 1px #a44234; }
+#paper-form .paper-field-error { display: block; margin-top: 4px; color: #922f24; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .portal-card { background: #fff; border: 1px solid #dce4d7; border-radius: 16px; padding: 30px; box-shadow: 0 12px 28px rgba(19, 50, 38, .04); }
 .auth-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 38px; align-items: start; }
 .auth-card h2, .workspace-top h2, .section-head h2 { margin: 7px 0 10px; font-size: clamp(26px, 3vw, 37px); letter-spacing: -.035em; }
@@ -165,6 +169,7 @@
   .author-table, .author-table tbody, .author-table tr, .author-table td { display: block; width: 100%; }
   .author-table tr { margin: 0 0 12px; padding: 9px 12px; border: 1px solid #dce4d7; border-radius: 9px; }
   .author-table td { display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: center; gap: 7px; padding: 5px 0; border: 0; }
+  .author-table td .paper-field-error { grid-column: 2; }
   .author-table td::before { content: attr(data-label); color: #314b3e; font-size: 12px; font-weight: 800; }
   .author-table td:last-child { justify-items: start; }
   .portal-nav { gap: 12px; }
