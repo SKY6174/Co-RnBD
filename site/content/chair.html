@@ -33,7 +33,10 @@
         <table id="chair-table" class="chair-table"><caption class="sr-only">접수 원고와 심사 진행 현황</caption><thead><tr><th scope="col">원고</th><th scope="col">대표저자 / 제출</th><th scope="col">심사위원 / 진행</th><th scope="col">판정 / 최종본</th><th scope="col">관리</th></tr></thead><tbody id="chair-rows"></tbody></table>
       </section>
       <section id="committee-panel" class="chair-card" role="tabpanel" aria-labelledby="chair-committee-tab" tabindex="0" hidden>
-        <header class="chair-view-heading"><h2>분야별 심사위원 풀·판정 담당 구성</h2></header>
+        <header class="chair-view-heading">
+          <h2>분야별 심사위원 풀·판정 담당 구성</h2>
+          <button id="committee-export" class="operations-button secondary" type="button" disabled>엑셀 다운로드</button>
+        </header>
         <div class="chair-section-head chair-committee-toolbar">
           <p class="operations-meta"><strong id="committee-count"></strong> <span id="committee-hint">가입 이메일 인증이 완료되면 배정 후보로 표시됩니다.</span></p>
           <div class="operations-actions"><a class="operations-button secondary" href="./staff.html#reviewers" data-chair-staff-list hidden>심사위원 활동</a><button id="committee-add" class="operations-button" type="button" aria-haspopup="dialog" data-chair-write><span aria-hidden="true">＋</span> 심사위원 추가</button></div>

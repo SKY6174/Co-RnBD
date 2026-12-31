@@ -31,6 +31,7 @@ const REGISTRATION_ERRORS = {
   'Registration not found': '신청을 찾을 수 없습니다. 새로고침 후 확인해 주세요.',
 };
 const providerText = (row) => (row.providers || []).map((key) => PROVIDERS[key] || key).join(' · ') || '—';
+const verificationText = (row) => row.verified ? '인증 완료' : '인증 전';
 const ACCOUNT_STATES = { active: '연결됨', unverified: '인증 대기', pending: '가입 대기', no_email: '이메일 미등록' };
 const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '시연' };
 const FINAL_TYPES = { ...PRESENTATIONS, pending: '미확정' };
@@ -276,6 +277,17 @@ const LISTS = {
     title: '회원가입 현황',
     description: '같은 이름의 계정이 여러 개면 이메일 인증을 마친 계정을 먼저 표시합니다. 동명이인일 수 있으니 소속과 이메일을 확인하세요.',
     rpc: 'staff_list_members',
+    exportTitle: '회원가입 현황',
+    exportColumns: [
+      ['이름', 16, memberName],
+      ['소속기관', 26, (r) => r.affiliation],
+      ['이메일', 34, (r) => r.email],
+      ['가입 방식', 24, providerText],
+      ['이메일 인증', 17, verificationText],
+      ['가입일(KST)', 22, (r) => exportTime(r.signed_up_at)],
+      ['최근 로그인(KST)', 23, (r) => exportTime(r.last_sign_in_at)],
+      ['같은 이름의 계정', 38, (r) => r.nameNote],
+    ],
     search: '이름, 소속, 이메일',
     filters: [
       ['provider', '가입 방식', PROVIDERS, (row) => row.providers || []],
@@ -286,7 +298,7 @@ const LISTS = {
     columns: [
       ['회원', memberName, (r) => detail(r.affiliation, r.email, r.nameNote), null, nameAction],
       ['가입 방식', providerText],
-      ['이메일 인증', (r) => r.verified ? '인증 완료' : '인증 전', null, (r) => r.verified ? 'active' : 'pending'],
+      ['이메일 인증', verificationText, null, (r) => r.verified ? 'active' : 'pending'],
       ['가입일', (r) => dateTime(r.signed_up_at)],
       ['최근 로그인', (r) => dateTime(r.last_sign_in_at)],
     ],
