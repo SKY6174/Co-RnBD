@@ -112,7 +112,7 @@ on conflict (user_id) do update set role = excluded.role;
 
 `staff_roles.is_super_admin`은 위원장 역할에 추가되는 운영 권한 표식입니다. 송경영의 확인된 `kysong@uc.ac.kr` 및 `song.kyoung.young@gmail.com` 계정에만 마이그레이션 `20260927151538_super_admin_monitor.sql`이 이를 부여합니다. 셀프 승격은 불가능합니다. 두 계정은 투고·심사 화면에서 로그인한 뒤 **운영 현황 → 참가·투고 종합 모니터링**으로 `monitor.html`에 이동할 수 있습니다.
 
-현재 회차의 일반 참가신청과 논문을 상태별로 집계하고, 목록을 검색·필터링·새로고침할 수 있습니다. 초안과 취소 신청은 별도 집계합니다. 단계·참가 설정은 학회 운영 관리에서, 원고 배정·판정은 전용 원고 심사 관리 화면에서 진행합니다. 이 모니터링 화면은 원고 PDF를 노출하거나 개인정보를 다운로드하지 않습니다.
+현재 회차의 일반 참가신청과 논문을 상태별로 집계하고, 목록을 검색·필터링·새로고침할 수 있습니다. 상단 엑셀 버튼은 회차 전체 집계와 각 목록의 검색·필터 결과를 세 시트에 저장합니다. 표 위의 버튼은 해당 목록만 저장합니다. 슈퍼 관리자는 초안도 볼 수 있고, 현재 회차 관리자는 제출된 원고만 볼 수 있습니다. 원고 PDF와 심사 정보는 제외합니다. 파일에 포함된 개인정보는 행사 운영 목적으로만 사용하세요. 단계·참가 설정은 학회 운영 관리에서, 원고 배정·판정은 전용 원고 심사 관리 화면에서 진행합니다.
 
 관련 설계: [`docs/02-design/features/paper-submission-system.design.md`](../docs/02-design/features/paper-submission-system.design.md). [Google OAuth](https://supabase.com/docs/guides/auth/social-login/auth-google), [사용자 지정 OAuth](https://supabase.com/docs/guides/auth/custom-oauth-providers), [Naver API](https://developers.naver.com/docs/login/api/api.md).
 

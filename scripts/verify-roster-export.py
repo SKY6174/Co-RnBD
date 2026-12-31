@@ -19,7 +19,8 @@ const edition = {year:2026,title:'컨퍼런스 테스트',start_date:'2027-01-20
     venue:'테스트관',conference_settings:{registration_open:true,registration_deadline:'2099-01-01T00:00:00Z'}};
 const access={user_id:user.id,edition,staff_role:['none','session'].includes(mode)?null:'secretariat',
   session_chair:mode==='session',
-  role:mode==='admin'?'admin':'member',desk_role:mode==='chair'?'program_chair':mode==='editor'?'associate_editor':null};
+  role:['admin','super_admin'].includes(mode)?mode:'member',
+  desk_role:mode==='chair'?'program_chair':mode==='editor'?'associate_editor':null};
 const time = '2026-12-30T20:07:00Z';
 const list = Array.from({length:59},(_,index)=>{
   const n=index+1, tag=String(n).padStart(3,'0');
@@ -95,6 +96,20 @@ const sources = {
    mode==='filled'?{full_name:'본인이름테스트',affiliation:'예시대학',email:user.email}:
    [{user_id:'reviewer-id-secret',full_name:'심사자기밀'}],
 };
+if(location.pathname.startsWith('/monitor')) {
+  const people = list.slice(0,3).map((r,i)=>({...r,user_id:'private-member-'+i}));
+  const submitted = manuscripts.slice(0,2).map((p,i)=>({...p,created_at:time,preferred_presentation:'poster',
+    contact_name:'연락자'+i,contact_email:p.submitter_email,abstract:'private-abstract'}));
+  Object.assign(sources,{
+    profiles:people,admin_contacts:people,
+    attendee_registrations:people.map(({user_id,category,attendance_days},i)=>({
+      user_id,category,attendance_days,created_at:time,checked_in_at:i===1?time:null,
+      status:['applied','confirmed','cancelled'][i],
+    })),
+    admin_paper_overview:submitted,
+    papers:[...submitted,{id:'00000002-private-paper-id',title:'작성중인 원고',status:'draft',created_at:time}],
+  });
+}
 function query(source,args={}) {
  let a=0,b=999;
  const q={
@@ -114,7 +129,7 @@ function query(source,args={}) {
       return setTimeout(()=>resolve({data:row.status}),65);
     }
     if(!(source in sources))return reject(Error('Unexpected source '+source));
-    if(window.deny && source.startsWith('staff_list_'))
+    if(window.deny && (source.startsWith('staff_list_') || source==='attendee_registrations'))
       return resolve({error:{message:'Staff list access required'}});
     if(window.emptyPool && source==='staff_list_reviewers')return resolve({data:[]});
     if(window.emptyPapers && source==='papers')return resolve({data:[]});
@@ -162,7 +177,8 @@ def download_workbook(page, selector):
         xml = ''.join(archive.read(path).decode() for path in archive.namelist())
         for secret in ['private-desk-id-', 'private-paper-id', 'reviewer-id-secret',
                        'review-content-secret', 'file-id-secret', '심사자기밀', 'private-roster-', 'private-pool-id',
-                       'private-member', 'private-session-', 'private-point-', 'private-qr', 'private-report']:
+                       'private-member', 'private-session-', 'private-point-', 'private-qr', 'private-report',
+                       'private-abstract']:
             assert secret not in xml
     book = load_workbook(BytesIO(content))
     for sheet in book:
@@ -370,6 +386,63 @@ def program_export(page, mode):
         assert page.locator('#chair-program-export').evaluate('b => b.onclick === null')
 
 
+def monitor_export(page, mode):
+    page.goto(BASE + f'/monitor.html?mode={mode}')
+    if mode == 'none':
+        expect(page.locator('#monitor-message.error')).to_be_visible()
+        expect(page.locator('#monitor-workspace')).to_be_hidden()
+        assert set(page.evaluate('window.testCalls')) == {'portal_access'}
+        return
+
+    book = download_workbook(page, '#monitor-export')
+    assert book.sheetnames == ['전체 집계', '참가신청', '논문 투고']
+    summary, registrations, papers = [list(sheet.values) for sheet in book]
+    assert summary[0] == ('구분', '항목', '값', '단위')
+    totals = {name: value for _, name, value, _ in summary[1:]}
+    assert totals['참가 예정 인원'] == 2 and totals['참가 확정률'] == 50
+    assert totals['제출된 원고'] == 2 and totals['채택'] == 1
+    assert totals['채택 비율'] == 50 and totals['전체 목표'] == 50
+    assert totals['구두 채택'] == 1 and totals['포스터 채택'] == 0
+    assert registrations[0] == ('이름', '소속', '이메일', '참가 구분', '참가일', '상태', '신청 일시(KST)', '체크인(KST)')
+    assert papers[0] == ('접수번호', '제목', '모집 분야', '상태', '발표 형식', '희망·확정', '배정 세션',
+                         '연락 담당자', '이메일', '작성 일시(KST)', '제출 일시(KST)')
+    calls = set(page.evaluate('window.testCalls'))
+    if mode == 'admin':
+        assert {'admin_contacts', 'admin_paper_overview'} <= calls and not {'profiles', 'papers'} & calls
+        assert '초안' not in totals and len(papers) == 3
+        expect(page.locator('#monitor-paper-status option[value=draft]')).to_have_count(0)
+    else:
+        assert {'profiles', 'papers'} <= calls
+        assert totals['초안'] == 1 and len(papers) == 4 and papers[-1][3] == '초안' and papers[-1][-1] is None
+
+    page.locator('#monitor-registration-status').select_option('checked_in')
+    reg, = download_workbook(page, '#monitor-registration-export')
+    assert list(reg.values) == [registrations[0], registrations[2]]
+    assert registrations[2][0] == '참가자002' and registrations[2][-1] == datetime(2026, 12, 31, 5, 7)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if page.viewport_size['width'] == 390:
+        page.locator('.monitor-jump [href="#monitor-papers"]').click()
+    search = page.locator('#monitor-paper-search')
+    search.fill('연락자0')
+    paper, = download_workbook(page, '#monitor-paper-export')
+    assert list(paper.values) == [papers[0], papers[1]]
+    assert papers[1][:2] == ('00000000', '=1+1 & <제목>') and papers[1][4:6] == ('구두', '확정')
+    assert papers[2][4:6] == ('포스터', '희망')
+    filtered = download_workbook(page, '#monitor-export')
+    assert [list(sheet.values) for sheet in filtered] == [summary, list(reg.values), list(paper.values)]
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    search.fill('검색결과없음')
+    expect(page.locator('#monitor-paper-export')).to_be_disabled()
+    assert download_workbook(page, '#monitor-export')['논문 투고'].max_row == 1
+    page.locator('#monitor-paper-reset').click()
+    page.evaluate('window.deny=true')
+    page.locator('#monitor-refresh').click()
+    expect(page.locator('#monitor-message.error')).to_be_visible()
+    for selector in ['#monitor-export', '#monitor-registration-export', '#monitor-paper-export']:
+        expect(page.locator(selector)).to_be_disabled()
+        assert page.locator(selector).evaluate('b => b.onclick === null')
+
+
 def pool_export(page, mode):
     page.goto(BASE + '/chair.html?mode=' + mode + '#reviewers')
     expect(page.locator('#chair-workspace')).to_be_visible()
@@ -442,6 +515,8 @@ with sync_playwright() as pw:
             program_export(page, mode)
         chair(page, 'chair')
         chair(page, 'admin')
+        for mode in ['super_admin', 'admin', 'none']:
+            monitor_export(page, mode)
         for mode in ['empty', 'filled']:
             page.goto(BASE + '/registration.html?mode=' + mode)
             expect(page.locator('#registration-sign-out')).to_be_visible()

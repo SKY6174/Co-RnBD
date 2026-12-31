@@ -116,7 +116,11 @@
 .monitor-hero-kicker { display: inline-flex; align-items: center; gap: 7px; color: var(--lime); font-size: 10.5px; font-weight: 800; letter-spacing: .16em; }
 .monitor-hero-kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 0 rgba(214, 242, 109, .6); animation: monitor-pulse 2.2s ease-out infinite; }
 @keyframes monitor-pulse { 0% { box-shadow: 0 0 0 0 rgba(214, 242, 109, .55); } 80%, 100% { box-shadow: 0 0 0 9px rgba(214, 242, 109, 0); } }
-.monitor-hero-actions { display: flex; align-items: center; gap: 12px; color: #b9cbbf; font-size: 12px; }
+.monitor-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #b9cbbf; font-size: 12px; }
+#monitor-export { min-height: 44px; background: var(--lime); color: var(--deep); }
+#monitor-export:enabled:hover { background: #e3f892; }
+#monitor-export:disabled { cursor: not-allowed; }
+#monitor-export-note { margin: 14px 0 0; color: #d1ddd4; font-size: 12.5px; line-height: 1.6; }
 .monitor-refresh { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border: 1px solid rgba(214, 242, 109, .45); border-radius: 999px; background: rgba(214, 242, 109, .1); color: var(--lime); font-size: 13px; font-weight: 800; cursor: pointer; transition: background .2s, transform .2s; }
 .monitor-refresh:hover { background: rgba(214, 242, 109, .2); }
 .monitor-refresh:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
@@ -184,7 +188,8 @@
 .monitor-filters label { flex: 1 1 130px; min-width: 0; margin: 0 0 12px; }
 .monitor-filters label:first-child { flex: 2 1 220px; }
 .monitor-reset { flex: 0 0 auto; margin-bottom: 12px; }
-.monitor-count { margin: 2px 0 10px; color: var(--muted); font-size: 12.5px; }
+.monitor-results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 10px; }
+.monitor-count { margin: 0; color: var(--muted); font-size: 12.5px; }
 .monitor-count strong { color: var(--deep); font-size: 15px; }
 #monitor-workspace .staff-table :is(th, td) { min-width: 4.5rem; }
 #monitor-workspace .staff-table tbody th { min-width: 6rem; }
@@ -213,6 +218,8 @@
   .monitor-filters { flex-direction: column; align-items: stretch; }
   .monitor-filters label, .monitor-filters label:first-child { flex: none; }
   .monitor-hero { padding: 20px 18px 18px; border-radius: 16px; }
+  .monitor-hero-actions { width: 100%; justify-content: space-between; }
+  #monitor-export { width: 100%; justify-content: center; }
   .monitor-kpi { padding: 13px 14px; }
   .monitor-kpi strong { font-size: 27px; }
   .monitor-head-actions { justify-content: start; }
