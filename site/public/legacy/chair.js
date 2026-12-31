@@ -1,6 +1,6 @@
 import { createClient } from '/vendor/supabase-2.57.0.js';
 import { conferenceConfig, conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
-import { exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
+import { configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
@@ -896,6 +896,7 @@ async function start() {
     canAssign=isChief||deskRole==='co_chair'||deskRole==='program_chair';
     if(!deskRole&&!adminView){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정의 심사 관리 권한을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('운영 관리자와 심사 담당자가 이용할 수 있습니다.',true);return;}
     edition=access.edition;
+    configureRosterExports(client, access);
     client.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){
         clearPaperExports();

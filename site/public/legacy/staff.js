@@ -1,5 +1,5 @@
 import { portalSession, conferenceClient, escapeHtml, requireData } from './conference-client.js';
-import { exportTime, setRosterExport } from './roster-export.js';
+import { configureRosterExports, exportTime, setRosterExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ROLES = { chair: '위원장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
@@ -461,8 +461,11 @@ function render(preserveScroll = false) {
     detail(main(row), sub?.(row)).toLocaleLowerCase().includes(search))));
   const button = $('#staff-export');
   const { exportColumns } = spec;
-  button.hidden = !exportColumns;
   if (exportColumns) setRosterExport(button, spec.exportTitle ?? spec.title, edition.year, exportColumns, visible);
+  else {
+    clearExport();
+    button.hidden = true;
+  }
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const startIndex = (page - 1) * PAGE_SIZE;
@@ -826,6 +829,7 @@ async function start() {
         columns: LISTS.session_attendance.columns.slice(0, 1),
       });
     }
+    configureRosterExports(client, result);
     scanAccess = ['chair', 'secretariat'].includes(access?.staff_role);
     superAdmin = role === 'super_admin';
     const canProcess = superAdmin || access?.staff_role === 'secretariat';

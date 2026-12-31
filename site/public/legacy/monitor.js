@@ -1,5 +1,5 @@
 import { portalSession, operationsContacts, conferenceClient, escapeHtml, requireData } from './conference-client.js';
-import { exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
+import { configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const REGISTRATION_STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -381,6 +381,7 @@ async function start() {
     const { role } = access;
     delegated = role === 'admin';
     if (!delegated && role !== 'super_admin') throw new Error('관리자 권한이 필요합니다.');
+    configureRosterExports(client, access);
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== user.id)) {
         request++;

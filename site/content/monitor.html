@@ -10,11 +10,11 @@
         <div class="monitor-hero-actions">
           <span id="monitor-updated"></span>
           <button id="monitor-refresh" type="button" class="monitor-refresh"><span aria-hidden="true">↻</span> 새로고침</button>
-          <button id="monitor-export" type="button" class="monitor-refresh" aria-describedby="monitor-export-note" disabled>엑셀 다운로드</button>
+          <button id="monitor-export" type="button" class="monitor-refresh" aria-describedby="monitor-export-note" hidden disabled>엑셀 다운로드</button>
         </div>
       </div>
       <div id="monitor-overview" class="monitor-kpis"></div>
-      <p id="monitor-export-note">종합 엑셀에는 이번 회차 전체 집계와 두 목록의 검색·필터 결과가 담깁니다. 개인정보는 행사 운영 목적으로만 사용해 주세요.</p>
+      <p id="monitor-export-note" hidden>종합 엑셀에는 이번 회차 전체 집계와 두 목록의 검색·필터 결과가 담깁니다. 개인정보는 행사 운영 목적으로만 사용해 주세요.</p>
       <nav class="monitor-jump" aria-label="현황 바로가기" data-page-subnav><a href="#monitor-registration">참가신청 <span id="monitor-jump-registration"></span></a><a href="#monitor-papers">논문·현장사례 투고 <span id="monitor-jump-papers"></span></a></nav>
     </section>
     <section id="monitor-registration" class="operations-card full monitor-panel" data-page-view="registration" data-view-label="참가신청" aria-labelledby="monitor-registration-title">
@@ -27,7 +27,7 @@
       <div class="monitor-filters"><label>신청 검색 <input id="monitor-registration-search" type="search" placeholder="이름, 소속, 이메일" /></label><label>상태 <select id="monitor-registration-status"><option value="all">전체</option><option value="applied">확인 대기</option><option value="confirmed">참가 확정</option><option value="checked_in">체크인 완료</option><option value="cancelled">취소됨</option></select></label><label>참가 구분 <select id="monitor-registration-category"><option value="all">전체</option><option value="student">학생·졸업생</option><option value="faculty">교원·연구자</option><option value="industry">기업·기관</option><option value="other">기타</option><option value="presenter">논문·사례 발표자</option></select></label><label>참가일 <select id="monitor-registration-day"><option value="all">전체</option></select></label><button id="monitor-registration-reset" type="button" class="operations-button secondary monitor-reset">초기화</button></div>
       <div class="monitor-results-head">
         <p id="monitor-registration-count" class="monitor-count" aria-live="polite"></p>
-        <button id="monitor-registration-export" type="button" class="operations-button secondary" aria-describedby="monitor-registration-title" disabled>엑셀 다운로드</button>
+        <button id="monitor-registration-export" type="button" class="operations-button secondary" aria-describedby="monitor-registration-title" hidden disabled>엑셀 다운로드</button>
       </div>
       <p class="staff-table-tip">표를 좌우로 스크롤해 모든 열을 볼 수 있습니다.</p>
       <div class="staff-table-wrap" role="region" aria-label="참가신청 목록" tabindex="0"><table class="staff-table"><thead><tr><th scope="col">이름</th><th scope="col">소속</th><th scope="col">이메일</th><th scope="col">참가 구분</th><th scope="col">참가일</th><th scope="col">상태</th><th scope="col">신청 일시</th><th scope="col">체크인</th></tr></thead><tbody id="monitor-registration-list"></tbody></table></div>
@@ -43,7 +43,7 @@
       <div class="monitor-filters"><label>논문 검색 <input id="monitor-paper-search" type="search" placeholder="제목, 연락 담당자, 이메일" /></label><label>상태 <select id="monitor-paper-status"><option value="all">전체</option><option value="draft">초안</option><option value="submitted">접수</option><option value="under_review">심사 중</option><option value="revision">수정 요청</option><option value="accepted">채택</option><option value="rejected">반려</option><option value="withdrawn">철회</option></select></label><label>모집 분야 <select id="monitor-paper-track"><option value="all">전체</option><option value="master_eng">전문기술석사 (공학 분야)</option><option value="master_sci">전문기술석사 (자연과학 분야)</option><option value="industry_joint">산학공동기술개발과제</option><option value="convergence_etc">기타 산학융합과제</option></select></label><button id="monitor-paper-reset" type="button" class="operations-button secondary monitor-reset">초기화</button></div>
       <div class="monitor-results-head">
         <p id="monitor-paper-count" class="monitor-count" aria-live="polite"></p>
-        <button id="monitor-paper-export" type="button" class="operations-button secondary" aria-describedby="monitor-paper-title" disabled>엑셀 다운로드</button>
+        <button id="monitor-paper-export" type="button" class="operations-button secondary" aria-describedby="monitor-paper-title" hidden disabled>엑셀 다운로드</button>
       </div>
       <p class="staff-table-tip">표를 좌우로 스크롤해 모든 열을 볼 수 있습니다.</p>
       <div class="staff-table-wrap" role="region" aria-label="논문 투고 목록" tabindex="0"><table class="staff-table"><thead><tr><th scope="col">접수번호</th><th scope="col">제목</th><th scope="col">모집 분야</th><th scope="col">상태</th><th scope="col">발표 형식</th><th scope="col">배정 세션</th><th scope="col">연락 담당자</th><th scope="col">제출 일시</th></tr></thead><tbody id="monitor-paper-list"></tbody></table></div>

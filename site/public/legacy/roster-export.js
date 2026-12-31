@@ -2,7 +2,6 @@
 // select data for the file. Never serialize a session, RPC response or DOM row.
 const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SHEET = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const encoder = new TextEncoder();
 
 // ZIP store mode keeps these small rosters dependency-free. Package paths are
@@ -64,22 +63,6 @@ function cell(ref, value, heading = false) {
   return `<c r="${ref}" s="${heading ? 1 : 0}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`;
 }
 
-const styles = `<styleSheet xmlns="${SHEET}">
-  <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd hh:mm"/></numFmts>
-  <fonts count="2"><font><sz val="11"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/></font></fonts>
-  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF155841"/><bgColor indexed="64"/></patternFill></fill></fills>
-  <borders count="1"><border/></borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="4">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
-    <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-    <xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-  </cellXfs>
-  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`;
-
 function worksheet({ columns, rows }) {
   const letter = (i) => String.fromCharCode(65 + i);
   if (!columns.length || columns.length > 26) throw new RangeError('Expected 1–26 roster columns');
@@ -94,29 +77,54 @@ function worksheet({ columns, rows }) {
   </worksheet>`;
 }
 
-export function rosterWorkbook(title, columns, rows) {
-  return workbook([{ title, columns, rows }]);
+// The server issues the workbook structure to authorized operators only.
+// Never send roster rows, contact details or filters to the template endpoint.
+let operator = null;
+
+function revokeExports() {
+  operator = null;
+  for (const button of document.querySelectorAll('button[id$="-export"]')) {
+    button.hidden = true;
+    button.disabled = true;
+    button.onclick = null;
+  }
+  const note = document.querySelector('#monitor-export-note');
+  if (note) note.hidden = true;
 }
 
-function workbook(sheets) {
-  const paths = sheets.map((_, i) => `worksheets/sheet${i + 1}.xml`);
-  const relationships = (items) => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.map(([type, path], i) =>
-    `<Relationship Id="rId${i + 1}" Type="${REL}/${type}" Target="${path}"/>`).join('')}</Relationships>`;
-  return zip({
-    '[Content_Types].xml': `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-      <Default Extension="xml" ContentType="application/xml"/>
-      <Override PartName="/xl/workbook.xml" ContentType="${MIME}.main+xml"/>
-      <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-      ${paths.map((path) => `<Override PartName="/xl/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
-    </Types>`,
-    '_rels/.rels': relationships([['officeDocument', 'xl/workbook.xml']]),
-    'xl/workbook.xml': `<workbook xmlns="${SHEET}" xmlns:r="${REL}"><sheets>${sheets.map((sheet, i) =>
-      `<sheet name="${xmlText(sheet.title)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': relationships([...paths.map((path) => ['worksheet', path]), ['styles', 'styles.xml']]),
-    'xl/styles.xml': styles,
-    ...Object.fromEntries(paths.map((path, i) => [`xl/${path}`, worksheet(sheets[i])])),
+export function configureRosterExports(client, access) {
+  revokeExports();
+  if (!access?.user_id || (access.role !== 'super_admin' && access.staff_role !== 'secretariat')) return;
+  operator = { client, access };
+  const note = document.querySelector('#monitor-export-note');
+  if (note) note.hidden = false;
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== access.user_id)) revokeExports();
   });
+}
+
+async function exportSession({ client, access }) {
+  const { data, error } = await client.auth.getSession();
+  if (error || !data?.session?.access_token || data.session.user.id !== access.user_id) return null;
+  return data.session;
+}
+
+async function workbookTemplate(current, year, report) {
+  const session = await exportSession(current);
+  if (!session || current !== operator) return null;
+  const response = await fetch('/api/roster-export', {
+    method: 'POST', cache: 'no-store', redirect: 'error',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ year, report }),
+  });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error('Workbook unavailable');
+  const template = await response.json();
+  const { access } = current;
+  if (template.userId !== access.user_id || template.year !== year ||
+      template.role !== access.role || template.staffRole !== access.staff_role ||
+      template.deskRole !== access.desk_role || !await exportSession(current)) return null;
+  return template;
 }
 
 export const exportTime = (value) => value ? new Date(value) : null;
@@ -126,18 +134,40 @@ export function setRosterExport(button, title, year, columns, rows) {
 }
 
 export function setWorkbookExport(button, title, year, sheets, countLabel) {
-  button.disabled = !sheets.some((sheet) => sheet.rows.length);
+  const current = operator;
+  button.hidden = !current || current.access.edition.year !== year;
+  button.disabled = button.hidden || !sheets.some((sheet) => sheet.rows.length);
   button.textContent = `엑셀 다운로드 (${countLabel})`;
-  button.onclick = button.disabled ? null : () => {
+  button.onclick = button.disabled ? null : download;
+
+  async function download() {
+    const active = () => current === operator && button.onclick === download;
+    if (!active() || button.disabled) return;
+    button.disabled = true;
     try {
-      const file = workbook(sheets);
+      const template = await workbookTemplate(current, year, title);
+      if (!active()) return;
+      if (!template) {
+        revokeExports();
+        window.alert('엑셀 다운로드 권한을 확인할 수 없습니다. 새로고침 후 계정을 확인해 주세요.');
+        return;
+      }
+      if (template.sheets.length !== sheets.length || sheets.some((s, i) => template.sheets[i] !== s.title)) {
+        throw new Error('Unexpected workbook layout');
+      }
+      const file = zip({
+        ...template.files,
+        ...Object.fromEntries(sheets.map((sheet, i) => [`xl/worksheets/sheet${i + 1}.xml`, worksheet(sheet)])),
+      });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
       link.download = `Co-RnBD_${year}_${title}.xlsx`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch {
-      window.alert('엑셀 파일을 만들지 못했습니다. 새로고침 후 다시 시도해 주세요.');
+      if (active()) window.alert('엑셀 파일을 만들지 못했습니다. 새로고침 후 다시 시도해 주세요.');
+    } finally {
+      if (active()) button.disabled = false;
     }
-  };
+  }
 }

@@ -1,26 +1,89 @@
-"""Synthetic browser tests against a local Next.js production build only.
-Start the site locally, then run from the repository root:
+"""Run a local production build with synthetic Supabase settings only.
+In site/ run:
+export SUPABASE_URL=http://127.0.0.1:3427 SUPABASE_PUBLISHABLE_KEY=synthetic
+npm run build && PORT=3426 npm run start
+From the repository root in another terminal run:
 uv run --with playwright --with openpyxl python scripts/verify-roster-export.py
-Set PORT for a different local port. BROWSER can be chromium or webkit.
+This script serves mock Auth and portal_access on 127.0.0.1:3427 for the real Next.js route.
+Set PORT for a different Next.js port. BROWSER can be chromium or webkit.
 """
+from contextlib import contextmanager
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+import json
 import os
+from threading import Thread
+from unicodedata import normalize
 from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from playwright.sync_api import expect, sync_playwright
 
-BASE = f"http://127.0.0.1:{int(os.getenv('PORT', '3000'))}"
+BASE = f"http://127.0.0.1:{int(os.getenv('PORT', '3426'))}"
+EXPORT = BASE + '/api/roster-export'
+REPORTS = {'등록자 명단', '회원가입 현황', '위원회 현황', '좌장 현황', '세션 참석 현황', '심사위원 활동',
+           '접수·판정 통계', '심사 현황', '접수 원고', '심사위원 풀', '발표 편성', '참가·투고 종합 모니터링',
+           '참가신청', '논문 투고'}
+USER = {'id': '00000000-0000-4000-8000-000000000999', 'email': 'desk@example.test'}
+ROLES = {
+    'desk': {'staff_role': 'secretariat'},
+    'staff': {'staff_role': 'secretariat'},
+    'chair': {'staff_role': 'secretariat', 'desk_role': 'program_chair'},
+    'editor': {'staff_role': 'secretariat', 'desk_role': 'associate_editor'},
+    'admin': {'staff_role': 'secretariat', 'role': 'admin'},
+    'super_admin': {'staff_role': 'chair', 'role': 'super_admin'},
+    'session': {'session_chair': True},
+    'committee': {'staff_role': 'organizing_member'},
+    'review': {'desk_role': 'program_chair'},
+    'admin_only': {'role': 'admin'},
+    'revoked': {'staff_role': 'secretariat'},
+    'none': {},
+}
+ACCESS = {mode: {'role': 'member', 'staff_role': None, 'desk_role': None, 'session_chair': False,
+                 'user_id': USER['id'], 'edition': {'year': 2026}, **roles} for mode, roles in ROLES.items()}
+
+
+class SupabaseFixture(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def respond(self, path, auth=False):
+        mode = self.headers.get('Authorization', '').removeprefix('Bearer synthetic-')
+        if self.path.split('?')[0] != path or mode not in ACCESS or self.headers.get('apikey') != 'synthetic':
+            return self.send_error(401)
+        access = ACCESS['committee' if mode == 'revoked' else mode]
+        body = json.dumps(USER if auth else access).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self.respond('/auth/v1/user', auth=True)
+
+    def do_POST(self):
+        self.respond('/rest/v1/rpc/portal_access')
+
+
+@contextmanager
+def supabase_fixture():
+    with ThreadingHTTPServer(('127.0.0.1', 3427), SupabaseFixture) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield
+        finally:
+            server.shutdown()
+
+
 VENDOR = r"""
 const mode = new URLSearchParams(location.search).get('mode') || 'desk';
-const user = { id:'mock-id-999', email:'desk@example.test' };
+const user = __USER__;
+const roles = __ACCESS__;
 const edition = {year:2026,title:'컨퍼런스 테스트',start_date:'2027-01-20',end_date:'2027-01-21',
     venue:'테스트관',conference_settings:{registration_open:true,registration_deadline:'2099-01-01T00:00:00Z'}};
-const access={user_id:user.id,edition,staff_role:['none','session'].includes(mode)?null:'secretariat',
-  session_chair:mode==='session',
-  role:['admin','super_admin'].includes(mode)?mode:'member',
-  desk_role:mode==='chair'?'program_chair':mode==='editor'?'associate_editor':null};
+const access={...(roles[mode] || roles.none),edition};
 const time = '2026-12-30T20:07:00Z';
 const list = Array.from({length:59},(_,index)=>{
   const n=index+1, tag=String(n).padStart(3,'0');
@@ -146,14 +209,20 @@ function query(source,args={}) {
 }
 export function createClient(){
  return {rpc:query,from:query,auth:{
-   getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),onAuthStateChange(){}
+   getSession:async()=>({data:{session:{user,access_token:'synthetic-'+mode}}}),
+   getUser:async()=>({data:{user}}),onAuthStateChange(){}
  }};
 }
-"""
+""".replace('__USER__', json.dumps(USER)).replace('__ACCESS__', json.dumps(ACCESS))
 
 
 def local_only(route):
     url = route.request.url
+    if url == EXPORT and route.request.method == 'POST':
+        payload = route.request.post_data_json
+        assert set(payload) == {'year', 'report'} and payload['year'] == 2026 and payload['report'] in REPORTS
+        assert route.request.headers['authorization'].startswith('Bearer synthetic-')
+        return route.continue_()
     if url == BASE + '/api/config':
         return route.fulfill(json={'url':BASE, 'publishableKey':'synthetic'})
     if url.startswith(BASE + '/vendor/supabase-'):
@@ -167,10 +236,12 @@ def download_workbook(page, selector):
     expect(page.locator(selector)).to_be_visible()
     expect(page.locator(selector)).to_be_enabled()
     calls = page.evaluate('window.testCalls')
-    with page.expect_download() as event:
+    with page.expect_download() as event, page.expect_response(EXPORT) as response:
         page.locator(selector).click()
+    assert response.value.status == 200
     file = event.value
-    assert '2026' in file.suggested_filename and file.suggested_filename.endswith('.xlsx')
+    report = response.value.request.post_data_json['report']
+    assert normalize('NFC', file.suggested_filename) == f'Co-RnBD_2026_{report}.xlsx'
     content = file.path().read_bytes()
     with ZipFile(BytesIO(content)) as archive:
         assert archive.testzip() is None
@@ -298,16 +369,13 @@ def committee_export(page):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
-def session_export(page, chair_only):
-    mode = 'session' if chair_only else 'desk'
-    page.goto(BASE + f'/staff.html?mode={mode}#session_chairs')
-    rows = download(page, '#staff-export', 3 if chair_only else 4)
+def session_export(page):
+    page.goto(BASE + '/staff.html?mode=desk#session_chairs')
+    rows = download(page, '#staff-export', 4)
     kst = datetime(2026, 12, 31, 5, 7)
     expected = {'세션명': '발표0', '발표 유형': '구두', '장소': '강의실0', '시작(KST)': kst,
                 '종료(KST)': datetime(2026, 12, 31, 12), '좌장 이름': '예시좌장', '소속기관': '좌장대학',
-                '발표 수': 0, '보고서': '제출', '제출일(KST)': kst, '공개 여부': '공개'}
-    if not chair_only:
-        expected['이메일'] = 'chair@example.test'
+                '이메일': 'chair@example.test', '발표 수': 0, '보고서': '제출', '제출일(KST)': kst, '공개 여부': '공개'}
     assert rows[0] == expected
     page.locator('#staff-search').fill('발표1')
     assert download(page, '#staff-export', 1)[0]['보고서'] == '미제출'
@@ -316,26 +384,53 @@ def session_export(page, chair_only):
     if page.viewport_size['width'] == 390:
         page.locator('.page-subnav [data-view=list]').click()
     first = download(page, '#staff-export', 2)[0]
-    attendee = {'세션명': '강의실0 · 발표0' if chair_only else '입구0', '시작(KST)': kst,
-                '이름': '입장자00', '소속기관': '참석대학'}
-    if not chair_only:
-        attendee.update({'등록연번': '7', '스캔 시각(KST)': kst})
+    attendee = {'세션명': '입구0', '시작(KST)': kst, '이름': '입장자00', '소속기관': '참석대학',
+                '등록연번': '7', '스캔 시각(KST)': kst}
     assert first == attendee
     point = page.locator('#staff-session-point')
     point.select_option(index=1)
     expect(page.locator('#staff-body')).to_contain_text('입장자10')
     second = download(page, '#staff-export', 1)[0]
-    assert second['세션명'] == ('강의실1 · 발표1' if chair_only else '입구1')
+    assert second['세션명'] == '입구1'
     assert second['이름'] == '입장자10' and second['시작(KST)'] == datetime(2026, 12, 31, 10)
     point.select_option(index=2)
     expect(page.locator('#staff-body')).to_contain_text('아직 등록된 항목이 없습니다')
     expect(page.locator('#staff-export')).to_be_disabled()
     assert page.locator('#staff-export').evaluate('b => b.onclick === null')
-    if chair_only:
-        expect(page.locator('[data-list=committee]')).to_be_hidden()
-        assert not {'staff_list_session_chairs', 'checkin_session_summary', 'checkin_session_attendees'}.intersection(
-            page.evaluate('window.testCalls'))
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
+def view_only(page):
+    def no_export():
+        buttons = page.locator('button[id$="-export"]')
+        assert buttons.count() and buttons.evaluate_all('items => items.every(b => b.hidden && b.onclick === null)')
+
+    page.goto(BASE + '/staff.html?mode=session#session_chairs')
+    expect(page.locator('#staff-body tr')).to_have_count(3)
+    expect(page.locator('[data-list=committee]')).to_be_hidden()
+    no_export()
+    page.locator('[data-list=session_attendance]').click()
+    expect(page.locator('#staff-body')).to_contain_text('입장자00')
+    no_export()
+    assert not {'staff_list_session_chairs', 'checkin_session_summary', 'checkin_session_attendees'}.intersection(
+        page.evaluate('window.testCalls'))
+    page.goto(BASE + '/staff.html?mode=committee#committee')
+    expect(page.locator('#staff-body')).to_contain_text('예시위원')
+    no_export()
+    page.goto(BASE + '/chair.html?mode=review#submissions')
+    expect(page.locator('#chair-rows tr')).to_have_count(3)
+    no_export()
+    page.goto(BASE + '/monitor.html?mode=admin_only')
+    expect(page.locator('#monitor-paper-list tr')).to_have_count(2)
+    no_export()
+
+    # The initial UI sees a secretariat assignment. The live role check no longer does.
+    page.goto(BASE + '/staff.html?mode=revoked#reviewers')
+    with page.expect_response(EXPORT) as response:
+        page.locator('#staff-export').click()
+    assert response.value.status == 403
+    expect(page.locator('#staff-export')).to_be_hidden()
+    no_export()
 
 
 def reviewer_activity_export(page):
@@ -493,13 +588,38 @@ def chair(page, mode):
     download(page, '#chair-dashboard-export', total - 1)
 
 
-with sync_playwright() as pw:
+def check_export_api(client):
+    def check(mode, status, report='등록자 명단', year=2026):
+        headers = {'Authorization': 'Bearer synthetic-' + mode} if mode else {}
+        response = client.post(EXPORT, headers=headers, data={'year': year, 'report': report})
+        assert response.status == status and 'no-store' in response.headers['cache-control'], (mode, report)
+        if status == 200:
+            files = response.json()['files']
+            assert 'xl/workbook.xml' in files and not any('worksheets/' in path for path in files)
+
+    for report in REPORTS:
+        check('admin', 200, report)
+    for mode in [None, 'invalid']:
+        check(mode, 401)
+    for mode in ['committee', 'session', 'review', 'revoked', 'admin_only', 'none']:
+        check(mode, 403)
+    check('staff', 403, '발표 편성')
+    check('staff', 403, '참가신청')
+    check('admin', 403, year=2025)
+    check('admin', 400, '알 수 없는 목록')
+
+
+with supabase_fixture(), sync_playwright() as pw:
     engine = {'chromium': pw.chromium, 'webkit': pw.webkit}[os.getenv('BROWSER', 'chromium')]
     browser = engine.launch(executable_path=os.getenv('BROWSER_PATH'))
     for width in [1440, 390]:
         context = browser.new_context(viewport={'width': width, 'height': 844}, locale='ko-KR',
                                       service_workers='block', reduced_motion='reduce')
         context.route('**/*', local_only)
+        config = context.request.get(BASE + '/api/config').json()
+        assert config['url'] == 'http://127.0.0.1:3427' and config['publishableKey'] == 'synthetic'
+        if width == 1440:
+            check_export_api(context.request)
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
@@ -507,8 +627,8 @@ with sync_playwright() as pw:
         staff(page)
         member_export(page)
         committee_export(page)
-        session_export(page, chair_only=False)
-        session_export(page, chair_only=True)
+        session_export(page)
+        view_only(page)
         reviewer_activity_export(page)
         for mode in ['chair', 'admin', 'editor']:
             pool_export(page, mode)
