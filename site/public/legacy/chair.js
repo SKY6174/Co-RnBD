@@ -1,11 +1,12 @@
 import { createClient } from '/vendor/supabase-2.57.0.js';
 import { conferenceConfig, conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
-import { configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
+import { clearRosterExport, configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
 // Retired track codes stay in TRACKS for labels only; pickers show the four current tracks.
 const ACTIVE_TRACKS = Object.entries(TRACKS).filter(([key]) => ['master_eng','master_sci','industry_joint','convergence_etc'].includes(key));
+const TRACK_OPTIONS = ACTIVE_TRACKS.map(([, label]) => label);
 const STATUS = {submitted:'제출 완료',under_review:'심사 중',revision:'수정 요청',accepted:'채택',rejected:'반려',withdrawn:'철회'};
 const REVIEW = {assigned:'심사 대기',draft:'임시저장',submitted:'심사 제출',declined:'배정 거절'};
 const RECOMMENDATION = {accept:'Accept · 채택 권고',revise:'Accept after revision · 수정 후 채택 권고',reject:'Reject · 반려 권고'};
@@ -73,10 +74,7 @@ async function loadAdminOverview() {
 
 let poolRequest = 0;
 function resetPoolExport() {
-  const button = $('#committee-export');
-  button.disabled = true;
-  button.onclick = null;
-  button.textContent = '엑셀 다운로드';
+  clearRosterExport($('#committee-export'));
   return ++poolRequest;
 }
 
@@ -178,6 +176,10 @@ function renderCommitteeFields(email) {
   }).join('');
 }
 function renderCommittee() {
+  const connectionStates = adminView
+    ? { linked: '등록됨', waiting: '연결 대기' }
+    : { linked: '계정 연결 완료', waiting: '계정 연결 대기' };
+  const states = { active: '활성', partial: '일부 활성', inactive: '비활성' };
   const byEmail=new Map();
   for(const entry of committee){
     const email=committeeEmail(entry);
@@ -191,12 +193,12 @@ function renderCommittee() {
   const rows=groups.map(entries=>{
     const first=entries[0];
     const linked=entries.some(entry=>adminView?entry.has_account:entry.user_id);
-    const connection=adminView?(linked?'등록됨':'연결 대기'):(linked?'계정 연결 완료':'계정 연결 대기');
     const tracks=[...new Set(entries.map(committeeTrack))];
     const expertise=adminView?[]:[...new Set(entries.flatMap(entry=>entry.specialties||[]))];
     const roles=[...new Set(entries.map(committeeRole))];
     const active=entries.filter(entry=>entry.active).length;
-    const state=active===entries.length?'활성':active?'일부 활성':'비활성';
+    const state=active===entries.length?states.active:active?states.partial:states.inactive;
+    const connection = linked ? connectionStates.linked : connectionStates.waiting;
     return {entries, name:first.display_name, email:committeeEmail(first), tracks, expertise, roles, active, state, linked, connection};
   });
   $('#committee-list').innerHTML=rows.map(row=>{
@@ -221,8 +223,8 @@ function renderCommittee() {
     ['담당 분야', 36, (r) => r.tracks.join('\n')],
     ...(adminView ? [] : [['전문 분야', 32, (r) => r.expertise.join(' · ')]]),
     ['역할', 24, (r) => r.roles.join('\n')],
-    ['상태', 15, (r) => r.state],
-    [adminView ? '계정 등록' : '계정 연결', 19, (r) => r.connection],
+    ['상태', 15, (r) => r.state, Object.values(states)],
+    [adminView ? '계정 등록' : '계정 연결', 19, (r) => r.connection, Object.values(connectionStates)],
   ];
   setRosterExport($('#committee-export'), '심사위원 풀', edition.year, columns, rows);
 }
@@ -276,24 +278,30 @@ function renderProgramStats(sessionRows) {
 function setProgramExport(targets, sessions, tracks, accepted) {
   const columns = [
     ...paperIdentityColumns(),
-    ['발표 형태', 16, (p) => PRESENTATION_TYPES[p.final_presentation] || '추후 결정'],
+    ['발표 형태', 16, (p) => PRESENTATION_TYPES[p.final_presentation] || '추후 결정', [...Object.values(PRESENTATION_TYPES), '추후 결정']],
   ];
   // The admin query supplies only session totals, with no paper-to-session link.
-  if (!adminView) columns.push(['배정 세션', 16, (p) => PROGRAM_SESSIONS[p.assigned_session] || '추후 편성']);
+  if (!adminView) columns.push(['배정 세션', 16, (p) => PROGRAM_SESSIONS[p.assigned_session] || '추후 편성',
+    [...Object.values(PROGRAM_SESSIONS), '추후 편성']]);
   const sheets = [
     { title: '발표 유형별 목표', rows: targets, columns: [
-      ['발표 형태', 18, (r) => r.label], ['최소 목표(편)', 20, (r) => r.target], ['채택(편)', 15, (r) => r.count],
+      ['발표 형태', 18, (r) => r.label, [PRESENTATION_TYPES.oral, PRESENTATION_TYPES.poster]],
+      ['최소 목표(편)', 20, (r) => r.target, 'number'],
+      ['채택(편)', 15, (r) => r.count, 'number'],
     ] },
     { title: '세션별 편성', rows: sessions, columns: [
-      ['세션', 18, (r) => r.label], ['편성(편)', 15, (r) => r.count],
+      ['세션', 18, (r) => r.label, Object.values(PROGRAM_SESSIONS)],
+      ['편성(편)', 15, (r) => r.count, 'number'],
     ] },
     { title: '분야별 접수·채택', rows: tracks, columns: [
-      ['분야', 38, (r) => r.label], ['접수(편)', 15, (r) => r.received], ['채택(편)', 15, (r) => r.selected],
+      ['분야', 38, (r) => r.label, TRACK_OPTIONS],
+      ['접수(편)', 15, (r) => r.received, 'number'],
+      ['채택(편)', 15, (r) => r.selected, 'number'],
     ] },
     { title: '채택 원고', rows: accepted, columns },
   ];
-  setWorkbookExport($('#chair-program-export'), '발표 편성', edition.year, papers.length ? sheets : [],
-    `채택 ${accepted.length.toLocaleString('ko-KR')}편`);
+  setWorkbookExport($('#chair-program-export'), '발표 편성', edition.year, sheets,
+    `채택 ${accepted.length.toLocaleString('ko-KR')}편`, papers.length > 0);
 }
 
 function matches(p,status) {
@@ -312,16 +320,15 @@ function matches(p,status) {
   return p.status===status;
 }
 const sortedAuthors = (p) => [...p.paper_authors].sort((a, b) => a.sort_order - b.sort_order);
-const finalStatus = (p) => p.status !== 'accepted' ? '' : !latestFinal(p) ? '최종본 미제출'
-  : finalConfirmed(p) ? '최종본 확인 완료' : '최종본 확인 대기';
+const FINAL_STATES = { missing: '최종본 미제출', waiting: '최종본 확인 대기', confirmed: '최종본 확인 완료' };
+const finalStatus = (p) => p.status !== 'accepted' ? '' : !latestFinal(p) ? FINAL_STATES.missing
+  : finalConfirmed(p) ? FINAL_STATES.confirmed : FINAL_STATES.waiting;
 
 function clearPaperExports() {
   paperRequest++;
   papersReady = false;
   for (const button of [$('#chair-dashboard-export'), $('#chair-list-export'), $('#chair-program-export')]) {
-    button.disabled = true;
-    button.onclick = null;
-    button.textContent = '엑셀 다운로드';
+    clearRosterExport(button);
   }
 }
 
@@ -329,7 +336,7 @@ function paperIdentityColumns() {
   return [
     ['접수번호', 15, (p) => adminView ? p.paper_no : p.id.slice(0, 8).toUpperCase()],
     ['원고 제목', 56, (p) => p.title],
-    ['모집 분야', 30, (p) => TRACKS[p.track] || p.track],
+    ['모집 분야', 30, (p) => TRACKS[p.track] || p.track, TRACK_OPTIONS],
     [adminView ? '제출자' : '대표저자', 16, (p) => adminView ? p.submitter_name : sortedAuthors(p)[0]?.full_name || p.contact_name],
     ['소속기관', 26, (p) => adminView ? p.submitter_affiliation : sortedAuthors(p)[0]?.affiliation],
   ];
@@ -338,12 +345,15 @@ function paperIdentityColumns() {
 function paperColumns() {
   const columns = [
     ...paperIdentityColumns(),
-    ['제출일(KST)', 22, (p) => exportTime(p.submitted_at)],
-    ['원고 상태', 16, (p) => STATUS[p.status] || p.status],
-    ['심사 배정(명)', 17, (p) => adminView ? p.reviewers_assigned : activeReviews(p).length],
-    ['심사 제출(명)', 17, (p) => adminView ? p.reviews_submitted : activeReviews(p).filter((r) => r.review_state === 'submitted').length],
+    ['제출일(KST)', 22, (p) => exportTime(p.submitted_at), 'time'],
+    ['원고 상태', 16, (p) => STATUS[p.status] || p.status, Object.values(STATUS)],
+    ['심사 배정(명)', 17, (p) => adminView ? p.reviewers_assigned : activeReviews(p).length, 'number'],
+    ['심사 제출(명)', 17, (p) => adminView ? p.reviews_submitted : activeReviews(p).filter((r) => r.review_state === 'submitted').length, 'number'],
   ];
-  if (!adminView) columns.push(['최종본', 22, finalStatus], ['저자', 36, (p) => sortedAuthors(p).map((a) => a.full_name).join(', ')]);
+  if (!adminView) columns.push(
+    ['최종본', 22, finalStatus, Object.values(FINAL_STATES)],
+    ['저자', 36, (p) => sortedAuthors(p).map((a) => a.full_name).join(', ')],
+  );
   return columns;
 }
 

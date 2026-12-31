@@ -62,6 +62,24 @@
 .operations-note::before { content: "STATUS"; padding: 2px 7px; border-radius: 4px; background: #edf5e3; color: #527d32; font-size: 9px; font-weight: 800; letter-spacing: .12em; flex: 0 0 auto; }
 .operations-note.error { border-color: #e4b6ab; border-left-color: #c9664e; background: #fff5f2; color: #8e3423; }
 .operations-note.error::before { content: "ALERT"; background: #fde6e0; color: #a13926; }
+.roster-files { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.roster-files:has(> button[hidden]) { display: none; }
+.roster-files button { min-height: 44px; padding-inline: 14px; gap: 7px; word-break: keep-all; }
+.roster-files button::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Cpath d='M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.roster-files button[id$="-template"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='2' y='2' width='16' height='16' rx='2'/%3E%3Cpath d='M2 7h16M2 12.5h16M8 7v11'/%3E%3C/svg%3E");
+}
+@media (max-width: 600px) {
+  .roster-files { width: 100%; }
+  .roster-files button { flex: 1 0 auto; max-width: 100%; justify-content: center; padding-inline: 10px; }
+}
 .operations-list { display: grid; gap: 12px; }
 .operations-list[hidden] { display: none; }
 .operations-item { padding: 18px 20px; border: 1px solid #dce4d8; border-radius: 12px; background: #fff; transition: transform .2s, box-shadow .2s; }
@@ -117,7 +135,7 @@
 .monitor-hero-kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 0 rgba(214, 242, 109, .6); animation: monitor-pulse 2.2s ease-out infinite; }
 @keyframes monitor-pulse { 0% { box-shadow: 0 0 0 0 rgba(214, 242, 109, .55); } 80%, 100% { box-shadow: 0 0 0 9px rgba(214, 242, 109, 0); } }
 .monitor-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #b9cbbf; font-size: 12px; }
-#monitor-export { min-height: 44px; background: var(--lime); color: var(--deep); }
+#monitor-export { min-height: 44px; text-wrap: balance; background: var(--lime); color: var(--deep); }
 #monitor-export:enabled:hover { background: #e3f892; }
 #monitor-export:disabled { cursor: not-allowed; }
 #monitor-export-note { margin: 14px 0 0; color: #d1ddd4; font-size: 12.5px; line-height: 1.6; }
@@ -219,7 +237,8 @@
   .monitor-filters label, .monitor-filters label:first-child { flex: none; }
   .monitor-hero { padding: 20px 18px 18px; border-radius: 16px; }
   .monitor-hero-actions { width: 100%; justify-content: space-between; }
-  #monitor-export { width: 100%; justify-content: center; }
+  .monitor-hero-actions .roster-files { width: 100%; }
+  #monitor-export { flex: 1 1 175px; justify-content: center; }
   .monitor-kpi { padding: 13px 14px; }
   .monitor-kpi strong { font-size: 27px; }
   .monitor-head-actions { justify-content: start; }

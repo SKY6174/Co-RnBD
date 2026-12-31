@@ -1,5 +1,5 @@
 import { portalSession, operationsContacts, conferenceClient, escapeHtml, requireData } from './conference-client.js';
-import { configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
+import { clearRosterExport, configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const REGISTRATION_STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -21,6 +21,7 @@ const LEGACY_TRACK_MAP = {
   convergence: 'convergence_etc',
   education: 'convergence_etc',
 };
+const ACTIVE_TRACKS = Object.entries(TRACKS).filter(([key]) => !LEGACY_TRACK_MAP[key]);
 const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '데모' };
 const ORAL_TARGET = 20;
 const POSTER_TARGET = 30;
@@ -46,36 +47,37 @@ const registrationColumns = [
   ['이름', 16, (r) => r.person.full_name || '이름 미입력'],
   ['소속', 26, (r) => r.person.affiliation || '미입력'],
   ['이메일', 34, (r) => r.person.email || '미입력'],
-  ['참가 구분', 22, (r) => CATEGORIES[r.category] || r.category],
+  ['참가 구분', 22, (r) => CATEGORIES[r.category] || r.category, Object.values(CATEGORIES)],
   ['참가일', 28, (r) => (r.attendance_days || []).join(', ')],
-  ['상태', 16, (r) => REGISTRATION_STATES[r.status] || r.status],
-  ['신청 일시(KST)', 22, (r) => exportTime(r.created_at)],
-  ['체크인(KST)', 22, (r) => exportTime(r.checked_in_at)],
+  ['상태', 16, (r) => REGISTRATION_STATES[r.status] || r.status, Object.values(REGISTRATION_STATES)],
+  ['신청 일시(KST)', 22, (r) => exportTime(r.created_at), 'time'],
+  ['체크인(KST)', 22, (r) => exportTime(r.checked_in_at), 'time'],
 ];
-const paperColumns = [
+// Build after start() removes the draft option for delegated administrators.
+const submissionColumns = () => [
   ['접수번호', 15, (r) => r.id.slice(0, 8).toUpperCase()],
   ['제목', 56, (r) => r.title || '제목 미입력'],
-  ['모집 분야', 36, (r) => TRACKS[r.track] || r.track],
-  ['상태', 16, (r) => PAPER_STATES[r.status] || r.status],
-  ['발표 형식', 15, presentationName],
-  ['희망·확정', 15, (r) => r.final_presentation ? '확정' : r.preferred_presentation ? '희망' : ''],
-  ['배정 세션', 22, (r) => SESSIONS[r.assigned_session] || r.assigned_session],
+  ['모집 분야', 36, (r) => TRACKS[r.track] || r.track, ACTIVE_TRACKS.map(([, label]) => label)],
+  ['상태', 16, (r) => PAPER_STATES[r.status] || r.status, Object.values(PAPER_STATES)],
+  ['발표 형식', 15, presentationName, Object.values(PRESENTATIONS)],
+  ['희망·확정', 15, (r) => r.final_presentation ? '확정' : r.preferred_presentation ? '희망' : '', ['희망', '확정']],
+  ['배정 세션', 22, (r) => SESSIONS[r.assigned_session] || r.assigned_session, Object.values(SESSIONS)],
   ['연락 담당자', 18, (r) => r.contact_name || '미입력'],
   ['이메일', 34, (r) => r.contact_email || '이메일 미입력'],
-  ['작성 일시(KST)', 22, (r) => exportTime(r.created_at)],
-  ['제출 일시(KST)', 22, (r) => exportTime(r.submitted_at)],
+  ['작성 일시(KST)', 22, (r) => exportTime(r.created_at), 'time'],
+  ['제출 일시(KST)', 22, (r) => exportTime(r.submitted_at), 'time'],
 ];
 const summaryColumns = [
-  ['구분', 24, (r) => r[0]], ['항목', 38, (r) => r[1]], ['값', 14, (r) => r[2]], ['단위', 12, (r) => r[3]],
+  ['구분', 24, (r) => r[0], ['참가신청', '논문 투고', '원고 상태', '발표 편성', '참가일별 예정', '참가일별 확정', '참가 구분', '심사 진행 단계', '모집 분야']],
+  ['항목', 38, (r) => r[1]],
+  ['값', 14, (r) => r[2], 'number'],
+  ['단위', 12, (r) => r[3], ['명', '편', '%']],
 ];
 
 function clearExports() {
   report = null;
   for (const id of ['#monitor-export', '#monitor-registration-export', '#monitor-paper-export']) {
-    const button = $(id);
-    button.disabled = true;
-    button.onclick = null;
-    button.textContent = '엑셀 다운로드';
+    clearRosterExport($(id));
   }
 }
 
@@ -83,6 +85,7 @@ function updateExports() {
   if (!report?.registrations || !report.papers) return;
   const attendees = report.registrations;
   const submissions = report.papers;
+  const paperColumns = submissionColumns();
   const sheets = [
     { title: '전체 집계', columns: summaryColumns, rows: [...report.overview, ...report.attendance, ...report.submissions] },
     { title: '참가신청', columns: registrationColumns, rows: attendees },
@@ -90,8 +93,8 @@ function updateExports() {
   ];
   setRosterExport($('#monitor-registration-export'), '참가신청', edition.year, registrationColumns, attendees);
   setRosterExport($('#monitor-paper-export'), '논문 투고', edition.year, paperColumns, submissions);
-  setWorkbookExport($('#monitor-export'), '참가·투고 종합 모니터링', edition.year,
-    attendees.length || submissions.length ? sheets : [], `참가 ${attendees.length}건 · 투고 ${submissions.length}건`);
+  setWorkbookExport($('#monitor-export'), '참가·투고 종합 모니터링', edition.year, sheets,
+    `참가 ${attendees.length}건 · 투고 ${submissions.length}건`, attendees.length > 0 || submissions.length > 0);
 }
 
 function notice(value, error = false) {
@@ -268,8 +271,7 @@ function renderPapers() {
     ? `<div class="monitor-stack" role="img" aria-label="${stages.map(([key, value]) => `${PAPER_STATES[key]} ${value}편`).join(', ')}">${stages.map(([key, value]) => `<i data-tone="${key}" style="flex-grow:${value}"></i>`).join('')}</div>
       <ul class="monitor-legend">${stages.map(([key, value]) => `<li data-tone="${key}"><span>${PAPER_STATES[key]}</span><strong>${value}</strong><small>${percent(value, submittedRows.length)}%</small></li>`).join('')}</ul>`
     : '<p class="monitor-insight-empty">아직 제출된 원고가 없습니다.</p>';
-  const trackItems = Object.entries(TRACKS)
-    .filter(([key]) => !LEGACY_TRACK_MAP[key])
+  const trackItems = ACTIVE_TRACKS
     .map(([key, label]) => [label, submittedRows.filter((row) => (LEGACY_TRACK_MAP[row.track] || row.track) === key).length]);
   $('#monitor-paper-tracks').innerHTML = submittedRows.length
     ? bars(trackItems, Math.max(1, ...trackItems.map((item) => item[1])), '편', '')
