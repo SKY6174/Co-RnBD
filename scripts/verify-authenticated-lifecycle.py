@@ -366,11 +366,15 @@ def business_flow(browser):
     })
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('HWPX 형식을 확인할 수 없습니다')
-    assert ok('author', 'GET', '/rest/v1/papers?select=id') == []
+    expect(author.locator('#message')).to_contain_text('초안으로 저장했습니다')
+    PID = author.locator('#paper-id').input_value()
+    row = paper()
+    assert row['status'] == 'draft' and row['title'] == title and len(row['paper_authors']) == 1
+    assert row['paper_files'] == []
     author.locator('#paper-file').set_input_files(str(v1))
     author.locator('[data-save=draft]').click()
     expect(author.locator('#message')).to_contain_text('초안을 저장했습니다')
-    PID = ok('author', 'GET', '/rest/v1/papers?select=id')[0]['id']
+    assert ok('author', 'GET', '/rest/v1/papers?select=id') == [{'id': PID}]
     row = paper()
     assert row['status'] == 'draft' and len(row['paper_authors']) == 1 and len(row['paper_files']) == 1
     submission = row['paper_files'][0]

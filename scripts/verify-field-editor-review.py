@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pymupdf
 from playwright.sync_api import sync_playwright, expect
@@ -174,7 +175,28 @@ def submit(track='master_eng'):
         }""", timeout=3000)
         expect(page.locator('#paper-title')).not_to_have_value('')
     assert not requests
-    page.locator('#paper-file').set_input_files(str(OUT / 'synthetic.pdf'))
+    invalid = {'name': 'invalid.hwpx', 'mimeType': 'application/octet-stream', 'buffer': b'Not a manuscript'}
+    source = OUT / 'synthetic.pdf'
+    if track == 'industry_joint':
+        source = OUT / 'reordered.HWPX'
+        with ZipFile(ROOT / 'site/public/downloads/co-rnbd-2026-paper-template.hwpx') as template, \
+                ZipFile(source, 'w', ZIP_DEFLATED) as repacked:
+            for entry in reversed(template.namelist()):
+                repacked.writestr(entry, template.read(entry))
+        page.locator('#paper-file').set_input_files(invalid)
+        with page.expect_response(BASE + '/api/submission-diagnostics') as diagnostic:
+            page.locator('[data-save=submitted]').click()
+        expect(page.locator('#message')).to_contain_text('초안으로 저장했습니다')
+        assert diagnostic.value.status == 204
+        assert diagnostic.value.request.post_data_json == {'stage': 'attachment', 'reason': 'hwpx'}
+        assert 'cookie' not in diagnostic.value.request.all_headers()
+        draft = paper(page.locator('#paper-id').input_value())
+        assert draft['status'] == 'draft' and draft['paper_files'] == []
+        assert draft['title'] == page.locator('#paper-title').input_value()
+        assert draft['abstract'] == page.locator('#paper-abstract').input_value()
+        assert draft['paper_authors'][0]['email'] == ACTORS['author']['email']
+        record('invalid-hwpx-draft-with-author-and-anonymous-diagnostic')
+    page.locator('#paper-file').set_input_files(str(source))
     # Exercise a failed author write after the paper INSERT, then retry on the same draft.
     page.route(API + '/rest/v1/rpc/replace_paper_authors', lambda route: route.fulfill(
         status=503, json={'message': 'synthetic author failure'}), times=1)
@@ -192,6 +214,20 @@ def submit(track='master_eng'):
     assert ('GET', '/rest/v1/papers') not in requests
     rows = ok('author', 'GET', '/rest/v1/papers?status=eq.draft&select=id')
     assert rows == [{'id': pid}]
+    previous = paper(pid)['paper_files']
+    stored = '/storage/v1/object/authenticated/paper-pdfs/' + previous[0]['storage_path']
+    assert ok('author', 'GET', stored) == source.read_bytes()
+    if track == 'industry_joint':
+        # A failed replacement must not silently submit the previous version.
+        page.route(API + '/storage/v1/object/paper-pdfs/**', lambda route: route.fulfill(
+            status=403, json={'message': 'synthetic upload failure'}), times=1)
+        page.locator('#paper-file').set_input_files(str(source))
+        page.locator('[data-save=submitted]').click()
+        expect(page.locator('#message')).to_contain_text('첨부 저장을 확인하지 못했습니다')
+        assert paper(pid)['status'] == 'draft' and paper(pid)['paper_files'] == previous
+        assert ok('author', 'GET', stored) == source.read_bytes()
+        page.locator('#clear-paper-file').click()
+        record('compressed-hwpx-bytes-and-failed-replacement-preserve-v1')
     assert ok('reviewer1', 'GET', f'/rest/v1/papers?id=eq.{pid}') == []
     fresh(page)
     page.locator('#author-filter').select_option('draft')
@@ -684,6 +720,11 @@ def flow(browser):
     author.set_viewport_size({'width': 1440, 'height': 1000})
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('수정한 HWPX 또는 PDF 파일을 선택')
+    author.locator('#paper-file').set_input_files({'name': 'invalid.hwpx', 'mimeType': 'application/zip', 'buffer': b'bad'})
+    author.locator('[data-save=submitted]').click()
+    expect(author.locator('#message')).to_contain_text('재제출되지 않았습니다')
+    assert paper(pid)['status'] == 'revision' and paper(pid)['paper_files'] == [original]
+    assert ok('author', 'GET', original_path) == original_bytes
     author.locator('#paper-file').set_input_files(str(OUT / 'revision.pdf'))
     author.locator('[data-save=submitted]').click()
     expect(author.locator('#message')).to_contain_text('수정한 원고가 제출되었습니다')

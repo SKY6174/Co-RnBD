@@ -235,13 +235,18 @@ function hasCompleteProfile() {
   return Boolean(profile?.full_name?.trim() && profile?.affiliation?.trim());
 }
 
-function parseKeywords(value, forSubmission = false) {
-  const words = value.split(',').map((word) => word.trim()).filter(Boolean);
-  const unique = new Set(words.map((word) => word.toLocaleLowerCase()));
-  if (words.length > 5 || unique.size !== words.length || words.some((word) => word.length > 50)) {
-    throw new Error('키워드는 중복 없이 50자 이하로 최대 5개 입력해 주세요.');
-  }
-  return words;
+const lastDiagnostic = new Map();
+
+function reportSubmissionFailure(stage, reason) {
+  const key = stage + '/' + reason;
+  const now = Date.now();
+  if (now - (lastDiagnostic.get(key) || 0) < 10000) return;
+  lastDiagnostic.set(key, now);
+  // No session, URL, error text, file name or form values. Never await diagnostics.
+  void Promise.resolve().then(() => fetch('/api/submission-diagnostics', {
+    method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage, reason }),
+  })).catch(() => {});
 }
 
 function showTab(name) {
@@ -563,47 +568,110 @@ function setAuthorRows(authors) {
   (authors.length ? authors : [{}]).forEach(addAuthorRow);
 }
 
-function readAuthors() {
-  const rows = [...$('#paper-authors').querySelectorAll('tr')];
-  if (rows.length < 1 || rows.length > 30) throw new Error('저자는 1~30명 입력해 주세요.');
-  return rows.map((row, index) => {
-    const value = (key) => row.querySelector(`[data-author="${key}"]`).value.trim();
-    const full_name = value('full_name');
-    const affiliation = value('affiliation');
-    const email = value('email');
-    const note = value('note');
-    if (!full_name || !affiliation || !EMAIL_RE.test(email)) throw new Error(`${index + 1}번째 저자의 이름·소속·이메일을 확인해 주세요.`);
+function renderPaperErrors(errors = []) {
+  const summary = $('#paper-errors');
+  summary.replaceChildren();
+  summary.hidden = !errors.length;
+  for (const field of $('#paper-form').querySelectorAll('[aria-invalid="true"]')) {
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-errormessage');
+  }
+  $('#paper-form').querySelectorAll('.paper-field-error').forEach(node => node.remove());
+  if (editor) editor.errors = errors;
+  if (!errors.length) return;
+  summary.textContent = `확인이 필요한 항목이 ${errors.length}개 있습니다. 항목을 누르면 입력란으로 이동합니다.`;
+  errors.forEach(({ field, text }, index) => {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.textContent = text;
+    link.addEventListener('click', () => field.focus());
+    summary.append(link);
+    const hint = document.createElement('small');
+    hint.id = `paper-field-error-${index}`;
+    hint.className = 'paper-field-error';
+    hint.textContent = text;
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-errormessage', hint.id);
+    field.after(hint);
+  });
+}
+
+function readPaperInput(submit) {
+  const errors = [];
+  const invalid = (field, reason, text) => errors.push({ field, reason, text });
+  const title = $('#paper-title').value.trim();
+  const abstract = $('#paper-abstract').value.trim();
+  if ([...title].length < 5 || title.length > 250) invalid($('#paper-title'), 'title', '원고 제목은 앞뒤 공백을 제외하고 5~250자 입력해 주세요.');
+  for (const [id, label] of [['track', '모집 분야'], ['type', '제출 유형'], ['presentation', '희망 발표 형태']]) {
+    const field = $('#paper-' + id);
+    if (!field.value) invalid(field, 'selection', label + (id === 'type' ? '을' : '를') + ' 선택해 주세요.');
+  }
+  if ([...abstract].length < 20 || abstract.length > 5000) invalid($('#paper-abstract'), 'abstract', '초록은 앞뒤 공백을 제외하고 20~5,000자 입력해 주세요.');
+  const keywords = $('#paper-keywords').value.split(',').map(word => word.trim()).filter(Boolean);
+  if (keywords.length > 5 || new Set(keywords.map(word => word.toLowerCase())).size !== keywords.length || keywords.some(word => word.length > 50)) {
+    invalid($('#paper-keywords'), 'keywords', '키워드는 중복 없이 50자 이하로 최대 5개 입력해 주세요.');
+  }
+  const contact_name = $('#paper-contact-name').value.trim();
+  const contact_email = $('#paper-contact-email').value.trim();
+  const validEmail = field => !field.validity.typeMismatch && EMAIL_RE.test(field.value.trim());
+  if (submit && !contact_name) invalid($('#paper-contact-name'), 'contact', '연락 담당자 이름을 입력해 주세요.');
+  if ((submit || contact_email) && !validEmail($('#paper-contact-email'))) {
+    invalid($('#paper-contact-email'), 'contact', '연락 이메일을 올바르게 입력해 주세요.');
+  }
+  const rows = [...$('#paper-authors').rows];
+  if (!rows.length || rows.length > 30) invalid($('#add-author'), 'author', '저자는 1~30명 입력해 주세요.');
+  const authors = rows.map((row, index) => {
+    const field = key => row.querySelector(`[data-author="${key}"]`);
+    const full_name = field('full_name').value.trim();
+    const affiliation = field('affiliation').value.trim();
+    const email = field('email').value.trim();
+    const note = field('note').value.trim();
+    const label = `${index + 1}번째 저자`;
+    if (!full_name) invalid(field('full_name'), 'author', label + ' 이름을 입력해 주세요.' + (rows.length > 1 ? ' 불필요한 행은 삭제해 주세요.' : ''));
+    if (!affiliation) invalid(field('affiliation'), 'author', label + ' 소속을 입력해 주세요.');
+    if (!validEmail(field('email'))) invalid(field('email'), 'author', label + ' 이메일을 올바르게 입력해 주세요.');
     return { sort_order: index + 1, full_name, affiliation, email, note: note || null };
   });
+  if (submit && !hasCompleteProfile()) {
+    $('#paper-profile-warning').hidden = false;
+    invalid($('#paper-profile-warning button'), 'profile', '제출 전에 내 정보에서 이름과 소속기관을 저장해 주세요. 초안은 먼저 저장할 수 있습니다.');
+  }
+  const input = {
+    title, abstract, keywords, contact_name, contact_email,
+    track: $('#paper-track').value, paper_type: $('#paper-type').value,
+    preferred_presentation: $('#paper-presentation').value,
+  };
+  return { input, authors, errors };
+}
+
+function attachmentError(reason, text) {
+  return Object.assign(new Error(text), { attachmentReason: reason });
 }
 
 async function preparePaperUpload(file, fileStage = 'submission') {
   if (!file) return null;
   const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase();
   const acceptsHwpx = fileStage === 'submission';
-  const isHwpx = acceptsHwpx && extension === 'hwpx';
+  const hwpx = acceptsHwpx && extension === 'hwpx';
   const isPdf = extension === 'pdf';
-  if (file.size > 20 * 1024 * 1024 || (!isPdf && !isHwpx)) {
-    throw new Error(`20 MB 이하 ${acceptsHwpx ? 'HWPX 또는 PDF' : 'PDF'} 파일을 선택해 주세요.`);
+  if (file.size > 20 * 1024 * 1024 || (!isPdf && !hwpx)) {
+    throw attachmentError(file.size > 20 * 1024 * 1024 ? 'size' : 'format', `20 MB 이하 ${acceptsHwpx ? 'HWPX 또는 PDF' : 'PDF'} 파일을 선택해 주세요.`);
   }
-  const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
-  const decoder = new TextDecoder();
   if (isPdf) {
-    if (!decoder.decode(header).includes('%PDF-')) throw new Error('PDF 형식을 확인할 수 없습니다. 파일을 다시 저장해 주세요.');
+    const header = await file.slice(0, 1024).arrayBuffer();
+    if (!new TextDecoder().decode(header).includes('%PDF-')) throw attachmentError('pdf', 'PDF 형식을 확인할 수 없습니다. 파일을 다시 저장해 주세요.');
     return { file, extension, contentType: 'application/pdf' };
   }
-  const view = new DataView(header.buffer);
-  // HWPX begins with a ZIP header and a stored mimetype entry.
-  const dataOffset = header.length >= 30 ? 30 + view.getUint16(26, true) + view.getUint16(28, true) : 0;
-  if (!dataOffset || view.getUint32(0, true) !== 0x04034b50 || view.getUint16(8, true) !== 0
-    || decoder.decode(header.subarray(30, 30 + view.getUint16(26, true))) !== 'mimetype'
-    || decoder.decode(header.subarray(dataOffset, dataOffset + view.getUint32(18, true))) !== 'application/hwp+zip') {
-    throw new Error('HWPX 형식을 확인할 수 없습니다. 한글에서 HWPX로 다시 저장해 주세요.');
+  const { isHwpx } = await import('./hwpx.js').catch(() => {
+    throw attachmentError('checker', '파일 검사 기능을 불러오지 못했습니다. 연결을 확인한 뒤 초안을 다시 열어 첨부해 주세요.');
+  });
+  if (!await isHwpx(file)) {
+    throw attachmentError('hwpx', 'HWPX 형식을 확인할 수 없습니다. 한글에서 HWPX로 다시 저장하거나 PDF를 선택해 주세요.');
   }
   return { file, extension, contentType: 'application/hwp+zip' };
 }
 
-async function uploadFile(paperId, upload, fileStage = 'submission', firstFile = false) {
+async function uploadFile(paperId, upload, fileStage = 'submission', firstFile = false, onRecord = () => {}) {
   const owner = user.id;
   const { file, extension, contentType } = upload;
   const oldFiles = firstFile ? [] : check(await client.from('paper_files').select('version').eq('paper_id', paperId).order('version', { ascending: false }).limit(1));
@@ -612,6 +680,7 @@ async function uploadFile(paperId, upload, fileStage = 'submission', firstFile =
   // Storage uses the multipart part's MIME type when the SDK sends a Blob.
   const body = file.slice(0, file.size, contentType);
   check(await client.storage.from('paper-pdfs').upload(path, body, { contentType, upsert: false }));
+  onRecord(path);
   const row = { paper_id: paperId, storage_path: path, original_name: file.name, version, file_stage: fileStage, uploaded_by: owner };
   const result = await client.from('paper_files').insert(row).select('*').single();
   if (!result.error) return result.data;
@@ -624,11 +693,18 @@ async function uploadFile(paperId, upload, fileStage = 'submission', firstFile =
   throw result.error;
 }
 
+function hasPendingAttachment() {
+  return Boolean(editor && $('#paper-file').files.length);
+}
+
 function canLeaveAuthor() {
-  return !editor?.saving && (!editor?.dirty || window.confirm('저장하지 않은 원고 내용이 있습니다. 변경 사항을 버리고 이동할까요?'));
+  if (editor?.saving) return false;
+  if (editor?.dirty) return window.confirm('저장하지 않은 원고 내용이 있습니다. 변경 사항을 버리고 이동할까요?');
+  return !hasPendingAttachment() || window.confirm('선택한 파일은 저장되지 않았습니다. 첨부를 취소하고 이동할까요?');
 }
 
 function closeAuthor() {
+  renderPaperErrors();
   editor = null;
   if ($('#tab-author #message')) message('');
   $('#paper-form').hidden = true;
@@ -795,35 +871,39 @@ async function savePaper(event) {
   const inline = (text, error = false) => message(text, error, $('#paper-form .form-actions'));
   const controls = [...$('#paper-form').querySelectorAll('input:enabled, select:enabled, textarea:enabled, button:enabled')];
   let saved;
-  let stage = '';
+  let stage = 'validation';
+  let guidance = '';
   state.saving = true;
   try {
-    const authors = readAuthors();
-    const keywords = parseKeywords($('#paper-keywords').value, submit);
-    const input = {
-      title: $('#paper-title').value.trim(), abstract: $('#paper-abstract').value.trim(),
-      track: $('#paper-track').value, paper_type: $('#paper-type').value,
-      preferred_presentation: $('#paper-presentation').value,
-      contact_name: $('#paper-contact-name').value.trim(),
-      contact_email: $('#paper-contact-email').value.trim(), keywords,
-    };
-    if (input.title.length < 5 || input.abstract.length < 20) throw new Error('앞뒤 공백을 제외하고 제목은 5자 이상, 초록은 20자 이상 입력해 주세요.');
-    if (input.contact_email && !EMAIL_RE.test(input.contact_email)) throw new Error('연락 이메일 형식을 확인해 주세요.');
-    if (submit && !hasCompleteProfile()) throw new Error('원고 제출 전에 내 정보에서 이름·소속기관을 저장해 주세요. 초안은 먼저 저장할 수 있습니다.');
-    if (submit && (!input.contact_name || !input.contact_email)) throw new Error('원고 제출에는 연락 담당자 이름과 이메일이 필요합니다.');
+    renderPaperErrors();
+    const { input, authors, errors } = readPaperInput(submit);
     const usableFile = state.files.some(file => file.file_stage === 'submission' &&
       (!isRevision || Date.parse(file.created_at) > Math.max(Date.parse(paper.submitted_at), Date.parse(paper.decision_published_at) || 0)));
-    const file = $('#paper-file').files[0];
+    let file = $('#paper-file').files[0];
     if (submit && !file && !usableFile) {
-      throw new Error(isRevision ? '수정한 HWPX 또는 PDF 파일을 선택해 주세요.' : '원고 파일(HWPX 또는 PDF)을 선택해 주세요. 파일 없이 보관하려면 ‘초안 저장’을 누르세요.');
+      errors.push({ field: $('#paper-file'), reason: 'missing_file', text: isRevision
+        ? '수정한 HWPX 또는 PDF 파일을 선택해 주세요.'
+        : '원고 파일(HWPX 또는 PDF)을 선택해 주세요. 파일 없이 보관하려면 ‘초안 저장’을 누르세요.' });
+    }
+    if (errors.length) {
+      renderPaperErrors(errors);
+      const first = errors[0];
+      reportSubmissionFailure('validation', first.reason);
+      if (first.reason === 'missing_file') {
+        first.field.focus({ preventScroll: true });
+        inline(first.text, true);
+      } else {
+        message('');
+        first.field.focus({ preventScroll: true });
+        first.field.scrollIntoView({ block: 'center' });
+      }
+      return;
     }
 
     controls.forEach(control => { control.disabled = true; });
     inline('원고를 저장하고 있습니다…');
-    if (file) stage = '첨부 파일을 확인해 주세요. 파일 없이 초안을 저장하려면 첨부를 취소하세요.';
-    const upload = await preparePaperUpload(file);
-    if (state !== editor) return;
-    stage = '원고 저장을 확인하지 못했습니다. 연결을 확인한 뒤 이 화면에서 다시 저장해 주세요.';
+    stage = 'draft';
+    guidance = '원고 저장을 확인하지 못했습니다. 연결을 확인한 뒤 이 화면에서 다시 저장해 주세요.';
     // Reuse the same ID after a lost INSERT response, even when confirmation also failed.
     let id = paperId;
     if (!id && state.pendingId) {
@@ -839,20 +919,54 @@ async function savePaper(event) {
     }
     if (state !== editor) return;
     $('#paper-id').value = saved.id;
-    stage = '원고 내용은 저장됐습니다. 저자 정보를 저장하지 못했습니다.';
+    stage = 'authors';
+    guidance = '원고 내용은 저장됐습니다. 저자 정보를 저장하지 못했습니다.';
     check(await client.rpc('replace_paper_authors', { p_paper_id: saved.id, p_authors: authors }));
     if (state !== editor) return;
-    if (upload) {
-      stage = '원고와 저자는 저장됐습니다. 첨부 파일 저장을 확인하지 못했습니다.';
+    state.dirty = false;
+    // An INSERT and its immediate read-back may both lose their responses.
+    // Reconcile the exact path before writing or submitting another version.
+    if (state.pendingUpload) {
+      stage = 'file_record';
+      const pending = state.pendingUpload;
+      const previous = check(await client.from('paper_files').select('*').eq('paper_id', saved.id)
+        .eq('storage_path', pending.path).maybeSingle());
+      if (state !== editor) return;
+      state.pendingUpload = null;
+      if (previous) {
+        showAuthorFiles([previous, ...state.files]);
+        if (pending.file === file) {
+          file = null;
+          $('#paper-file').value = '';
+          $('#clear-paper-file').hidden = true;
+        } else if (!file && submit) {
+          displaySavedPaper(saved);
+          inline('이전에 첨부한 파일의 저장을 확인했습니다. 파일 이력을 확인한 뒤 다시 제출해 주세요.');
+          return;
+        }
+      }
+    }
+    // A selected file must succeed before submission, even if a previous version exists.
+    if (file) {
+      stage = 'attachment';
+      inline('원고와 저자를 저장했습니다. 첨부 파일을 확인하고 있습니다…');
+      const upload = await preparePaperUpload(file);
+      if (state !== editor) return;
+      stage = 'upload';
       inline('원고 파일을 업로드하고 있습니다…');
-      const uploaded = await uploadFile(saved.id, upload, 'submission', !id);
+      const uploaded = await uploadFile(saved.id, upload, 'submission', !id, path => {
+        stage = 'file_record';
+        state.pendingUpload = { path, file };
+      });
+      state.pendingUpload = null;
       if (state !== editor) return;
       showAuthorFiles([uploaded, ...state.files]);
       $('#paper-file').value = '';
       $('#clear-paper-file').hidden = true;
     }
     if (submit) {
-      stage = '원고는 저장됐습니다. 접수 여부를 확인하려면 새로고침 후 내 원고를 확인해 주세요.';
+      stage = 'submit';
+      guidance = '원고는 저장됐습니다. 접수 여부를 확인하려면 새로고침 후 내 원고를 확인해 주세요.';
       inline('접수 결과를 확인하고 있습니다…');
       const result = await client.from('papers').update({ status: 'submitted' }).eq('id', saved.id).select('*').single();
       if (state !== editor) return;
@@ -864,7 +978,6 @@ async function savePaper(event) {
         else saved = check(result);
       } else saved = result.data;
     }
-    state.dirty = false;
     displaySavedPaper(saved);
     if (!submit) {
       if (!isRevision) $('#paper-form-title').textContent = '초안 수정';
@@ -879,7 +992,20 @@ async function savePaper(event) {
   } catch (error) {
     if (state !== editor) return;
     if (saved) displaySavedPaper(saved);
-    inline([stage, friendly(error, '저장 중 오류가 발생했습니다.')].filter(Boolean).join(' '), true);
+    if (['attachment', 'upload', 'file_record'].includes(stage)) {
+      const detail = stage === 'attachment'
+        ? (error?.attachmentReason ? error.message : '파일을 읽을 수 없습니다. 파일을 다시 선택해 주세요.')
+        : '첨부 저장을 확인하지 못했습니다. 연결과 파일 이력을 확인한 뒤 다시 시도해 주세요.';
+      if (!isRevision) $('#paper-form-title').textContent = '초안 수정';
+      renderPaperErrors([{ field: $('#paper-file'), text: detail }]);
+      const status = isRevision
+        ? '수정 내용과 저자를 저장했습니다. 재제출되지 않았습니다.'
+        : '원고와 저자를 초안으로 저장했습니다. 아직 제출되지 않았습니다.';
+      inline(`${status} ${detail}`, true);
+    } else {
+      inline([guidance, friendly(error, '저장 중 오류가 발생했습니다.')].filter(Boolean).join(' '), true);
+    }
+    reportSubmissionFailure(stage, stage === 'attachment' ? (error?.attachmentReason || 'read') : 'request');
   } finally {
     state.saving = false;
     if (editor === state) controls.forEach(control => { control.disabled = false; });
@@ -975,6 +1101,7 @@ $('#paper-authors').addEventListener('click', (event) => {
   const remove = event.target.closest('[data-remove-author]');
   if (!remove || $('#paper-authors').rows.length === 1) return;
   editor.dirty = true;
+  renderPaperErrors();
   remove.closest('tr').remove();
   renumberAuthorRows();
 });
@@ -985,15 +1112,18 @@ $('#paper-file').addEventListener('change', () => {
 $('#clear-paper-file').addEventListener('click', () => {
   $('#paper-file').value = '';
   $('#clear-paper-file').hidden = true;
-  message('');
+  $('#paper-file').dispatchEvent(new Event('input', { bubbles: true }));
   $('#paper-file').focus();
 });
-$('#paper-form').addEventListener('input', () => {
-  if (editor) editor.dirty = true;
+$('#paper-form').addEventListener('input', event => {
+  if (editor?.errors?.some(error => error.field === event.target)) {
+    renderPaperErrors(editor.errors.filter(error => error.field !== event.target));
+  }
+  if (editor && event.target !== $('#paper-file')) editor.dirty = true;
   if ($('#paper-form #message')) message('');
 });
 window.addEventListener('beforeunload', event => {
-  if (editor?.dirty || editor?.saving) {
+  if (editor?.dirty || editor?.saving || hasPendingAttachment()) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -1015,6 +1145,8 @@ $('#withdraw-paper').addEventListener('click', async () => {
     message(/session/i.test(error.message) ? '세션에 배정된 채택 원고입니다. 위원장에게 배정 해제를 요청한 뒤 철회해 주세요.' : friendly(error, '투고를 철회하지 못했습니다.'), true);
   } finally { button.disabled = false; }
 });
+// Keep native field semantics while showing all errors together on every browser.
+$('#paper-form').noValidate = true;
 $('#paper-form').addEventListener('submit', savePaper);
 $('#final-form').addEventListener('submit', async (event) => {
   event.preventDefault();
