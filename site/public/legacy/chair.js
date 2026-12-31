@@ -1,5 +1,6 @@
 import { createClient } from '/vendor/supabase-2.57.0.js';
 import { conferenceConfig, conferenceClient, portalSession, escapeHtml as esc, requireData as data } from './conference-client.js';
+import { exportTime, setRosterExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const TRACKS = { master_eng:'전문기술석사 (공학 분야)',master_sci:'전문기술석사 (자연과학 분야)',industry_joint:'산학공동기술개발과제',convergence_etc:'기타 산학융합과제',applied:'전문기술석사 응용연구',industry:'산학공동기술개발과제 성과발표',convergence:'산업융합기술',education:'TVET 정책·교육연구' };
@@ -18,6 +19,7 @@ let client, user, edition, selectedId, selectedPaper, pendingDecision;
 let deskRole, isChief=false, canAssign=false, canRemove=false, adminView=false, committee=[];
 const DESK_ROLES = {chair:'심사 관리 위원장',co_chair:'공동위원장',program_chair:'학술위원장',associate_editor:'분야 담당 학술위원'};
 let papers=[], membersById=new Map(), busy=false;
+let papersReady = false;
 let detailRequest=0;
 let priorityFilter='all', countTimer;
 const selected = () => selectedPaper;
@@ -61,6 +63,7 @@ async function loadAdminOverview() {
     allRows(()=>client.rpc('admin_paper_overview').select('assigned_session').eq('status','accepted').order('assigned_session')),
   ]);
   papers=list;
+  papersReady = true;
   renderList();
   renderProgramStats(sessions);
 }
@@ -92,6 +95,7 @@ function configureAdminView() {
 }
 
 async function load() {
+  clearPaperExports();
   if(adminView)return loadAdminOverview();
   committee=await allRows(()=>client.from('review_committee').select('*').eq('edition_year',edition.year).order('track').order('display_name'));
   if(canAssign) {
@@ -115,6 +119,7 @@ async function load() {
   for(const c of roster)if(c.user_id&&!profiles.some(p=>p.user_id===c.user_id))profiles.push({user_id:c.user_id,full_name:c.display_name,email:c.email,affiliation:c.affiliation,expertise_tracks:c.expertise_tracks || roster.filter(row=>row.user_id===c.user_id&&row.active).map(row=>row.track)});
   renderCommittee();
   papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));membersById=new Map(profiles.map(p=>[p.user_id,p]));
+  papersReady = true;
   renderList();
   renderProgramStats();
 }
@@ -241,6 +246,34 @@ function matches(p,status) {
   if(status==='final_pending')return p.status==='accepted' && latestFinal(p) && !finalConfirmed(p);
   return p.status===status;
 }
+const sortedAuthors = (p) => [...p.paper_authors].sort((a, b) => a.sort_order - b.sort_order);
+const finalStatus = (p) => p.status !== 'accepted' ? '' : !latestFinal(p) ? '최종본 미제출'
+  : finalConfirmed(p) ? '최종본 확인 완료' : '최종본 확인 대기';
+
+function clearPaperExports() {
+  papersReady = false;
+  for (const button of [$('#chair-dashboard-export'), $('#chair-list-export')]) {
+    button.disabled = true;
+    button.onclick = null;
+  }
+}
+
+function paperColumns() {
+  const columns = [
+    ['접수번호', 15, (p) => adminView ? p.paper_no : p.id.slice(0, 8).toUpperCase()],
+    ['원고 제목', 56, (p) => p.title],
+    ['모집 분야', 30, (p) => TRACKS[p.track] || p.track],
+    [adminView ? '제출자' : '대표저자', 16, (p) => adminView ? p.submitter_name : sortedAuthors(p)[0]?.full_name || p.contact_name],
+    ['소속기관', 26, (p) => adminView ? p.submitter_affiliation : sortedAuthors(p)[0]?.affiliation],
+    ['제출일(KST)', 22, (p) => exportTime(p.submitted_at)],
+    ['원고 상태', 16, (p) => STATUS[p.status] || p.status],
+    ['심사 배정(명)', 17, (p) => adminView ? p.reviewers_assigned : activeReviews(p).length],
+    ['심사 제출(명)', 17, (p) => adminView ? p.reviews_submitted : activeReviews(p).filter((r) => r.review_state === 'submitted').length],
+  ];
+  if (!adminView) columns.push(['최종본', 22, finalStatus], ['저자', 36, (p) => sortedAuthors(p).map((a) => a.full_name).join(', ')]);
+  return columns;
+}
+
 function renderList() {
   const filter=$('#chair-status-filter').value, track=$('#chair-track-filter').value, search=$('#chair-search').value.trim().toLocaleLowerCase();
   const scoped=papers.filter(p=>track==='all'||p.track===track);
@@ -251,7 +284,12 @@ function renderList() {
   priorityFilter=canAssign&&unassigned?'unassigned':ready?'ready':isChief&&finals?'final_pending':reviewing?'reviewing':unassigned?'unassigned':'all';
   $('#chair-priority-text').textContent=priorityFilter==='unassigned'?(canAssign?`${unassigned}편에 심사위원 배정이 필요합니다. 현재 제출본마다 2명을 구성해 주세요.`:`${unassigned}편이 심사위원 배정을 기다리고 있습니다. 공동위원장 또는 학술위원장이 배정하면 심사가 시작됩니다.`):priorityFilter==='ready'?`${ready}편의 2인 심사가 완료되었습니다. 학술위원장 또는 분야 담당 학술위원이 판정합니다.`:priorityFilter==='final_pending'?`${finals}편의 최신 최종 PDF가 확인을 기다리고 있습니다.`:priorityFilter==='reviewing'?`${reviewing}편의 심사가 진행 중입니다. 현재 제출본의 의견 제출 현황을 확인하세요.`:scoped.length?'공개된 판정과 원고 진행 상태를 확인하세요.':'접수된 원고가 아직 없습니다. 제출이 완료되면 이곳에서 업무를 시작할 수 있습니다.';
   $('#chair-priority-action').textContent=(FILTERS.find(([key])=>key===priorityFilter)?.[1]||'전체 원고')+' 보기 →';
-  const list=papers.filter(p=>matches(p,filter) && (track==='all'||p.track===track) && (!search || (adminView?[p.paper_no,p.title,p.submitter_name,p.submitter_affiliation,p.authors]:[p.id,p.title,...p.paper_authors.flatMap(a=>[a.full_name,a.affiliation])]).join(' ').toLocaleLowerCase().includes(search)));
+  const list=scoped.filter(p=>matches(p,filter) && (!search || (adminView?[p.paper_no,p.title,p.submitter_name,p.submitter_affiliation,p.authors]:[p.id,p.title,...p.paper_authors.flatMap(a=>[a.full_name,a.affiliation])]).join(' ').toLocaleLowerCase().includes(search)));
+  if (papersReady) {
+    const columns = paperColumns();
+    setRosterExport($('#chair-dashboard-export'), '심사 현황', edition.year, columns, scoped);
+    setRosterExport($('#chair-list-export'), '접수 원고', edition.year, columns, list);
+  }
   clearTimeout(countTimer);countTimer=setTimeout(()=>{$('#chair-count').textContent=`${list.length}편 표시 · 전체 접수 ${papers.length}편 · 작성 중인 초안 제외`;},180);
   $('#chair-empty').hidden=list.length>0;$('#chair-table').hidden=list.length===0;
   $('#chair-empty').textContent=papers.length?'검색 조건에 맞는 원고가 없습니다. 검색어 또는 필터를 변경해 주세요.':'접수된 원고가 없습니다. 저자가 제출을 완료하면 여기에 표시됩니다.';
@@ -261,8 +299,8 @@ function renderList() {
       <td data-label="제출자 / 제출">${esc(p.submitter_name||'—')}<small>${esc(p.submitter_affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td>
       <td data-label="심사 진행">배정 ${p.reviewers_assigned}명<small>의견 제출 ${p.reviews_submitted}/${p.reviewers_assigned}명</small></td>
       <td data-label="원고 상태">${badge(p.status)}</td></tr>`;
-    const authors=[...p.paper_authors].sort((a,b)=>a.sort_order-b.sort_order), reviews=activeReviews(p), done=reviews.filter(r=>r.review_state==='submitted').length;
-    const final=p.status==='accepted'?(latestFinal(p)?finalConfirmed(p)?'최종본 확인 완료':'최종본 확인 대기':'최종본 미제출'):'';
+    const authors=sortedAuthors(p), reviews=activeReviews(p), done=reviews.filter(r=>r.review_state==='submitted').length;
+    const final=finalStatus(p);
     return `<tr><td data-label="원고"><small>${esc(p.id.slice(0,8).toUpperCase())} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td><td data-label="대표저자 / 제출">${esc(authors[0]?.full_name||p.contact_name)}<small>${esc(authors[0]?.affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td><td data-label="심사위원 / 진행">${reviews.length?reviews.map(r=>esc(memberName(r.reviewer_id))).join('<br>'):'미배정'}<progress class="review-progress" value="${done}" max="${REQUIRED_REVIEWERS}" aria-label="${esc(p.title)} 심사 제출 ${done}/${REQUIRED_REVIEWERS}명"></progress><small>배정 ${reviews.length}/${REQUIRED_REVIEWERS}명 · 심사 제출 ${done}/${REQUIRED_REVIEWERS}명${['submitted','under_review'].includes(p.status)?complete(p)?' · 판정 가능':!panelReady(p)?' · 추가 배정 필요':'':' · 판정 공개 완료'}</small></td><td data-label="판정 / 최종본">${badge(p.status)}<small>${final}</small></td><td><button class="chair-open" type="button" data-open="${p.id}" aria-label="${esc(p.title)} 관리">관리 →</button></td></tr>`;
   }).join('');
 }
@@ -785,7 +823,7 @@ async function start() {
     canAssign=isChief||deskRole==='co_chair'||deskRole==='program_chair';
     if(!deskRole&&!adminView){$('#chair-access').hidden=false;$('#chair-access-text').textContent='현재 계정의 심사 관리 권한을 확인해 주세요.';$('#chair-login').textContent='계정 확인';notice('운영 관리자와 심사 담당자가 이용할 수 있습니다.',true);return;}
     edition=access.edition;
-    client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){papers=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
+    client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&session?.user?.id!==user.id)){clearPaperExports();papers=[];membersById.clear();$('#chair-workspace').hidden=true;location.reload();}});
     document.title=`원고 심사 관리 | ${edition.title}`;$('#chair-edition').textContent=`TVET CO-R&BD ${edition.year} / CHAIR DESK`;
     document.querySelectorAll('[data-chief-only]').forEach(el=>el.hidden=!isChief);
     if(adminView) {
