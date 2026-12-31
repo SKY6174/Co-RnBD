@@ -135,11 +135,12 @@ async function load() {
   const deadlineText = settings.registration_deadline
     ? `${kstLongDateTimeFormatter.format(new Date(settings.registration_deadline))} KST`
     : '확정 전';
+  const presenterWindow = !open && presenterOpen;
   renderConferenceContext(edition);
   $('#registration-intro').innerHTML = `
     <div class="operations-spec-grid">
-      <div class="operations-spec-item"><span>REGISTRATION</span><strong>${open ? '참가신청 접수 중' : '참가신청 마감 또는 준비 중'}</strong></div>
-      <div class="operations-spec-item"><span>DEADLINE</span><strong>${escapeHtml(deadlineText)}</strong></div>
+      <div class="operations-spec-item"><span>REGISTRATION</span><strong>${open ? '참가신청 접수 중' : presenterWindow ? '채택 원고 발표자 등록 중' : '참가신청 마감 또는 준비 중'}</strong></div>
+      <div class="operations-spec-item"><span>${presenterWindow ? '발표자 등록 마감' : '일반 참가신청 마감'}</span><strong>${escapeHtml(presenterWindow ? presenterDeadlineText : deadlineText)}</strong></div>
       <div class="operations-spec-item"><span>APPROVAL</span><strong>논문 투고와 별도 신청 · 사무국 확인 후 확정</strong></div>
     </div>
   `;
@@ -148,7 +149,9 @@ async function load() {
   $('#registration-login').hidden = Boolean(user);
   $('#registration-sign-out-actions').hidden = !user;
   if (!user) {
-    notice(open ? '신청을 받는 중입니다. 로그인 후 참가 날짜를 선택해 주세요.' : '참가 신청은 현재 열려 있지 않습니다.');
+    notice(presenterWindow
+      ? `채택 원고 발표자는 ${presenterDeadlineText}까지 신청할 수 있습니다. 로그인 후 '논문·사례 발표자'를 선택해 주세요.`
+      : open ? '신청을 받는 중입니다. 로그인 후 참가 날짜를 선택해 주세요.' : '참가 신청은 현재 열려 있지 않습니다.');
     return;
   }
   const currentUser = user;
@@ -169,7 +172,7 @@ async function load() {
     ? `<strong>${escapeHtml(profile.full_name)}</strong> · ${escapeHtml(profile.affiliation)}<br><small>${escapeHtml(profile.email || currentUser.email)}</small>`
     : '참가 신청에는 이름과 소속기관이 필요합니다. <a href="./submission.html?returnTo=registration#profile">내 정보 입력하기 →</a>';
   const presenterOption = $('#registration-category option[value="presenter"]');
-  const presenterOnly = !open && presenterEligible && presenterOpen;
+  const presenterOnly = presenterWindow && presenterEligible;
   presenterOption.hidden = presenterOption.disabled = !(presenterEligible && presenterOpen) && registration?.category !== 'presenter';
   $('#registration-category').querySelectorAll('option[value]:not([value=""]):not([value="presenter"])').forEach((option) => {
     option.disabled = presenterOnly;

@@ -33,7 +33,7 @@ GAP = 26
 COL = (W - 2 * MARGIN - GAP) / 2
 VENUE = "울산과학대학교 동부캠퍼스(행정본관, 1대학관)"
 HOME = "https://co-rnbd.org"
-DEADLINE = "2026. 12. 31.(목) 18:00"
+DEADLINE = "2027. 01. 02.(토) 18:00"
 RED = colors.HexColor("#ce2237")
 
 
@@ -46,7 +46,7 @@ def buildPdf(output, fontDir, background):
     pdfmetrics.registerFontFamily("Regular", normal="Regular", bold="Bold")
     output.parent.mkdir(parents=True, exist_ok=True)
     c = canvas.Canvas(str(output), pagesize=A4, pageCompression=1)
-    c.setTitle("TVET Co-R&BD Conference 2026 | Call for Papers & Cases · Deadline Extended")
+    c.setTitle("TVET Co-R&BD Conference 2026 | Final Call for Papers & Cases")
     c.setAuthor("TVET Co-R&BD Conference")
     c.setSubject(f"원고 접수 마감 연장 · {DEADLINE} KST | 2027. 1. 20.-21. | {VENUE}")
 
@@ -103,7 +103,7 @@ def buildPdf(output, fontDir, background):
     c.setFillColor(colors.white)
     c.roundRect(logoX, logoY, 190, 52, 3, fill=1, stroke=0)
     fitImage(ASSETS / "t-vet-co-rbd-conference-logo.png", logoX + 9, logoY + 7, 172, 38)
-    text("CALL FOR", MARGIN, H - 76, size=28, font="Bold", color=colors.white)
+    text("FINAL CALL FOR", MARGIN, H - 76, size=28, font="Bold", color=colors.white)
     text("PAPERS & CASES", MARGIN, H - 108, size=28, font="Bold", color=colors.white)
     text("제1회 전문대학 산학공동 R&BD 컨퍼런스", MARGIN, H - 134,
          size=14, font="Bold", color=colors.white)
@@ -173,9 +173,9 @@ def buildPdf(output, fontDir, background):
     y = heading("주요 일정", "IMPORTANT DATES", right, y - 20)
     label = "원고 접수 마감 연장"
     text(label, right, y - 8.5, size=9.5, font="Bold")
-    text("DEADLINE EXTENDED", right + pdfmetrics.stringWidth(label, "Bold", 9.5) + 8,
+    text("Final Call", right + pdfmetrics.stringWidth(label, "Bold", 9.5) + 8,
          y - 8.5, size=7.7, font="Bold", color=RED)
-    old = "2026. 12. 21.(월) 18:00"
+    old = "2026. 12. 31.(목) 18:00"
     end = right + pdfmetrics.stringWidth(old, "Regular", 9.2)
     mid = y - 21.35
     text(old, right, y - 24.6, size=9.2, color=MUTED)
@@ -195,9 +195,9 @@ def buildPdf(output, fontDir, background):
     c.line(right, y - 32, right + COL, y - 32)
     y -= 41
     dates = [
-        ("채택·수정 요청 통보", "2027. 01. 04.(월)"),
-        ("일반 참가신청 마감", "2027. 01. 05.(화) 18:00"),
-        ("최종본·발표자 등록", "2027. 01. 13.(수) 18:00"),
+        ("채택·수정 요청 통보", "2027. 01. 07.(목)"),
+        ("일반 참가신청 마감", "2027. 01. 11.(월) 18:00"),
+        ("최종 발표자 등록", "2027. 01. 13.(수) 18:00"),
     ]
     for label, value in dates:
         text(label, right, y - 9, size=8.8, font="Bold")
