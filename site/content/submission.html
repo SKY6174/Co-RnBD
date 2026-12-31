@@ -54,7 +54,7 @@
                 <p class="field-help">이미 가입하셨나요? 다른 이메일로 가입하면 기존 참가 신청과 투고 내역이 연결되지 않습니다. 인증을 마친 계정으로 로그인해 주세요.</p>
                 <div class="auth-links"><button type="button" data-auth-mode="login">기존 계정 로그인</button><button type="button" data-auth-mode="login" id="signup-recover">비밀번호 재설정</button></div>
               </div>
-              <label>이름 (필수) <input id="signup-name" type="text" autocomplete="name" maxlength="120" required placeholder="성명을 입력해 주세요" /></label>
+              <label>이름 (필수) <input id="signup-name" type="text" autocomplete="name" maxlength="120" required placeholder="본인 이름을 입력해 주세요" aria-describedby="signup-name-help" /><small id="signup-name-help" class="field-help">참가 신청과 참가확인증에 사용되므로 반드시 본인 이름을 입력해 주세요.</small></label>
               <label>이메일 <span class="account-address"><input id="signup-email" type="email" autocomplete="email" inputmode="email" required placeholder="name@example.edu" /><span hidden>@uc.ac.kr</span></span></label>
               <label>비밀번호 <input id="signup-password" aria-describedby="signup-password-help" type="password" autocomplete="new-password" minlength="10" required placeholder="10자 이상" /></label>
               <p id="signup-password-help" class="field-help password-help"><strong>10자 이상 필수</strong> · 두 칸에 같은 비밀번호를 입력하세요. 영문 대·소문자, 숫자, 특수문자를 섞는 것을 권장합니다.</p>
@@ -174,7 +174,7 @@
                 <div class="form-hint-block"><span>PRIVACY</span><strong>최소 개인정보 원칙</strong><p>전화번호·주소는 수집하지 않으며 이메일은 인증 계정과 연동됩니다.</p></div>
               </div>
               <div class="form-grid">
-                <label>이름 <input id="profile-name" required maxlength="120" autocomplete="name" /></label>
+                <label>이름 (필수) <input id="profile-name" required maxlength="120" autocomplete="name" aria-describedby="profile-name-help" /><small id="profile-name-help" class="field-help">참가자 명단과 참가확인증에 표시할 본인 이름을 입력해 주세요.</small></label>
                 <label>소속기관 <input id="profile-affiliation" required maxlength="200" autocomplete="organization" /></label>
                 <label>학과·부서 (선택) <input id="profile-department" maxlength="120" /></label>
                 <label>직위 (선택) <input id="profile-position" maxlength="120" /></label>

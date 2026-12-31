@@ -47,7 +47,10 @@
       <div id="staff-results" hidden>
         <div id="staff-summary" data-page-view="summary" data-view-label="요약"></div>
         <section id="staff-panel" class="operations-card staff-list" data-page-view="list" data-view-label="상세 목록" aria-labelledby="staff-detail-title">
-          <h3 id="staff-detail-title">상세 목록</h3>
+          <div class="staff-section-head">
+            <h3 id="staff-detail-title">상세 목록</h3>
+            <button id="staff-export" type="button" class="operations-button secondary" hidden disabled>엑셀 다운로드</button>
+          </div>
           <div class="staff-filters">
             <label>검색 <input id="staff-search" type="search" autocomplete="off" /></label>
             <div id="staff-filter-fields"></div>

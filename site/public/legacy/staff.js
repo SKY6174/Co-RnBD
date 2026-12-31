@@ -1,4 +1,5 @@
 import { portalSession, conferenceClient, escapeHtml, requireData } from './conference-client.js';
+import { exportTime, setRosterExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ROLES = { chair: '위원장', co_chair: '공동위원장', organizing_chair: '조직위원장', organizing_member: '조직위원', program_chair: '학술위원장', program_member: '학술위원', secretariat: '사무국' };
@@ -105,6 +106,27 @@ const LISTS = {
     title: '등록 현황',
     description: '참가 신청, 등록비 납부, 행사일별 참가 확정 인원을 확인합니다.',
     rpc: 'staff_list_registrations',
+    exportTitle: '등록자 명단',
+    exportColumns: [
+      ['등록연번', 14, (r) => r.registration_serial],
+      ['등록번호', 15, (r) => r.registration_no],
+      ['이름', 16, (r) => r.full_name],
+      ['소속기관', 26, (r) => r.affiliation],
+      ['부서·학과', 24, (r) => r.department],
+      ['직위', 16, (r) => r.position_title],
+      ['이메일', 34, (r) => r.email],
+      ['등록 상태', 16, (r) => label(REG_STATES, r.status)],
+      ['운영진 역할', 18, (r) => ROLES[r.appointment]],
+      ['자동 등록', 15, (r) => r.staff_registered ? '예' : '아니요'],
+      ['참가 구분', 21, (r) => label(CATEGORIES, r.category)],
+      ['참가일', 27, (r) => (r.attendance_days || []).join(', ')],
+      ['납부 상태', 18, (r) => label(PAYMENT, r.payment_status)],
+      ['등록비(원)', 16, (r) => r.fee_amount],
+      ['납부 방법', 15, (r) => METHODS[r.payment_method]],
+      ['납부일(KST)', 22, (r) => exportTime(r.paid_at)],
+      ['체크인(KST)', 22, (r) => exportTime(r.checked_in_at)],
+      ['신청일(KST)', 22, (r) => exportTime(r.applied_at)],
+    ],
     search: '등록연번, 등록번호, 이름, 소속, 이메일, 입금자명',
     searchExtra: (r) => (r.full_name || '').replace(/\s+/g, '') + r.registration_serial,
     filters: [
@@ -145,6 +167,23 @@ const LISTS = {
     title: '접수·판정 통계',
     description: '현재 제출본의 심사 진행과 판정, 희망·확정 발표 유형을 확인합니다.',
     rpc: 'staff_list_submissions',
+    exportTitle: '접수·판정 통계',
+    exportColumns: [
+      ['접수번호', 15, (r) => r.paper_no],
+      ['원고 제목', 56, (r) => r.title],
+      ['모집 분야', 30, (r) => label(TRACKS, track(r))],
+      ['제출자', 16, (r) => r.submitter_name],
+      ['소속기관', 26, (r) => r.submitter_affiliation],
+      ['이메일', 34, (r) => r.submitter_email],
+      ['저자', 40, (r) => r.authors],
+      ['제출일(KST)', 22, (r) => exportTime(r.submitted_at)],
+      ['심사 단계', 16, (r) => STAGES[stage(r)]],
+      ['심사 배정(명)', 17, (r) => r.reviewers_assigned],
+      ['심사 제출(명)', 17, (r) => r.reviews_submitted],
+      ['원고 상태', 16, (r) => label(PAPER_STATES, r.status)],
+      ['희망 발표', 15, (r) => label(PRESENTATIONS, r.preferred_presentation)],
+      ['확정 발표', 15, (r) => label(FINAL_TYPES, finalType(r))],
+    ],
     search: '접수번호, 원고 제목, 제출자, 저자',
     filters: [
       ['stage', '심사 단계', STAGES, stage],
@@ -333,7 +372,13 @@ function renderFilters() {
   });
 }
 
-function render() {
+function clearExport() {
+  const button = $('#staff-export');
+  button.disabled = true;
+  button.onclick = null;
+}
+
+function render(preserveScroll = false) {
   const spec = LISTS[current];
   const columns = current === 'registrations' && rows.some((row) => row.desk?.id)
     ? [...spec.columns, DESK_COLUMN] : spec.columns;
@@ -346,11 +391,15 @@ function render() {
     return Array.isArray(actual) ? actual.includes(value) : value === actual;
   }) && (!search || spec.searchExtra?.(row).toLocaleLowerCase().includes(search) || columns.some(([, main, sub]) =>
     detail(main(row), sub?.(row)).toLocaleLowerCase().includes(search))));
+  const button = $('#staff-export');
+  button.hidden = !spec.exportColumns;
+  if (spec.exportColumns) setRosterExport(button, spec.exportTitle, edition.year, spec.exportColumns, visible);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const startIndex = (page - 1) * PAGE_SIZE;
   $('#staff-head').innerHTML = `<tr>${columns.map(([title]) => `<th scope="col">${title}</th>`).join('')}</tr>`;
-  $('#staff-body').innerHTML = visible.slice(startIndex, startIndex + PAGE_SIZE).map((row) => `<tr>${
+  const displayed = visible.slice(startIndex, startIndex + PAGE_SIZE);
+  $('#staff-body').innerHTML = displayed.map((row) => `<tr>${
     columns.map(([title, main, sub, tone, action], index) => {
       const extra = sub?.(row);
       const value = tone ? `<span class="staff-status" data-state="${escapeHtml(tone(row))}">${display(main(row))}</span>` : display(main(row));
@@ -365,7 +414,8 @@ function render() {
   $('#staff-page').textContent = `${page} / ${pages}`;
   $('#staff-prev').disabled = page === 1;
   $('#staff-next').disabled = page === pages;
-  $('#staff-table-wrap').scrollTop = 0;
+  if (!preserveScroll) $('#staff-table-wrap').scrollTop = 0;
+  return displayed;
 }
 
 let sessionPoints = [];
@@ -391,7 +441,40 @@ function renderSessionControls(preferred) {
   if (sessionChairOnly) return;
   scanLink.href = field.value ? `./checkin-scan.html?p=${field.value}` : './checkin-scan.html?settings=1';
 }
-async function load(list, refresh = false) {
+// Keep the row in place inside the desktop scroll region or the mobile page.
+// A status filter can remove the processed row or even the last page.
+function rememberDeskPosition(button) {
+  const table = $('#staff-table-wrap');
+  const row = button.closest('tr');
+  const index = row?.sectionRowIndex ?? -1;
+  const bounds = row?.getBoundingClientRect();
+  const { scrollTop, scrollLeft } = table;
+  const y = window.scrollY;
+  const priorPage = page;
+  return (displayed) => {
+    table.scrollTop = scrollTop;
+    table.scrollLeft = scrollLeft;
+    window.scrollTo({ top: y, behavior: 'instant' });
+    if (index < 0) return;
+    const match = displayed.findIndex((item) => item.desk?.id === button.dataset.registration);
+    const fallback = page < priorPage ? displayed.length - 1 : Math.min(index, displayed.length - 1);
+    const target = $('#staff-body').rows[match >= 0 ? match : fallback];
+    if (target && page < priorPage) {
+      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      table.scrollLeft = scrollLeft;
+    } else if (target && bounds.top < window.innerHeight && bounds.bottom > 0) {
+      const delta = target.getBoundingClientRect().top - bounds.top;
+      if (table.scrollHeight > table.clientHeight) table.scrollTop += delta;
+      else window.scrollBy({ top: delta, behavior: 'instant' });
+    }
+    if (document.activeElement === document.body) {
+      if (target) target.tabIndex = -1;
+      (target || table).focus({ preventScroll: true });
+    }
+  };
+}
+
+async function load(list, refresh = false, deskButton = null) {
   if (!refresh && list === current) return;
   if (nameDialog.open) nameDialog.close();
   request?.abort();
@@ -404,14 +487,19 @@ async function load(list, refresh = false) {
     $('#staff-search').value = '';
     $('#staff-filter-fields').replaceChildren();
   }
-  rows = [];
+  clearExport();
+  if (!deskButton) {
+    rows = [];
+    $('#staff-body').replaceChildren();
+    $('#staff-summary').replaceChildren();
+    $('#staff-updated').textContent = '';
+    feedback.textContent = '현황을 불러오는 중입니다.';
+    feedback.classList.remove('error', 'desk-result');
+  }
   if (!refresh) page = 1;
   $('#staff-panel').classList.toggle('registration-panel', list === 'registrations');
-  $('#staff-body').replaceChildren();
-  $('#staff-summary').replaceChildren();
   if (!refresh) $('#staff-results').hidden = true;
   $('#staff-results').inert = true;
-  $('#staff-updated').textContent = '';
   $('#staff-refresh').disabled = true;
   document.querySelectorAll('[data-list]').forEach((link) => {
     if (link.dataset.list === list) link.setAttribute('aria-current', 'location');
@@ -434,8 +522,6 @@ async function load(list, refresh = false) {
   $('#staff-list-title').textContent = spec.title;
   $('#staff-list-description').textContent = spec.description;
   $('#staff-search').placeholder = spec.search;
-  feedback.textContent = '현황을 불러오는 중입니다.';
-  feedback.classList.remove('error');
   try {
     let args = { p_year: edition.year };
     if (isSessionReport) {
@@ -452,19 +538,26 @@ async function load(list, refresh = false) {
     const data = isSessionReport && !$('#staff-session-point').value
       ? [] : await readPages(spec.rpc, args, controller.signal);
     if (controller.signal.aborted) return;
+    const restore = deskButton && rememberDeskPosition(deskButton);
     rows = list === 'members' ? groupMemberAccounts(data) : data;
     renderFilters();
     $('#staff-summary').innerHTML = spec.summary?.(rows) || '';
     $('#staff-summary').hidden = !$('#staff-summary').childElementCount;
-    render();
+    const displayed = render(Boolean(restore));
     $('#staff-results').inert = false;
     $('#staff-results').hidden = false;
     $('#staff-updated').textContent = `갱신 ${dateTime(new Date())} KST`;
-    feedback.textContent = '';
+    if (!deskButton) feedback.textContent = '';
+    restore?.(displayed);
     return true;
   } catch (error) {
     if (controller.signal.aborted) return;
+    clearExport();
+    rows = [];
+    $('#staff-body').replaceChildren();
+    $('#staff-summary').replaceChildren();
     $('#staff-results').hidden = true;
+    feedback.classList.remove('desk-result');
     feedback.classList.add('error');
     feedback.textContent = ['Staff list access required', 'Member list access restricted', 'Assigned session chair required'].includes(error.message)
       ? '현재 회차의 열람 권한이 없습니다. 위원장에게 권한을 확인해 주세요.'
@@ -545,12 +638,9 @@ $('#staff-name-form').addEventListener('submit', async (event) => {
     row.full_name = saved;
     if (current === 'members') rows = groupMemberAccounts(rows);
     nameDialog.close();
-    const table = $('#staff-table-wrap');
-    const scrollTop = table.scrollTop;
-    render();
-    table.scrollTop = scrollTop;
-    table.focus({ preventScroll: true });
-    $('#staff-loading').classList.remove('error');
+    render(true);
+    $('#staff-table-wrap').focus({ preventScroll: true });
+    $('#staff-loading').classList.remove('error', 'desk-result');
     $('#staff-loading').textContent = `${saved} 님의 이름을 등록했습니다.`;
   } catch (error) {
     if (!rows.includes(row)) return;
@@ -566,6 +656,20 @@ $('#staff-name-form').addEventListener('submit', async (event) => {
   }
 });
 
+let deskNoticeTimer;
+function deskNotice(text, error = false) {
+  const feedback = $('#staff-loading');
+  clearTimeout(deskNoticeTimer);
+  feedback.classList.toggle('error', error);
+  feedback.classList.add('desk-result');
+  feedback.textContent = text;
+  deskNoticeTimer = setTimeout(() => {
+    if (!feedback.classList.contains('desk-result') || feedback.textContent !== text) return;
+    feedback.textContent = '';
+    feedback.classList.remove('desk-result', 'error');
+  }, 5000);
+}
+
 $('#staff-body').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-registration]');
   if (!button || current !== 'registrations') return;
@@ -579,16 +683,12 @@ $('#staff-body').addEventListener('click', async (event) => {
   button.closest('.desk-actions').querySelectorAll('button').forEach((item) => { item.disabled = true; });
   try {
     requireData(await client.rpc('registration_desk_update', { p_id: id, p_action: action }));
-    const restoreFocus = document.activeElement === button || document.activeElement === document.body;
-    if (current === 'registrations' && await load('registrations', true)) {
-      $('#staff-loading').textContent = `${who} · ${DONE[action]}`;
-      if (restoreFocus && document.activeElement === document.body) $('#staff-refresh').focus({ preventScroll: true });
+    if (current === 'registrations' && await load('registrations', true, button)) {
+      deskNotice(`${who} · ${DONE[action]}`);
     }
   } catch (error) {
     if (current !== 'registrations') return;
-    const feedback = $('#staff-loading');
-    feedback.classList.add('error');
-    feedback.textContent = REGISTRATION_ERRORS[error.message] || '등록을 처리하지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+    deskNotice(REGISTRATION_ERRORS[error.message] || '등록을 처리하지 못했습니다. 새로고침 후 다시 시도해 주세요.', true);
   } finally {
     pendingRegistrations.delete(id);
     document.querySelectorAll(`#staff-body button[data-registration="${CSS.escape(id)}"]`).forEach((item) => { item.disabled = false; });
@@ -618,6 +718,7 @@ async function start() {
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== user.id)) {
         request?.abort();
+        clearExport();
         rows = [];
         $('#staff-body').replaceChildren();
         $('#staff-workspace').hidden = true;

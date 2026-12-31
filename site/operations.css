@@ -264,6 +264,13 @@
 .staff-section-head p, .staff-toolbar span, .staff-feedback, .staff-privacy { margin: 0; color: var(--staff-muted); font-size: .85rem; }
 .staff-feedback:not(:empty) { margin-top: .9rem; }
 .staff-feedback.error { color: #942f22; }
+#staff-loading { transition-property: none; }
+.staff-feedback.desk-result:not(:empty) {
+  position: fixed; z-index: 20; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom));
+  max-width: min(28rem, calc(100vw - 2rem)); margin: 0; padding: .75rem 1rem;
+  border: 1px solid var(--staff-line); border-radius: .75rem; background: white;
+  box-shadow: 0 4px 20px rgb(16 40 37 / 16%); pointer-events: none; overflow-wrap: anywhere;
+}
 #staff-name-dialog { position: fixed; width: min(26rem, calc(100% - 2rem)); max-height: 90dvh; overflow: auto; color: var(--ink); }
 #staff-name-dialog::backdrop { background: rgba(10, 30, 24, .55); }
 #staff-name-account { overflow-wrap: anywhere; font-size: .925rem; }
@@ -289,7 +296,8 @@
 .staff-breakdown meter::-webkit-meter-optimum-value { border-radius: 1rem; background: #23846a; }
 .staff-breakdown meter::-moz-meter-bar { border-radius: 1rem; background: #23846a; }
 .staff-list { margin-top: 1rem; padding: clamp(.85rem, 2.5vw, 1.6rem); }
-.staff-list h3 { margin: 0 0 .75rem; }
+.staff-list .staff-section-head { margin-bottom: .75rem; }
+.staff-list h3 { margin: 0; }
 .staff-filters, #staff-filter-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }
 .staff-filters > label { flex: 1 1 12rem; }
 #staff-filter-fields:not(:empty) { flex: 3 1 24rem; }
@@ -430,9 +438,9 @@
 }
 
 /* 등록 현황에서 권한이 있는 계정만 등록 처리 열을 함께 봅니다. */
-.desk-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
-.desk-actions .operations-button { min-height: 44px; padding: .45rem .7rem; white-space: nowrap; }
-.registration-panel td:has(.desk-actions) { min-width: 13rem; }
+.desk-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+.ops-desk .desk-actions .operations-button { min-height: 32px; padding: 4px 9px; border-radius: 7px; font-size: 12px; white-space: nowrap; }
+.registration-panel td:has(.desk-actions) { min-width: 11rem; }
 .registration-panel td:has(.desk-actions) .secondary { color: #983c2c; }
 @media (max-width: 760px) {
   .registration-panel .staff-table-tip { display: none; }
@@ -445,7 +453,7 @@
   .registration-panel td[data-label] { position: relative; padding-left: 6rem !important; }
   .registration-panel td[data-label]::before { content: attr(data-label); position: absolute; left: 0; color: var(--staff-muted); font-weight: 700; }
   .registration-panel .desk-actions { margin-left: -6rem; }
-  .registration-panel .desk-actions button { flex: 1; }
+  .ops-desk .registration-panel .desk-actions .operations-button { min-height: 36px; padding-inline: 12px; }
 }
 
 /* ───────────────────────────────────────────────────────────────
