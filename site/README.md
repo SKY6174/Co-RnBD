@@ -112,7 +112,7 @@ on conflict (user_id) do update set role = excluded.role;
 
 `staff_roles.is_super_admin`은 위원장 역할에 추가되는 운영 권한 표식입니다. 송경영의 확인된 `kysong@uc.ac.kr` 및 `song.kyoung.young@gmail.com` 계정에만 마이그레이션 `20260927151538_super_admin_monitor.sql`이 이를 부여합니다. 셀프 승격은 불가능합니다. 두 계정은 투고·심사 화면에서 로그인한 뒤 **운영 현황 → 참가·투고 종합 모니터링**으로 `monitor.html`에 이동할 수 있습니다.
 
-현재 회차의 일반 참가신청과 논문을 상태별로 집계하고, 목록을 검색·필터링·새로고침할 수 있습니다. 초안과 취소 신청은 별도 집계합니다. 단계·참가 설정은 학회 운영 관리에서, 원고 배정·판정은 전용 원고 심사 관리 화면에서 진행합니다. 이 모니터링 화면은 원고 PDF를 노출하거나 개인정보를 다운로드하지 않습니다.
+현재 회차의 일반 참가신청과 논문을 상태별로 집계하고, 목록을 검색·필터링·새로고침할 수 있습니다. 상단 엑셀 버튼은 회차 전체 집계와 각 목록의 검색·필터 결과를 세 시트에 저장합니다. 표 위의 버튼은 해당 목록만 저장합니다. 슈퍼 관리자는 초안도 볼 수 있고, 현재 회차 관리자는 제출된 원고만 볼 수 있습니다. 원고 PDF와 심사 정보는 제외합니다. 파일에 포함된 개인정보는 행사 운영 목적으로만 사용하세요. 단계·참가 설정은 학회 운영 관리에서, 원고 배정·판정은 전용 원고 심사 관리 화면에서 진행합니다.
 
 관련 설계: [`docs/02-design/features/paper-submission-system.design.md`](../docs/02-design/features/paper-submission-system.design.md). [Google OAuth](https://supabase.com/docs/guides/auth/social-login/auth-google), [사용자 지정 OAuth](https://supabase.com/docs/guides/auth/custom-oauth-providers), [Naver API](https://developers.naver.com/docs/login/api/api.md).
 
@@ -468,3 +468,8 @@ uv run --with playwright --with pymupdf --with certifi python scripts/verify-liv
 원고의 AE 범위·판정 거절·두 심사위원의 PDF 두 버전 다운로드·저자 최종 의견을 확인합니다. `--phase close`로
 테스트 세션만 만료하고 임시 인증 파일을 제거합니다. 본문/세션/수신 주소가 있는 결과와 PNG는 커밋하지 않으며,
 메일은 provider ID와 실제 Delivered 기록을 별도로 대조합니다. 테스트 원고·심사·발송 이력은 보존합니다.
+## 엑셀 다운로드 권한
+
+운영 현황, 원고 심사 관리, 종합 모니터링의 엑셀 다운로드는 해당 화면에 접근할 수 있는 현재 회차 사무국 1·2티어 및 기존 전용 슈퍼 관리자 계정으로 제한합니다. 위원회, 심사 담당자, 좌장의 화면 열람 권한은 유지됩니다. 이름이 같아도 권한을 공유하지 않습니다.
+
+다운로드할 때마다 `POST /api/roster-export`에서 로그인 계정과 현재 회차의 역할을 확인합니다. 요청에는 사용자 인증 토큰과 회차, 고정된 보고서 이름만 필요합니다. 서버가 제공한 서식에 브라우저가 시트를 채우며 명단과 검색어는 서버로 다시 보내지 않습니다. [권한 설계](../docs/02-design/features/secretariat-export.design.md)

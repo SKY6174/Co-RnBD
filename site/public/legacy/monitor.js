@@ -1,4 +1,5 @@
 import { portalSession, operationsContacts, conferenceClient, escapeHtml, requireData } from './conference-client.js';
+import { configureRosterExports, exportTime, setRosterExport, setWorkbookExport } from './roster-export.js';
 
 const $ = (selector) => document.querySelector(selector);
 const REGISTRATION_STATES = { applied: '확인 대기', confirmed: '참가 확정', cancelled: '취소됨' };
@@ -20,7 +21,10 @@ const LEGACY_TRACK_MAP = {
   convergence: 'convergence_etc',
   education: 'convergence_etc',
 };
-const PRESENTATIONS = { oral: '구두', poster: '포스터' };
+const PRESENTATIONS = { oral: '구두', poster: '포스터', demo: '데모' };
+const ORAL_TARGET = 20;
+const POSTER_TARGET = 30;
+const TOTAL_TARGET = ORAL_TARGET + POSTER_TARGET;
 const SESSIONS = {
   oral_1: 'Oral Session 1',
   oral_2: 'Oral Session 2',
@@ -33,6 +37,62 @@ let edition;
 let delegated = false;
 let registrations = [];
 let papers = [];
+let report = null;
+let request = 0;
+
+const presentation = (row) => row.final_presentation || row.preferred_presentation;
+const presentationName = (row) => PRESENTATIONS[presentation(row)] || presentation(row);
+const registrationColumns = [
+  ['이름', 16, (r) => r.person.full_name || '이름 미입력'],
+  ['소속', 26, (r) => r.person.affiliation || '미입력'],
+  ['이메일', 34, (r) => r.person.email || '미입력'],
+  ['참가 구분', 22, (r) => CATEGORIES[r.category] || r.category],
+  ['참가일', 28, (r) => (r.attendance_days || []).join(', ')],
+  ['상태', 16, (r) => REGISTRATION_STATES[r.status] || r.status],
+  ['신청 일시(KST)', 22, (r) => exportTime(r.created_at)],
+  ['체크인(KST)', 22, (r) => exportTime(r.checked_in_at)],
+];
+const paperColumns = [
+  ['접수번호', 15, (r) => r.id.slice(0, 8).toUpperCase()],
+  ['제목', 56, (r) => r.title || '제목 미입력'],
+  ['모집 분야', 36, (r) => TRACKS[r.track] || r.track],
+  ['상태', 16, (r) => PAPER_STATES[r.status] || r.status],
+  ['발표 형식', 15, presentationName],
+  ['희망·확정', 15, (r) => r.final_presentation ? '확정' : r.preferred_presentation ? '희망' : ''],
+  ['배정 세션', 22, (r) => SESSIONS[r.assigned_session] || r.assigned_session],
+  ['연락 담당자', 18, (r) => r.contact_name || '미입력'],
+  ['이메일', 34, (r) => r.contact_email || '이메일 미입력'],
+  ['작성 일시(KST)', 22, (r) => exportTime(r.created_at)],
+  ['제출 일시(KST)', 22, (r) => exportTime(r.submitted_at)],
+];
+const summaryColumns = [
+  ['구분', 24, (r) => r[0]], ['항목', 38, (r) => r[1]], ['값', 14, (r) => r[2]], ['단위', 12, (r) => r[3]],
+];
+
+function clearExports() {
+  report = null;
+  for (const id of ['#monitor-export', '#monitor-registration-export', '#monitor-paper-export']) {
+    const button = $(id);
+    button.disabled = true;
+    button.onclick = null;
+    button.textContent = '엑셀 다운로드';
+  }
+}
+
+function updateExports() {
+  if (!report?.registrations || !report.papers) return;
+  const attendees = report.registrations;
+  const submissions = report.papers;
+  const sheets = [
+    { title: '전체 집계', columns: summaryColumns, rows: [...report.overview, ...report.attendance, ...report.submissions] },
+    { title: '참가신청', columns: registrationColumns, rows: attendees },
+    { title: '논문 투고', columns: paperColumns, rows: submissions },
+  ];
+  setRosterExport($('#monitor-registration-export'), '참가신청', edition.year, registrationColumns, attendees);
+  setRosterExport($('#monitor-paper-export'), '논문 투고', edition.year, paperColumns, submissions);
+  setWorkbookExport($('#monitor-export'), '참가·투고 종합 모니터링', edition.year,
+    attendees.length || submissions.length ? sheets : [], `참가 ${attendees.length}건 · 투고 ${submissions.length}건`);
+}
 
 function notice(value, error = false) {
   $('#monitor-message').textContent = value;
@@ -50,7 +110,7 @@ async function allRows(table, columns, year) {
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const query = delegated && table === 'papers' ? client.rpc('admin_paper_overview') : client.from(table).select(columns);
     const page = requireData(await query
-      .eq('edition_year', year).order('created_at', { ascending: false })
+      .eq('edition_year', year).order('created_at', { ascending: false }).order(table === 'papers' ? 'id' : 'user_id')
       .range(offset, offset + PAGE_SIZE - 1));
     rows.push(...page);
     if (page.length < PAGE_SIZE) return rows;
@@ -99,20 +159,38 @@ function renderOverview() {
   const submitted = papers.length - paperCount('draft');
   const reviewing = paperCount('submitted') + paperCount('under_review');
   const accepted = papers.filter((row) => row.status === 'accepted');
-  const format = (row) => row.final_presentation || row.preferred_presentation;
-  const oral = accepted.filter((row) => format(row) === 'oral').length;
-  const poster = accepted.filter((row) => format(row) === 'poster').length;
+  const oral = accepted.filter((row) => presentation(row) === 'oral').length;
+  const poster = accepted.filter((row) => presentation(row) === 'poster').length;
   $('#monitor-overview').innerHTML = [
     kpi('참가 예정 인원', `${active}<small>명</small>`, `확정 ${confirmed} · 확인 대기 ${applied}`),
     kpi('참가 확정률', `${percent(confirmed, active)}<small>%</small>`, `체크인 ${checkedIn}명`, meter(confirmed, active, 'lime')),
     kpi('제출된 원고', `${submitted}<small>편</small>`, `심사 대기·진행 ${reviewing}` + (delegated ? '' : ` · 초안 ${paperCount('draft')}`)),
-    kpi('채택 / 편성 목표 50', `${accepted.length}<small>편</small>`, `구두 ${oral}/20 · 포스터 ${poster}/30`, meter(oral + poster, 50, 'lime')),
+    kpi(`채택 / 편성 목표 ${TOTAL_TARGET}`, `${accepted.length}<small>편</small>`, `구두 ${oral}/${ORAL_TARGET} · 포스터 ${poster}/${POSTER_TARGET}`, meter(oral + poster, TOTAL_TARGET, 'lime')),
   ].join('');
+  $('#monitor-paper-targets').innerHTML = bars([
+    ['구두 발표 (Oral 1–3)', oral, oral >= ORAL_TARGET ? 'lime' : '', ` / ${ORAL_TARGET}`, ORAL_TARGET],
+    ['포스터 (Poster 1)', poster, poster >= POSTER_TARGET ? 'lime' : '', ` / ${POSTER_TARGET}`, POSTER_TARGET],
+  ], 1, '편', '');
   $('#monitor-jump-registration').textContent = registrations.length;
   $('#monitor-jump-papers').textContent = papers.length;
+  return [
+    ['참가신청', '전체 신청', registrations.length, '명'],
+    ['참가신청', '참가 예정 인원', active, '명'],
+    ['참가신청', '참가 확정률', percent(confirmed, active), '%'],
+    ...Object.entries(REGISTRATION_STATES).map(([key, label]) => ['참가신청', label, regCount(key), '명']),
+    ['참가신청', '체크인', checkedIn, '명'],
+    ['논문 투고', '전체 원고', papers.length, '편'],
+    ['논문 투고', '제출된 원고', submitted, '편'],
+    ['논문 투고', '심사 대기·진행', reviewing, '편'],
+    ...Object.entries(PAPER_STATES).map(([key, label]) => ['원고 상태', label, paperCount(key), '편']),
+    ['발표 편성', '전체 목표', TOTAL_TARGET, '편'],
+    ['발표 편성', '구두 목표', ORAL_TARGET, '편'], ['발표 편성', '구두 채택', oral, '편'],
+    ['발표 편성', '포스터 목표', POSTER_TARGET, '편'], ['발표 편성', '포스터 채택', poster, '편'],
+  ];
 }
 
 function renderRegistrations() {
+  if (!report) return;
   const search = $('#monitor-registration-search').value.trim().toLocaleLowerCase();
   const status = $('#monitor-registration-status').value;
   const category = $('#monitor-registration-category').value;
@@ -138,9 +216,11 @@ function renderRegistrations() {
   ].join('');
   const active = registrations.filter((row) => row.status !== 'cancelled');
   const days = [...new Set(active.flatMap((row) => row.attendance_days || []))].sort();
+  const dayCounts = [];
   const dayItems = days.map((value) => {
     const onDay = active.filter((row) => row.attendance_days?.includes(value));
     const sure = onDay.filter((row) => row.status === 'confirmed').length;
+    dayCounts.push(['참가일별 예정', value, onDay.length, '명'], ['참가일별 확정', value, sure, '명']);
     const [, month, date] = value.split('-').map(Number);
     return [`${month}월 ${date}일`, onDay.length, 'lime', ` 확정 ${sure}`];
   });
@@ -149,6 +229,9 @@ function renderRegistrations() {
     .map(([key, label]) => [label, active.filter((row) => row.category === key).length])
     .filter((item) => item[1]);
   $('#monitor-registration-categories').innerHTML = bars(categoryItems, Math.max(1, active.length), '명', '아직 신청이 없습니다.');
+  report.attendance = [...dayCounts, ...categoryItems.map(([label, count]) => ['참가 구분', label, count, '명'])];
+  report.registrations = visible;
+  updateExports();
   $('#monitor-registration-count').innerHTML = `<strong>${visible.length}</strong>건 표시 <span>/ 전체 ${total}건</span>`;
   $('#monitor-registration-list').innerHTML = visible.length ? visible.map((row) => `<tr>
     <th scope="row">${escapeHtml(row.person.full_name || '이름 미입력')}</th>
@@ -163,6 +246,7 @@ function renderRegistrations() {
 }
 
 function renderPapers() {
+  if (!report) return;
   const search = $('#monitor-paper-search').value.trim().toLocaleLowerCase();
   const status = $('#monitor-paper-status').value;
   const track = $('#monitor-paper-track').value;
@@ -184,29 +268,26 @@ function renderPapers() {
     ? `<div class="monitor-stack" role="img" aria-label="${stages.map(([key, value]) => `${PAPER_STATES[key]} ${value}편`).join(', ')}">${stages.map(([key, value]) => `<i data-tone="${key}" style="flex-grow:${value}"></i>`).join('')}</div>
       <ul class="monitor-legend">${stages.map(([key, value]) => `<li data-tone="${key}"><span>${PAPER_STATES[key]}</span><strong>${value}</strong><small>${percent(value, submittedRows.length)}%</small></li>`).join('')}</ul>`
     : '<p class="monitor-insight-empty">아직 제출된 원고가 없습니다.</p>';
-  const accepted = papers.filter((row) => row.status === 'accepted');
-  const format = (row) => row.final_presentation || row.preferred_presentation;
-  const oral = accepted.filter((row) => format(row) === 'oral').length;
-  const poster = accepted.filter((row) => format(row) === 'poster').length;
-  $('#monitor-paper-targets').innerHTML = bars([
-    ['구두 발표 (Oral 1–3)', oral, oral >= 20 ? 'lime' : '', ' / 20', 20],
-    ['포스터 (Poster 1)', poster, poster >= 30 ? 'lime' : '', ' / 30', 30],
-  ], 1, '편', '');
   const trackItems = Object.entries(TRACKS)
     .filter(([key]) => !LEGACY_TRACK_MAP[key])
     .map(([key, label]) => [label, submittedRows.filter((row) => (LEGACY_TRACK_MAP[row.track] || row.track) === key).length]);
   $('#monitor-paper-tracks').innerHTML = submittedRows.length
     ? bars(trackItems, Math.max(1, ...trackItems.map((item) => item[1])), '편', '')
     : '<p class="monitor-insight-empty">아직 제출된 원고가 없습니다.</p>';
+  report.submissions = [
+    ...stages.map(([key, value]) => ['심사 진행 단계', PAPER_STATES[key] + ' 비율', percent(value, submittedRows.length), '%']),
+    ...trackItems.map(([label, count]) => ['모집 분야', label, count, '편']),
+  ];
+  report.papers = visible;
+  updateExports();
   $('#monitor-paper-count').innerHTML = `<strong>${visible.length}</strong>건 표시 <span>/ 전체 ${total}건</span>`;
   $('#monitor-paper-list').innerHTML = visible.length ? visible.map((row) => {
-    const presentation = row.final_presentation || row.preferred_presentation;
     return `<tr>
     <td class="monitor-nowrap">${escapeHtml(row.id.slice(0, 8).toUpperCase())}</td>
     <th scope="row" class="monitor-title-cell">${escapeHtml(row.title || '제목 미입력')}</th>
     <td>${escapeHtml(TRACKS[row.track] || row.track || '-')}</td>
     <td><span class="staff-status" data-state="${escapeHtml(row.status)}">${escapeHtml(PAPER_STATES[row.status] || row.status)}</span></td>
-    <td>${escapeHtml(PRESENTATIONS[presentation] || presentation || '-')}${row.final_presentation ? '' : presentation ? '<span class="staff-cell-detail">희망</span>' : ''}</td>
+    <td>${escapeHtml(presentationName(row) || '-')}${!row.final_presentation && row.preferred_presentation ? '<span class="staff-cell-detail">희망</span>' : ''}</td>
     <td>${row.assigned_session ? escapeHtml(SESSIONS[row.assigned_session] || row.assigned_session) : '-'}</td>
     <td>${escapeHtml(row.contact_name || '미입력')}<span class="staff-cell-detail">${escapeHtml(row.contact_email || '이메일 미입력')}</span></td>
     <td class="monitor-nowrap">${row.submitted_at ? escapeHtml(dateTime(row.submitted_at)) : '-'}<span class="staff-cell-detail">작성 ${escapeHtml(dateTime(row.created_at))}</span></td>
@@ -214,30 +295,51 @@ function renderPapers() {
   }).join('') : '<tr><td colspan="8">조건에 맞는 논문이 없습니다.</td></tr>';
 }
 
+function clearMonitor() {
+  clearExports();
+  registrations = [];
+  papers = [];
+  for (const id of [
+    'updated', 'overview', 'jump-registration', 'jump-papers',
+    'registration-stats', 'registration-days', 'registration-categories', 'registration-count', 'registration-list',
+    'paper-stats', 'paper-pipeline', 'paper-targets', 'paper-tracks', 'paper-count', 'paper-list',
+  ]) $('#monitor-' + id).replaceChildren();
+}
+
 async function refresh() {
   const button = $('#monitor-refresh');
+  if (!edition || button.disabled) return;
+  const current = ++request;
   button.disabled = true;
+  clearExports();
   notice('현황을 불러오는 중입니다.');
   try {
     const [applicationRows, paperRows] = await Promise.all([
       allRows('attendee_registrations', 'user_id,category,attendance_days,status,checked_in_at,created_at', edition.year),
       allRows('papers', 'id,title,track,status,preferred_presentation,final_presentation,assigned_session,contact_name,contact_email,created_at,submitted_at', edition.year),
     ]);
+    if (current !== request) return;
     const profiles = await registrationProfiles(applicationRows);
+    if (current !== request) return;
     registrations = applicationRows.map((row) => ({ ...row, person: profiles.get(row.user_id) || {} }));
-    papers = paperRows;
+    papers = delegated ? paperRows.filter((row) => row.status !== 'draft' && row.submitted_at) : paperRows;
     const dayFilter = $('#monitor-registration-day');
     const selectedDay = dayFilter.value;
     const days = [...new Set(registrations.flatMap((row) => row.attendance_days || []))].sort();
     dayFilter.innerHTML = '<option value="all">전체</option>' + days.map((day) => `<option value="${escapeHtml(day)}">${escapeHtml(day.slice(5))}</option>`).join('');
     dayFilter.value = days.includes(selectedDay) ? selectedDay : 'all';
-    renderOverview();
+    report = { overview: renderOverview() };
     renderRegistrations();
     renderPapers();
     $('#monitor-updated').textContent = `${dateTime(new Date())} 기준`;
     notice('현재 회차의 신청·투고 현황을 불러왔습니다.');
-  } catch (error) { notice(error.message, true); }
-  finally { button.disabled = false; }
+  } catch {
+    if (current !== request) return;
+    clearMonitor();
+    notice('현황을 불러올 수 없습니다. 열람 권한을 확인한 뒤 새로고침해 주세요.', true);
+  } finally {
+    if (current === request) button.disabled = false;
+  }
 }
 
 $('#monitor-refresh').addEventListener('click', refresh);
@@ -279,6 +381,16 @@ async function start() {
     const { role } = access;
     delegated = role === 'admin';
     if (!delegated && role !== 'super_admin') throw new Error('관리자 권한이 필요합니다.');
+    configureRosterExports(client, access);
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== user.id)) {
+        request++;
+        edition = null;
+        clearMonitor();
+        $('#monitor-workspace').hidden = true;
+        location.reload();
+      }
+    });
     if (delegated) {
       delete PAPER_STATES.draft;
       $('#monitor-paper-status option[value="draft"]').remove();
