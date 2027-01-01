@@ -18,7 +18,12 @@ export function createClient() {
   const user = {id: crypto.randomUUID(), email: 'author@example.test'};
   const edition = {year: 2026, status: 'current', title: 'Test'};
   const db = window.fixture = {
-    conference_editions: [edition], conference_settings: [{edition_year: edition.year, submissions_open: true}],
+    publicReads: [],
+    conference_editions: [edition],
+    conference_settings: [
+      {edition_year: edition.year - 1, submissions_open: false},
+      {edition_year: edition.year, submissions_open: true}
+    ],
     profiles: [{user_id: user.id, full_name: '테스트', affiliation: '시험기관', email: user.email}],
     review_committee: [], reviews: [], papers: [], paper_files: [], uploads: [], submissions: []
   };
@@ -43,7 +48,17 @@ export function createClient() {
       let data = db[name], patch;
       return {
         get data() { return data; },
-        select() { return this; }, order() { return this; }, limit() { return this; },
+        select(columns) {
+          if (name === 'conference_editions' || name === 'conference_settings') db.publicReads.push(name);
+          if (name === 'conference_editions' && columns.includes('conference_settings(')) {
+            data = data.map(row => ({
+              ...row,
+              conference_settings: window.missingSettings ? null : db.conference_settings.find(s => s.edition_year === row.year)
+            }));
+          }
+          return this;
+        },
+        order() { return this; }, limit() { return this; },
         insert(row) {
           if (name === 'papers') row = {status: 'draft', ...row};
           db[name].push(row);
@@ -86,7 +101,7 @@ def reordered_hwpx():
     return output.getvalue()
 
 
-def check_submission(browser, extension, directory):
+def open_portal(browser, *, missing_settings=False):
     page = browser.new_page(locale='ko-KR', service_workers='block', viewport={'width': 1366, 'height': 730})
     errors, diagnostics = [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -119,7 +134,18 @@ def check_submission(browser, extension, directory):
         return route.abort()
 
     page.route('**/*', serve)
+    if missing_settings:
+        page.add_init_script('window.missingSettings = true')
     page.goto(ORIGIN + '/submission.html')
+    expect(page.locator('#workspace')).to_be_visible()
+    expect(page.locator('#new-paper')).to_be_enabled()
+    expected = ['conference_editions'] + (['conference_settings'] if missing_settings else [])
+    assert page.evaluate('fixture.publicReads') == expected
+    return page, errors, diagnostics
+
+
+def check_submission(browser, extension, directory):
+    page, errors, diagnostics = open_portal(browser)
     page.locator('#new-paper').click(timeout=10000)
     title = page.locator('#paper-title')
     file = page.locator('#paper-file')
@@ -241,6 +267,10 @@ if __name__ == '__main__':
             assert platform.system() == 'Windows' and system.startswith('Win') and 'Windows NT' in ua
             assert re.search(r'\bEdg/\d+', ua) or 'Microsoft Edge' in brands
         probe.close()
+        fallback, errors, _ = open_portal(browser, missing_settings=True)
+        assert not errors, errors
+        fallback.close()
+        print('PASS missing settings recovered with one edition-specific request')
         check_submission(browser, 'hwpx', directory)
         check_submission(browser, 'pdf', directory)
         browser.close()

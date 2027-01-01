@@ -278,9 +278,12 @@ function phaseCard(title, configured, deadline) {
   return `<article><strong>${title}</strong><span class="${open ? 'phase-open' : 'phase-closed'}">${status}</span><br><span>${esc(formatKst(deadline))}</span></article>`;
 }
 
-async function loadSettings() {
-  settings = check(await client.from('conference_settings')
-    .select('submissions_open,submission_deadline,revision_deadline,reviews_open,review_deadline,re_review_deadline,final_uploads_open,final_deadline,notice')
+const SETTINGS_COLUMNS = 'submissions_open,submission_deadline,revision_deadline,reviews_open,review_deadline,re_review_deadline,final_uploads_open,final_deadline,notice';
+
+async function loadSettings(editionSettings) {
+  const embedded = Array.isArray(editionSettings) ? editionSettings[0] : editionSettings;
+  settings = embedded ?? check(await client.from('conference_settings')
+    .select(SETTINGS_COLUMNS)
     .eq('edition_year', edition.year).single());
   submissionsOpen = settings.submissions_open && beforeDeadline(settings.submission_deadline);
   finalUploadsOpen = settings.final_uploads_open && beforeDeadline(settings.final_deadline);
@@ -1517,7 +1520,9 @@ async function start() {
     });
     const [, editionResult] = await Promise.all([
       loadAuthAvailability(config),
-      client.from('conference_editions').select('year,title,status,start_date,end_date,venue').eq('status', 'current').single(),
+      client.from('conference_editions')
+        .select(`year,title,status,start_date,end_date,venue,conference_settings(${SETTINGS_COLUMNS})`)
+        .eq('status', 'current').single(),
     ]);
     edition = check(editionResult);
     renderConferenceContext(edition);
@@ -1547,13 +1552,9 @@ async function start() {
       }
       history.replaceState(null, '', `${location.pathname}${location.search}`);
     }
-    // 학회 운영 설정(loadSettings)과 사용자 워크스페이스(loadWorkspace)를 병렬(Promise.all)로 동시에 로드
-    if (linkedReview) {
-      await loadSettings();
-      await loadWorkspace();
-    } else {
-      await Promise.all([loadSettings(), loadWorkspace()]);
-    }
+    // 일반 심사 목록과 배정 링크 모두 첫 렌더에 마감 설정이 필요하다.
+    await loadSettings(edition.conference_settings);
+    await loadWorkspace();
     workspaceReady = true;
     if (!user && !isRecovery && (location.hash === '#email-verification' || emailLinkParams.get('error_code') === 'otp_expired'
       || (emailLinkError && ['email', 'invite'].includes(emailLink?.type)))) openVerification();
