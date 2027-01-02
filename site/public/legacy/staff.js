@@ -173,6 +173,7 @@ const LISTS = {
     description: '현재 제출본의 심사 진행과 판정, 희망·확정 발표 유형을 확인합니다.',
     rpc: 'staff_list_submissions',
     exportColumns: [
+      ['연번', 10, (r) => r.receipt_no, 'number'],
       ['접수번호', 15, (r) => r.paper_no],
       ['원고 제목', 56, (r) => r.title],
       ['모집 분야', 30, (r) => label(TRACKS, track(r)), Object.values(TRACKS)],

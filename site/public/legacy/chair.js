@@ -26,7 +26,7 @@ let paperRequest = 0;
 let detailRequest=0;
 let priorityFilter='all', countTimer;
 const selected = () => selectedPaper;
-const OVERVIEW_COLUMNS = 'id,owner_id,title,track,status,submitted_at,contact_name,contact_email,final_presentation,assigned_session,paper_authors(full_name,affiliation,email,sort_order),reviews(reviewer_id,review_state,revoked_at,manuscript_submitted_at),paper_files(id,version,file_stage),paper_final_checks(file_id)';
+const OVERVIEW_COLUMNS = 'id,receipt_no,owner_id,title,track,status,submitted_at,contact_name,contact_email,final_presentation,assigned_session,paper_authors(full_name,affiliation,email,sort_order),reviews(reviewer_id,review_state,revoked_at,manuscript_submitted_at),paper_files(id,version,file_stage),paper_final_checks(file_id)';
 const editorTracks = () => new Set(committee.filter(c=>c.active && c.committee_role==='associate_editor' && c.email===user.email?.toLowerCase()).map(c=>c.track));
 // General RLS also grants author/reviewer reads; the editorial desk has its own scope.
 const mayDecide = p => Boolean(p) && (isChief || deskRole==='program_chair' || editorTracks().has(p.track));
@@ -62,8 +62,8 @@ async function loadAdminOverview() {
   const request = paperRequest;
   const [list, sessions] = await Promise.all([
     allRows(()=>client.rpc('staff_list_submissions',{p_year:edition.year})
-      .select('paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,authors,reviewers_assigned,reviews_submitted,final_presentation')
-      .not('submitted_at','is',null).order('submitted_at',{ascending:false}).order('paper_no')),
+      .select('receipt_no,paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,authors,reviewers_assigned,reviews_submitted,final_presentation')
+      .not('submitted_at','is',null).order('receipt_no',{ascending:false})),
     allRows(()=>client.rpc('admin_paper_overview').select('assigned_session').eq('status','accepted').order('assigned_session')),
   ]);
   if (request !== paperRequest) return;
@@ -135,7 +135,7 @@ async function load() {
   for(const c of roster)if(c.user_id&&!profiles.some(p=>p.user_id===c.user_id))profiles.push({user_id:c.user_id,full_name:c.display_name,email:c.email,affiliation:c.affiliation,expertise_tracks:c.expertise_tracks || roster.filter(row=>row.user_id===c.user_id&&row.active).map(row=>row.track)});
   if (request !== poolRequest) return;
   if (canAssign) renderCommittee();
-  papers=list.filter(editorialPaper).sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));membersById=new Map(profiles.map(p=>[p.user_id,p]));
+  papers=list.filter(editorialPaper).sort((a,b)=>b.receipt_no-a.receipt_no);membersById=new Map(profiles.map(p=>[p.user_id,p]));
   papersReady = true;
   renderList();
   renderProgramStats();
@@ -335,6 +335,7 @@ function clearPaperExports() {
 
 function paperIdentityColumns() {
   return [
+    ['연번', 10, (p) => p.receipt_no, 'number'],
     ['접수번호', 15, (p) => adminView ? p.paper_no : p.id.slice(0, 8).toUpperCase()],
     ['원고 제목', 56, (p) => p.title],
     ['모집 분야', 30, (p) => TRACKS[p.track] || p.track, TRACK_OPTIONS],
@@ -377,19 +378,16 @@ function renderList() {
   clearTimeout(countTimer);countTimer=setTimeout(()=>{$('#chair-count').textContent=`${list.length}편 표시 · 전체 접수 ${papers.length}편 · 작성 중인 초안 제외`;},180);
   $('#chair-empty').hidden=list.length>0;$('#chair-table').hidden=list.length===0;
   $('#chair-empty').textContent=papers.length?'검색 조건에 맞는 원고가 없습니다. 검색어 또는 필터를 변경해 주세요.':'접수된 원고가 없습니다. 저자가 제출을 완료하면 여기에 표시됩니다.';
-  // papers are sorted newest submission first, so the latest one carries the highest number;
-  // numbering the full list keeps each number the same while searching or filtering.
-  const serial=new Map(papers.map((p,index)=>[p,papers.length-index]));
   $('#chair-rows').innerHTML=list.map(p=>{
     if(adminView)return `<tr>
-      <td class="col-no" data-label="연번">${serial.get(p)}</td>
+      <td class="col-no" data-label="연번">${p.receipt_no}</td>
       <td data-label="분야 / 논문제목"><small>${esc(p.paper_no)} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td>
       <td data-label="제출자 / 제출시각">${esc(p.submitter_name||'—')}<small>${esc(p.submitter_affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td>
       <td data-label="심사 진행상황">배정 ${p.reviewers_assigned}명<small>의견 제출 ${p.reviews_submitted}/${p.reviewers_assigned}명</small></td>
       <td data-label="제출현황">${badge(p.status)}</td></tr>`;
     const authors=sortedAuthors(p), reviews=activeReviews(p), done=reviews.filter(r=>r.review_state==='submitted').length;
     const final=finalStatus(p);
-    return `<tr><td class="col-no" data-label="연번">${serial.get(p)}</td><td data-label="분야 / 논문제목"><small>${esc(p.id.slice(0,8).toUpperCase())} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td><td data-label="대표저자 / 제출시각">${esc(authors[0]?.full_name||p.contact_name)}<small>${esc(authors[0]?.affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td><td data-label="심사위원 / 진행상황">${reviews.length?reviews.map(r=>esc(memberName(r.reviewer_id))).join('<br>'):'미배정'}<progress class="review-progress" value="${done}" max="${REQUIRED_REVIEWERS}" aria-label="${esc(p.title)} 심사 제출 ${done}/${REQUIRED_REVIEWERS}명"></progress><small>배정 ${reviews.length}/${REQUIRED_REVIEWERS}명 · 심사 제출 ${done}/${REQUIRED_REVIEWERS}명</small><small>${['submitted','under_review'].includes(p.status)?complete(p)?'판정 가능':!panelReady(p)?'추가 배정 필요':'':'판정 공개 완료'}</small></td><td data-label="제출현황">${badge(p.status)}<small>${final}</small></td><td><button class="chair-open" type="button" data-open="${p.id}" aria-label="${esc(p.title)} 관리">관리 →</button></td></tr>`;
+    return `<tr><td class="col-no" data-label="연번">${p.receipt_no}</td><td data-label="분야 / 논문제목"><small>${esc(p.id.slice(0,8).toUpperCase())} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td><td data-label="대표저자 / 제출시각">${esc(authors[0]?.full_name||p.contact_name)}<small>${esc(authors[0]?.affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td><td data-label="심사위원 / 진행상황">${reviews.length?reviews.map(r=>esc(memberName(r.reviewer_id))).join('<br>'):'미배정'}<progress class="review-progress" value="${done}" max="${REQUIRED_REVIEWERS}" aria-label="${esc(p.title)} 심사 제출 ${done}/${REQUIRED_REVIEWERS}명"></progress><small>배정 ${reviews.length}/${REQUIRED_REVIEWERS}명 · 심사 제출 ${done}/${REQUIRED_REVIEWERS}명</small><small>${['submitted','under_review'].includes(p.status)?complete(p)?'판정 가능':!panelReady(p)?'추가 배정 필요':'':'판정 공개 완료'}</small></td><td data-label="제출현황">${badge(p.status)}<small>${final}</small></td><td><button class="chair-open" type="button" data-open="${p.id}" aria-label="${esc(p.title)} 관리">관리 →</button></td></tr>`;
   }).join('');
 }
 function reviewerOptions() {
