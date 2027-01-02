@@ -55,6 +55,7 @@ const registrationColumns = [
 ];
 // Build after start() removes the draft option for delegated administrators.
 const submissionColumns = () => [
+  ['연번', 10, (r) => r.receipt_no, 'number'], // Blank for a draft.
   ['접수번호', 15, (r) => r.id.slice(0, 8).toUpperCase()],
   ['제목', 56, (r) => r.title || '제목 미입력'],
   ['모집 분야', 36, (r) => TRACKS[r.track] || r.track, ACTIVE_TRACKS.map(([, label]) => label)],
@@ -318,7 +319,7 @@ async function refresh() {
   try {
     const [applicationRows, paperRows] = await Promise.all([
       allRows('attendee_registrations', 'user_id,category,attendance_days,status,checked_in_at,created_at', edition.year),
-      allRows('papers', 'id,title,track,status,preferred_presentation,final_presentation,assigned_session,contact_name,contact_email,created_at,submitted_at', edition.year),
+      allRows('papers', 'id,receipt_no,title,track,status,preferred_presentation,final_presentation,assigned_session,contact_name,contact_email,created_at,submitted_at', edition.year),
     ]);
     if (current !== request) return;
     const profiles = await registrationProfiles(applicationRows);

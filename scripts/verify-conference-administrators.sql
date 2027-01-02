@@ -55,6 +55,7 @@ begin
   assert not exists(select 1 from public.profiles where user_id=author_id);
   assert not exists(select 1 from public.papers where owner_id=author_id);
   assert (select count(*) from public.admin_paper_overview() where contact_email='delegate-author@example.test')=1;
+  assert (select bool_and(receipt_no > 0) from public.admin_paper_overview());
   assert (select count(*) from public.admin_contacts(array[desk,author_id]))=1;
   assert (select user_id from public.admin_contacts(null,'delegate-author@example.test'))=author_id;
   assert (select email is null and full_name is null from public.admin_contacts(null,'delegate-author@example.test'));
