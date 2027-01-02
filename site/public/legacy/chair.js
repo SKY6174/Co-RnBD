@@ -101,7 +101,7 @@ async function loadAdminPool() {
 function configureAdminView() {
   $('.chair-heading p:last-child').textContent='현재 회차의 원고 접수와 심사 진행, 심사위원 풀, 발표 편성을 조회합니다.';
   $('#chair-status-filter option[value="final_pending"]').remove();
-  $('#chair-table thead tr').innerHTML='<th scope="col">원고</th><th scope="col">제출자 / 제출</th><th scope="col">심사 진행</th><th scope="col">원고 상태</th>';
+  $('#chair-table thead tr').innerHTML='<th scope="col" class="col-no">연번</th><th scope="col">분야 / 논문제목</th><th scope="col" class="col-author">제출자 / 제출시각</th><th scope="col" class="col-review">심사 진행상황</th><th scope="col" class="col-status">제출현황</th>';
   $('#committee-add').hidden=true;
   $('#committee-hint').textContent='분야별 배정·제출·거절 건수는 심사위원 활동에서 확인하세요.';
   $('#committee-table thead th:nth-child(2)').textContent='담당 분야';
@@ -377,15 +377,19 @@ function renderList() {
   clearTimeout(countTimer);countTimer=setTimeout(()=>{$('#chair-count').textContent=`${list.length}편 표시 · 전체 접수 ${papers.length}편 · 작성 중인 초안 제외`;},180);
   $('#chair-empty').hidden=list.length>0;$('#chair-table').hidden=list.length===0;
   $('#chair-empty').textContent=papers.length?'검색 조건에 맞는 원고가 없습니다. 검색어 또는 필터를 변경해 주세요.':'접수된 원고가 없습니다. 저자가 제출을 완료하면 여기에 표시됩니다.';
+  // papers are sorted newest submission first, so the latest one carries the highest number;
+  // numbering the full list keeps each number the same while searching or filtering.
+  const serial=new Map(papers.map((p,index)=>[p,papers.length-index]));
   $('#chair-rows').innerHTML=list.map(p=>{
     if(adminView)return `<tr>
-      <td data-label="원고"><small>${esc(p.paper_no)} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td>
-      <td data-label="제출자 / 제출">${esc(p.submitter_name||'—')}<small>${esc(p.submitter_affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td>
-      <td data-label="심사 진행">배정 ${p.reviewers_assigned}명<small>의견 제출 ${p.reviews_submitted}/${p.reviewers_assigned}명</small></td>
-      <td data-label="원고 상태">${badge(p.status)}</td></tr>`;
+      <td class="col-no" data-label="연번">${serial.get(p)}</td>
+      <td data-label="분야 / 논문제목"><small>${esc(p.paper_no)} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td>
+      <td data-label="제출자 / 제출시각">${esc(p.submitter_name||'—')}<small>${esc(p.submitter_affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td>
+      <td data-label="심사 진행상황">배정 ${p.reviewers_assigned}명<small>의견 제출 ${p.reviews_submitted}/${p.reviewers_assigned}명</small></td>
+      <td data-label="제출현황">${badge(p.status)}</td></tr>`;
     const authors=sortedAuthors(p), reviews=activeReviews(p), done=reviews.filter(r=>r.review_state==='submitted').length;
     const final=finalStatus(p);
-    return `<tr><td data-label="원고"><small>${esc(p.id.slice(0,8).toUpperCase())} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td><td data-label="대표저자 / 제출">${esc(authors[0]?.full_name||p.contact_name)}<small>${esc(authors[0]?.affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td><td data-label="심사위원 / 진행">${reviews.length?reviews.map(r=>esc(memberName(r.reviewer_id))).join('<br>'):'미배정'}<progress class="review-progress" value="${done}" max="${REQUIRED_REVIEWERS}" aria-label="${esc(p.title)} 심사 제출 ${done}/${REQUIRED_REVIEWERS}명"></progress><small>배정 ${reviews.length}/${REQUIRED_REVIEWERS}명 · 심사 제출 ${done}/${REQUIRED_REVIEWERS}명${['submitted','under_review'].includes(p.status)?complete(p)?' · 판정 가능':!panelReady(p)?' · 추가 배정 필요':'':' · 판정 공개 완료'}</small></td><td data-label="판정 / 최종본">${badge(p.status)}<small>${final}</small></td><td><button class="chair-open" type="button" data-open="${p.id}" aria-label="${esc(p.title)} 관리">관리 →</button></td></tr>`;
+    return `<tr><td class="col-no" data-label="연번">${serial.get(p)}</td><td data-label="분야 / 논문제목"><small>${esc(p.id.slice(0,8).toUpperCase())} · ${esc(TRACKS[p.track]||p.track)}</small><strong>${esc(p.title)}</strong></td><td data-label="대표저자 / 제출시각">${esc(authors[0]?.full_name||p.contact_name)}<small>${esc(authors[0]?.affiliation||'')}</small><small>${esc(date(p.submitted_at))}</small></td><td data-label="심사위원 / 진행상황">${reviews.length?reviews.map(r=>esc(memberName(r.reviewer_id))).join('<br>'):'미배정'}<progress class="review-progress" value="${done}" max="${REQUIRED_REVIEWERS}" aria-label="${esc(p.title)} 심사 제출 ${done}/${REQUIRED_REVIEWERS}명"></progress><small>배정 ${reviews.length}/${REQUIRED_REVIEWERS}명 · 심사 제출 ${done}/${REQUIRED_REVIEWERS}명</small><small>${['submitted','under_review'].includes(p.status)?complete(p)?'판정 가능':!panelReady(p)?'추가 배정 필요':'':'판정 공개 완료'}</small></td><td data-label="제출현황">${badge(p.status)}<small>${final}</small></td><td><button class="chair-open" type="button" data-open="${p.id}" aria-label="${esc(p.title)} 관리">관리 →</button></td></tr>`;
   }).join('');
 }
 function reviewerOptions() {
