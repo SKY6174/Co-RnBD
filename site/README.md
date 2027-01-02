@@ -249,7 +249,7 @@ docker exec -i <로컬 일회성 DB 컨테이너> psql -U postgres -d postgres -
 같은 접수번호에서 새 배정과 재심을 거칩니다. [운영 절차](../docs/02-design/features/paper-review-operations.design.md)
 
 접수 연번은 `papers.receipt_no`에 저장합니다. 회차별 최초 제출 순서로 DB가 부여하고, 재제출·철회해도 바뀌지 않으며 삭제한 번호는 다시 쓰지 않습니다.
-화면과 엑셀이 이 열을 조회하므로 `20270102090000_paper_receipt_numbers.sql`을 먼저 적용한 뒤 웹을 배포합니다.
+화면과 엑셀이 이 열을 조회하므로 `20270102090000_paper_receipt_numbers.sql`과 `20270102110000_admin_overview_receipt_no.sql`을 먼저 적용한 뒤 웹을 배포합니다.
 
 격리된 로컬 환경에서 실제 이메일 로그인·PDF 투고·2인 심사·두 분야 AE·수정/재심/채택/반려 및 접근 차단:
 

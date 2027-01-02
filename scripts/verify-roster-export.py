@@ -614,7 +614,7 @@ def monitor_export(page, mode):
     assert totals['채택 비율'] == 50 and totals['전체 목표'] == 50
     assert totals['구두 채택'] == 1 and totals['포스터 채택'] == 0
     assert registrations[0] == ('이름', '소속', '이메일', '참가 구분', '참가일', '상태', '신청 일시(KST)', '체크인(KST)')
-    assert papers[0] == ('접수번호', '제목', '모집 분야', '상태', '발표 형식', '희망·확정', '배정 세션',
+    assert papers[0] == ('연번', '접수번호', '제목', '모집 분야', '상태', '발표 형식', '희망·확정', '배정 세션',
                          '연락 담당자', '이메일', '작성 일시(KST)', '제출 일시(KST)')
     calls = set(page.evaluate('window.testCalls'))
     if mode == 'admin':
@@ -623,7 +623,7 @@ def monitor_export(page, mode):
         expect(page.locator('#monitor-paper-status option[value=draft]')).to_have_count(0)
     else:
         assert {'profiles', 'papers'} <= calls
-        assert totals['초안'] == 1 and len(papers) == 4 and papers[-1][3] == '초안' and papers[-1][-1] is None
+        assert totals['초안'] == 1 and len(papers) == 4 and papers[-1][4] == '초안' and papers[-1][0] is papers[-1][-1] is None
 
     page.locator('#monitor-registration-status').select_option('checked_in')
     reg, = download_workbook(page, '#monitor-registration-export')
@@ -636,8 +636,8 @@ def monitor_export(page, mode):
     search.fill('연락자0')
     paper, = download_workbook(page, '#monitor-paper-export')
     assert list(paper.values) == [papers[0], papers[1]]
-    assert papers[1][:2] == ('00000000', '=1+1 & <제목>') and papers[1][4:6] == ('구두', '확정')
-    assert papers[2][4:6] == ('포스터', '희망')
+    assert papers[1][:3] == (4, '00000000', '=1+1 & <제목>') and papers[1][5:7] == ('구두', '확정')
+    assert papers[2][5:7] == ('포스터', '희망')
     filtered = download_workbook(page, '#monitor-export')
     assert [list(sheet.values) for sheet in filtered] == [summary, list(reg.values), list(paper.values)]
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
