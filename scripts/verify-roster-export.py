@@ -94,7 +94,7 @@ const list = Array.from({length:59},(_,index)=>{
     attendance_days:['2027-01-20','2027-01-21'],desk:{id:'private-desk-id-'+tag}};
 });
 const manuscripts = Array.from({length:4},(_,i)=>({
-  id:'0000000'+i+'-private-paper-id',paper_no:'0000000'+i,title:i===0?'=1+1 & <제목>':'원고'+i,
+  id:'0000000'+i+'-private-paper-id',paper_no:'0000000'+i,receipt_no:4-i,title:i===0?'=1+1 & <제목>':'원고'+i,
   track:i===1?'master_sci':'master_eng',status:['accepted','submitted','withdrawn','accepted'][i],submitted_at:time,
   final_presentation:['oral',null,null,'poster'][i],assigned_session:['oral_1',null,null,'poster_1'][i],
   owner_id:i===3?user.id:'other',submitter_name:'제출자'+i,submitter_affiliation:'예시대학',
@@ -145,9 +145,9 @@ const sources = {
  checkin_session_summary:sessions.map((s,i)=>({...s,title:s.session_title,point_id:'private-point-'+i,
    label:i===3?'긴 세션 이름 '.repeat(10):'입구'+i})),
  checkin_chair_attendees:attendance,checkin_session_attendees:attendance,
- staff_list_submissions:manuscripts.map(({paper_no,title,track,status,submitted_at,submitter_name,
+ staff_list_submissions:manuscripts.map(({receipt_no,paper_no,title,track,status,submitted_at,submitter_name,
        submitter_affiliation,submitter_email,authors,reviewers_assigned,reviews_submitted,final_presentation})=>
-       ({paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,final_presentation,
+       ({receipt_no,paper_no,title,track,status,submitted_at,submitter_name,submitter_affiliation,final_presentation,
         ...(mode==='admin'?{}:{submitter_email}),authors,reviewers_assigned,reviews_submitted})),
  admin_paper_overview:[{assigned_session:'poster_1'},{assigned_session:'oral_1'}],
  review_committee:pool,papers:manuscripts,
@@ -297,7 +297,7 @@ def check_columns(sheet, admin, template):
             expected = 'yyyy-mm-dd hh:mm'
         elif label in {'등록연번', '등록번호', '접수번호'}:
             expected = '@'
-        elif label.endswith(('(명)', '(편)', '(원)', '(계정 전체)')) or label == '발표 수':
+        elif label.endswith(('(명)', '(편)', '(원)', '(계정 전체)')) or label in {'연번', '발표 수'}:
             expected = '#,##0'
         else:
             continue
@@ -571,14 +571,14 @@ def program_export(page, mode):
     assert sessions == [('세션', '편성(편)'), ('구두 1', oral), ('구두 2', 0), ('구두 3', 0), ('포스터 1', poster)]
     assert tracks[0] == ('분야', '접수(편)', '채택(편)')
     assert [r[1:] for r in tracks[1:]] == [(2 * oral + poster, oral + poster), (1, 0), (0, 0), (0, 0)]
-    assert accepted[0] == ('접수번호', '원고 제목', '모집 분야', '제출자' if admin else '대표저자',
+    assert accepted[0] == ('연번', '접수번호', '원고 제목', '모집 분야', '제출자' if admin else '대표저자',
                            '소속기관', '발표 형태') + (() if admin else ('배정 세션',))
     assert len(accepted) == 1 + oral + poster
     if oral:
-        assert accepted[1] == ('00000000', '=1+1 & <제목>', '전문기술석사 (공학 분야)',
+        assert accepted[1] == (4, '00000000', '=1+1 & <제목>', '전문기술석사 (공학 분야)',
                                '제출자0' if admin else '대표저자0', '예시대학', '구두') + (() if admin else ('구두 1',))
     if admin:
-        assert accepted[2][0] == '00000003' and accepted[2][-1] == '포스터'
+        assert accepted[2][:2] == (1, '00000003') and accepted[2][-1] == '포스터'
         calls = page.evaluate('window.testCalls')
         assert 'admin_paper_overview' in calls and not {'papers', 'profiles', 'review_committee'}.intersection(calls)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -791,6 +791,7 @@ def chair(page, mode):
     total = 4 if mode == 'admin' else 3  # Editorial view excludes an author's own paper.
     rows = download(page, '#chair-dashboard-export', total)
     assert rows[0]['원고 제목'] == '=1+1 & <제목>' and rows[0]['접수번호'] == '00000000'
+    assert [r['연번'] for r in rows] == [int(n) for n in page.locator('#chair-rows .col-no').all_inner_texts()] and rows[0]['연번'] == 4
     if mode == 'admin':
         assert not {'papers', 'profiles', 'review_committee'}.intersection(page.evaluate('window.testCalls'))
         assert '최종본' not in rows[0]
